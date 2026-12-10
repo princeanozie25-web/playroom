@@ -23,7 +23,7 @@ import { z } from 'zod';
 // production — generate a new pair, replace this constant, re-sign, deploy. Because the runtime
 // only ever VERIFIES, rotation touches this line and the signatures, never the running servers'
 // secrets.
-export const TRUSTED_BADGE_PUBKEY = 'MCowBQYDK2VwAyEAZmJL35FBiszAjTkkW5ffqGPQA2dnnGSSiZZR7lBAqGU=';
+export const TRUSTED_BADGE_PUBKEY = 'MCowBQYDK2VwAyEAKy2Nw94dX2e22oRbjhRSYbO94qCekaDhV3AS6omeE8U=';
 
 /**
  * The public key `loadBadges` actually verifies against: the committed

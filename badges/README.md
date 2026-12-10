@@ -41,6 +41,11 @@ pnpm tsx scripts/sign-badges.ts --check     # verify committed signatures; needs
 the committed constant as its default) — then re-sign the badges with the new private key and ship
 them. Because the runtime only ever VERIFIES, rotation never puts a secret on a serving machine.
 
+**Rotated once, 10 December 2026.** The bootstrap key made on 18 August 2026 was lost with the
+machine that held it. A new pair was made, `TRUSTED_BADGE_PUBKEY` replaced and all six badges
+re-signed; nothing else had to change, which is the design working. The lesson is about custody, not
+cryptography: the private key needs a second copy somewhere that outlives one laptop.
+
 ## Expiry — and the warning before it
 
 Every badge carries `expires`, and the evaluator refuses an expired one (`BADGE_EXPIRED`) before it
@@ -53,7 +58,8 @@ node scripts/check-badge-expiry.mjs --within 30
 ```
 
 `.github/workflows/badge-expiry.yml` runs it every morning. To renew: edit `expires` in each file,
-re-sign (above), commit both together, restart the server — badges load once, at boot.
+re-sign (above), run `pnpm exec prettier --write badges` (the signing script writes arrays one item
+per line, which the format check refuses), commit, restart the server — badges load once, at boot.
 
 `scope` and `protected_actions` are drawn from the **command layer** — the action surface
 `executeCommand` already dispatches on — not from a wishlist. `pr.merge` is listed as
