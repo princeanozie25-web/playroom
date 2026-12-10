@@ -98,11 +98,16 @@ enforceable rather than remembered.
 **Deliberately not done here.** Re-recording the film and screenshots. Rewording the Bible. Both are
 the owner's documents and the owner's call.
 
+**Left open, in Prince's words when he confirmed the term:** "Could be different badges too, depending
+on what they provide and how trustworthy they are." Nothing here builds kinds or levels of badge. A
+badge today is one thing: the owner's signed say-so. Whether a second mark should exist — one that
+says what an agent is for, or how far its record has earned trust — and who would be allowed to
+award it, is a product decision this ADR only makes room for by choosing a word that can carry it.
+
 ## Status
 
-Proposed. The ruling to retire the three words is Prince's. The replacements — `badge` above all —
-are a recommendation made the same day and not yet confirmed by him; the rename is mechanical and
-the word is one parameter, so a different choice is a re-run, not a rewrite.
+Accepted. The ruling to retire the three words is Prince's, 10 December 2026. The replacements were
+recommended the same day, and he confirmed the word that evening: "badge is good."
 
 Supersedes the `mandate` half of ADR-006 (its document-precedence half stands). Corrects ADR-011's
 aside that the earlier term "is never printed in the product UI".
