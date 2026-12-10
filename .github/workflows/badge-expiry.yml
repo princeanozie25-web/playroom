@@ -14,11 +14,18 @@ on:
     - cron: '0 7 * * *' # 07:00 UTC, daily
   workflow_dispatch:
 
+# It reads six files and prints dates. It is given no more than that: read-only on the repository,
+# and the checkout leaves no token behind in the workspace.
+permissions:
+  contents: read
+
 jobs:
   expiry:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22

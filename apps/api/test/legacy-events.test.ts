@@ -66,6 +66,56 @@ describe('readStoredPayload — the earlier names, read in today’s words', () 
     readStoredPayload(earlier);
     expect(earlier).toEqual({ effective_mandate_hash: 'sha256:b' });
   });
+
+  it('lets today’s name win when a row carries both spellings, in either order', () => {
+    // The sign-off check compares `effective_badge_hash` to the badge in force. A second, earlier
+    // spelling sitting beside it must never be able to replace that value on the way out.
+    expect(
+      readStoredPayload({
+        effective_badge_hash: 'sha256:real',
+        effective_mandate_hash: 'sha256:x',
+      }),
+    ).toEqual({ effective_badge_hash: 'sha256:real' });
+    expect(
+      readStoredPayload({
+        effective_mandate_hash: 'sha256:x',
+        effective_badge_hash: 'sha256:real',
+      }),
+    ).toEqual({ effective_badge_hash: 'sha256:real' });
+    expect(readStoredPayload({ mandate_hash: 'sha256:x', badge_hash: null })).toEqual({
+      badge_hash: null,
+    });
+  });
+
+  it('keeps a stored `__proto__` key an ordinary key — it never becomes the copy’s prototype', () => {
+    // JSON.parse makes `__proto__` an own property; that is how a JSONB row arrives. Copied by plain
+    // assignment it would become the prototype, and its fields would read as the row's own.
+    const stored: unknown = JSON.parse(
+      '{"decision":"BLOCK","__proto__":{"decision":"ALLOW","required_signer":"nobody"}}',
+    );
+    const read = readStoredPayload(stored) as Record<string, unknown>;
+    expect(Object.getPrototypeOf(read)).toBe(Object.prototype);
+    expect(read.decision).toBe('BLOCK');
+    expect(read.required_signer).toBeUndefined();
+    expect(Object.hasOwn(read, '__proto__')).toBe(true);
+    // And nothing leaked onto every other object in the process.
+    expect(({} as Record<string, unknown>).required_signer).toBeUndefined();
+  });
+
+  it('leaves keys and codes that share a name with built-in object machinery exactly as stored', () => {
+    // `constructor`, `toString` and friends exist on every plain object. A lookup table that is a
+    // plain object "finds" them, and would hand back a function where a name or a code belongs.
+    const stored = {
+      constructor: 'a',
+      toString: 'b',
+      hasOwnProperty: 1,
+      reason_code: 'constructor',
+    };
+    const read = readStoredPayload(stored) as Record<string, unknown>;
+    expect(Object.keys(read).sort()).toEqual(Object.keys(stored).sort());
+    expect(read.reason_code).toBe('constructor');
+    expect(Object.entries(read).sort()).toEqual(Object.entries(stored).sort());
+  });
 });
 
 describe('a decision stored before ADR-023', () => {
