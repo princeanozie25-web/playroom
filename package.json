@@ -15,6 +15,7 @@
     "format": "prettier --check .",
     "verify": "pnpm format && pnpm typecheck && pnpm boot-check && pnpm test",
     "migrate": "tsx scripts/migrate.ts --with-test",
+    "badge-expiry": "node scripts/check-badge-expiry.mjs",
     "boot-check": "tsx scripts/esm-boot-check.ts"
   },
   "devDependencies": {

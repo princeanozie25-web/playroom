@@ -12,7 +12,7 @@ export type WriteBackendName = (typeof WRITE_BACKENDS)[number];
 
 /**
  * Pick a write backend from the environment. Defaults to the Mock — so a deployment that has not deliberately
- * configured a real, credentialed writer performs nothing real, and a governed reply reaches "APPROVED, then
+ * configured a real, credentialed writer performs nothing real, and a checked reply reaches "APPROVED, then
  * the mock recorded it" rather than an accidental post. Selecting an unbuilt real backend throws at
  * construction (not at first write), so a misconfiguration fails loudly.
  */

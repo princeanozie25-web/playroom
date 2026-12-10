@@ -180,21 +180,21 @@ export async function transitionTask(
  * agent cannot ask for work, and a handoff is not a summon), so `working` would be the room
  * claiming activity it does not have — see migration 012, which is where the state arrives.
  *
- * `mandateHash` is the RECEIVER's, resolved by the caller from the receiver's own mandate. There
+ * `badgeHash` is the RECEIVER's, resolved by the caller from the receiver's own badge. There
  * is no parameter here for the sender's authority, and there must never be one: a handoff
  * narrows or refuses, it never widens.
  */
 export async function handoffTask(
   pool: Pool,
   task: TaskRow,
-  move: { toMember: string; action: string; mandateHash: string | null; actorId: string },
+  move: { toMember: string; action: string; badgeHash: string | null; actorId: string },
 ): Promise<ServerEvent> {
   const event = await appendTaskEvent(pool, task.room_id, move.actorId, task.id, 'task.handoff', {
     task_id: task.id,
     from_member: task.assignee_member_id,
     to_member: move.toMember,
     action: move.action,
-    mandate_hash: move.mandateHash,
+    badge_hash: move.badgeHash,
     state: 'submitted',
   });
   await pool.query(
@@ -210,25 +210,25 @@ export async function handoffTask(
 }
 
 /**
- * WHAT RECORD, IF ANY, LETS `requester` NAME `subject` IN A GOVERNED REQUEST (S12-N2).
+ * WHAT RECORD, IF ANY, LETS `requester` NAME `subject` IN A CHECKED REQUEST (S12-N2).
  *
  * Three answers, and every one of them is a row rather than a rule about names:
  *
  *   'self'           — the requester IS the subject. Nothing to justify.
  *   'delegated_task' — the requester created a task the subject now holds. Asking under the
- *                      mandate of a member you handed work to is what delegation means.
+ *                      badge of a member you handed work to is what delegation means.
  *   'handoff'        — the requester performed a handoff TO the subject. Same standing, arrived
  *                      by the other path: a member who moved work to Sol may ask about it, even
  *                      if someone else created the task.
  *
  * Null means NO RECORD JUSTIFIES IT, and the request must be refused before the evaluator is
  * consulted — standing before the request (RA-007), which here also stops a caller with no
- * standing from learning what another member's mandate contains.
+ * standing from learning what another member's badge contains.
  *
  * ── WHAT THIS DOES NOT DO ──
  *
  * It does not require the task to be OPEN, or the request to name which task it is about. So
- * standing does not expire: a task delegated once justifies requests under that member's mandate
+ * standing does not expire: a task delegated once justifies requests under that member's badge
  * for as long as the room exists. The tighter version is `request_action` carrying a `task_id`,
  * which makes the justification exact rather than existential — recorded as S13-N1 rather than
  * built here, because a co-sign flow (S2.2) is the first thing that needs to name a task anyway.

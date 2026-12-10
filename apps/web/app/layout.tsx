@@ -7,7 +7,7 @@ import './globals.css';
 // favicon comes from app/icon.svg (Next App Router picks it up); a full maskable PWA icon set from the
 // three-bar mark is still a design asset to generate, tracked separately.
 const DESCRIPTION =
-  'People and AI agents work in one room. Every action is checked against a mandate a human signed, and everything that happens is on the record.';
+  'People and AI agents work in one room. Every action is checked against a badge a human signed, and everything that happens is on the record.';
 
 export const metadata: Metadata = {
   title: { default: 'Playroom', template: '%s · Playroom' },

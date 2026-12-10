@@ -27,7 +27,7 @@ export async function recordCheck(
 /**
  * The TRUE facts for a room — the caller-computed set C3 passes to `evaluate`. For each distinct check name
  * whose LATEST report is a pass, emit `<name>_passed` (so a `tests` check maps to the fact `tests_passed` a
- * mandate's `requires` names). One indexed read; a room with no checks yields no facts, and a conditional
+ * badge's `requires` names). One indexed read; a room with no checks yields no facts, and a conditional
  * grant then BLOCKs by default — the correct posture for "we have not seen the tests pass".
  */
 export async function roomFacts(pool: Pool, roomId: string): Promise<string[]> {

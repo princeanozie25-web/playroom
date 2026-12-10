@@ -14,13 +14,13 @@ import {
   type EgressSummary,
 } from '@playroom/egress';
 
-// ═══ THE GOVERNED GROKBOT CYCLE (ADR-015) ═══════════════════════════════════════════════════════════
+// ═══ THE CHECKED GROKBOT CYCLE (ADR-015) ═══════════════════════════════════════════════════════════
 //
 // Grokbot's loop is: read the mentions, read the thread, answer. This is that loop with the fabric in
 // the middle — provider-neutral on BOTH ends. The read end is @playroom/x-read (the sole credential
-// holder; swap the backend and nothing here changes). The answer end is a GOVERNED action: the drafted
+// holder; swap the backend and nothing here changes). The answer end is a CHECKED action: the drafted
 // reply is proposed through the decision constructor and reaches a verdict + receipt, and it is NEVER
-// auto-posted. A reply to `@playroom_ai` under a mandate that protects `x.reply` reads CO_SIGN — a human
+// auto-posted. A reply to `@playroom_ai` under a badge that protects `x.reply` reads CO_SIGN — a human
 // signs the exact draft before anything is sent — which is precisely the part grokbot does not have.
 //
 // This orchestrator is PURE of I/O beyond its injected seams: it reads through `source`, drafts through
@@ -29,7 +29,7 @@ import {
 // dependencies is what lets the whole cycle be tested against a mock source, a scripted draft, and the
 // real fabric, and what keeps the "never posts" property structural: there is simply no write seam here.
 
-/** The action type a proposed reply is evaluated as. Abstract (not a host op): a mandate grants it through
+/** The action type a proposed reply is evaluated as. Abstract (not a host op): a badge grants it through
  *  `scope`, and protecting it in `protected_actions` is what makes every proposed reply pause for a human. */
 export const GROKBOT_REPLY_ACTION = 'x.reply';
 
@@ -49,7 +49,7 @@ export interface ProposedReply {
   threadSize: number;
   /** What the agent WOULD post — the exact text the co-signature is over. */
   draft: string;
-  /** The governed resource: the target post, plus a commitment to THIS draft (see replyResource). */
+  /** The checked resource: the target post, plus a commitment to THIS draft (see replyResource). */
   resource: string;
   /** What inbound screening (ADR-017) saw across the mention AND every post in its thread — the aggregate
    *  risk and the distinct steer shapes. It rode INTO the draft as inert data and is surfaced here so a
@@ -78,7 +78,7 @@ export interface GrokbotCycleDeps {
     thread: XThread;
     screenedText: string;
   }) => Promise<string>;
-  /** Submit the drafted reply as a GOVERNED action and return the fabric's verdict. This is the only path
+  /** Submit the drafted reply as a CHECKED action and return the fabric's verdict. This is the only path
    *  a reply takes toward being posted, and IT still does not post — it reaches a decision + receipt. What
    *  changes with `pendingWrite` (ADR-020) is that the decision now HOLDS the executable reply, so an APPROVAL
    *  fires the write executor; grokbot never posts, a human's co-signature does. `inspections` is what this
@@ -111,7 +111,7 @@ export function screenExternalText(text: string, maxLen = 600): string {
 }
 
 /**
- * The governed resource for a proposed reply: the target post's URL plus a short commitment to the exact
+ * The checked resource for a proposed reply: the target post's URL plus a short commitment to the exact
  * draft. Binding the draft into the resource means the receipt records WHICH text was put up for signature
  * — a co-signature is over this reply, and a later swap for different content is detectable in the log.
  */

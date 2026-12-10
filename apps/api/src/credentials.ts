@@ -29,8 +29,8 @@ export type Queryable = Pick<Pool, 'query'> | Pick<PoolClient, 'query'>;
  * PROCESS acting as a member — which is precisely what an agent gateway is, and only
  * approximately what a browser session is.
  *
- * So `Sol speaks for Jerry` is now enforced at the connection, and `Jerry granted this mandate`
- * is still unproven, because the mandate is an unsigned file and the credential is not Jerry's
+ * So `Sol speaks for Jerry` is now enforced at the connection, and `Jerry granted this badge`
+ * is still unproven, because the badge is an unsigned file and the credential is not Jerry's
  * key. S04-N2 stays open with a narrower description rather than being closed by this slice.
  */
 

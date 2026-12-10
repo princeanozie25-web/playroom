@@ -49,15 +49,15 @@ CREATE TABLE IF NOT EXISTS tasks (
   -- WHO IS RESPONSIBLE NOW. Moves on handoff; the log keeps every previous holder.
   assignee_member_id TEXT NOT NULL REFERENCES members (id),
   state              TEXT NOT NULL,
-  -- THE WORK, as an action type, when the task names a governed one — NULL when it does not.
+  -- THE WORK, as an action type, when the task names a checked one — NULL when it does not.
   --
-  -- A task created by tagging a member in chat names no governed action: answering a question
-  -- in a room is not a commitment-bearing act and no mandate scope covers it. NULL says that,
+  -- A task created by tagging a member in chat names no checked action: answering a question
+  -- in a room is not a commitment-bearing act and no badge scope covers it. NULL says that,
   -- where a placeholder like 'chat.reply' would invent a scope nobody grants and make every
-  -- mandate check against it either vacuous or wrong.
+  -- badge check against it either vacuous or wrong.
   --
   -- A handoff SETS it, because a handoff must say what is being handed over — that is what
-  -- makes the receiving member's mandate check meaningful rather than decorative.
+  -- makes the receiving member's badge check meaningful rather than decorative.
   action             TEXT,
   -- The sentence that created the work, stored whole. Duplicated from the message event on
   -- purpose: a task that cannot say what it is for is a row with a state and no subject, and

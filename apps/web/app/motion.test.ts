@@ -23,7 +23,7 @@ import { resolve } from 'node:path';
 const allCss = readFileSync(resolve(import.meta.dirname, 'globals.css'), 'utf8');
 // The authenticated shell's original denominator remains independently enforceable. The public
 // Front Door deliberately adds its own motion vocabulary below this named boundary; it is tested
-// against its own requirements rather than silently changing SHELL-B2's six/four contract.
+// against its own requirements rather than silently changing SHELL-B2's six/four rule.
 const css = allCss.split('/* ── PUBLIC LANDING')[0] ?? allCss;
 
 // The reduce block, extracted once. Everything outside it is "the motion set".

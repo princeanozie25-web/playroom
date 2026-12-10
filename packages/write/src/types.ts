@@ -1,11 +1,11 @@
-// ═══ THE OUTBOUND WRITE SEAM — a room acts on the world, GOVERNED (ADR-020) ═══════════════════════════
+// ═══ THE OUTBOUND WRITE SEAM — a room acts on the world, CHECKED (ADR-020) ═══════════════════════════
 //
 // The mirror of @playroom/x-read, and deliberately a SEPARATE package: x-read's own header says posting back
-// is "a governed WRITE that must travel the Execution Gate … it does not belong on the source that also holds
+// is "a checked WRITE that must travel the Execution Gate … it does not belong on the source that also holds
 // the read credential." So a write backend is its own credential holder, provider-neutral over the medium
 // (an X reply, a GitHub comment, an email), and reached ONLY after a human co-signed the exact content —
 // never on the fabric's own initiative (RT-005). The Mock backend performs nothing real: it records the write
-// and returns a synthetic ref, so the whole governed path is testable and safe offline.
+// and returns a synthetic ref, so the whole checked path is testable and safe offline.
 
 /** The normalized write a co-signed decision authorizes. `medium` is the co-signed action (e.g. 'x.reply'),
  *  so the backend performs exactly what was ruled on. `idempotencyKey` (the decision id) lets a backend

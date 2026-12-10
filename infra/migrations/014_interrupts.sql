@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS interrupts (
   -- BLOCKER halts the work, DECISION queues, FYI never interrupts. The behaviours differ, not
   -- only the labels — see commands/interrupt.ts.
   urgency      TEXT NOT NULL,
-  -- WHOSE BUDGET PAYS. A member, and for a co-sign it is the SUBJECT whose mandate needs the
+  -- WHOSE BUDGET PAYS. A member, and for a co-sign it is the SUBJECT whose badge needs the
   -- signature: the work is theirs, so the claim on a person's attention is theirs to fund.
   raised_by    TEXT NOT NULL REFERENCES members (id),
   -- WHOSE ATTENTION IS CLAIMED. A member, and today always a human one — an interrupt addressed

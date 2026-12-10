@@ -7,7 +7,7 @@
 #
 #   prompts/room-agent.v1.md   read once and HASHED — `prompt_hash` on every turn is the hash of
 #                              this file, and the film's claim rests on it being the real one
-#   mandates/*.json            loaded at boot; each member's mandate hash is the hash of its file
+#   badges/*.json            loaded at boot; each member's badge hash is the hash of its file
 #   adapters.yaml              the only file in the repository that names a provider (§6)
 #
 # A bundler would inline or drop them and the hashes would stop meaning anything. So the image keeps
@@ -46,7 +46,7 @@ COPY packages/adapters/package.json packages/adapters/
 # devDependency and it is the entrypoint, so pruning it would remove the thing that starts.
 RUN pnpm install --frozen-lockfile --filter @playroom/api... --filter .
 
-# The source, the prompts, the mandates and the adapter registry.
+# The source, the prompts, the badges and the adapter registry.
 COPY . .
 
 # Fastify already reads `process.env.PORT ?? 3001` and binds 0.0.0.0 (apps/api/src/index.ts), so
@@ -61,5 +61,5 @@ ENTRYPOINT ["dumb-init", "--"]
 # before the server ever binds. The tsx binary is a root devDependency installed by `--filter .`, so
 # it is at /app/node_modules/.bin/tsx; running it is deterministic and never touches the store. The
 # workspace imports (@playroom/shared, …) resolve through pnpm's node_modules symlinks from the api's
-# own source, and the prompt/mandate/adapter reads are import.meta.url-relative, so cwd does not matter.
+# own source, and the prompt/badge/adapter reads are import.meta.url-relative, so cwd does not matter.
 CMD ["node_modules/.bin/tsx", "apps/api/src/index.ts"]

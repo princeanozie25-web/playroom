@@ -160,7 +160,7 @@ export async function maintainRoomSummary(
       if (chunk.kind === 'text_delta') text += chunk.text;
       else if (chunk.kind === 'action') {
         // A summariser compresses text; a structured action from it is not something to act on, and
-        // this path has no fabric to govern one through. Ignored (S1.8).
+        // this path has no fabric to check one through. Ignored (S1.8).
       } else if (chunk.kind === 'done') {
         tokensIn = chunk.tokens_in;
         tokensOut = chunk.tokens_out;

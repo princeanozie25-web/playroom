@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 
 // THE DISABLED CONTROL — a control shown inert as a STATEMENT, not one that merely happens to be
 // busy (SHELL-A3). Two of these exist, and they refuse for different reasons by different rules: the
-// mandate surface's co-signature switch is inert because the surface is a read-only projection (a
-// mandate is set in code, not changed here), and the decision card's Approve/Deny are inert for
+// badge surface's co-signature switch is inert because the surface is a read-only projection (a
+// badge is set in code, not changed here), and the decision card's Approve/Deny are inert for
 // everyone who is not the required signer. Rendering them identically WITHOUT their reason would turn
 // two honest refusals into one grey blur — so the reason travels with the control.
 //
@@ -29,7 +29,7 @@ type DisabledControlProps =
       children: ReactNode;
     }
   | {
-      /** A switch shown in its TRUE position and frozen there — the mandate surface's co-sign box. */
+      /** A switch shown in its TRUE position and frozen there — the badge surface's co-sign box. */
       as: 'checkbox';
       reason: string;
       /** The position the switch genuinely holds; showing it inert is the whole point. */

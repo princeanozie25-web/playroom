@@ -62,11 +62,11 @@ export interface LivenessResult {
 }
 
 interface MembersBody {
-  members?: Array<{ id: string; mandate_hash: string | null }>;
+  members?: Array<{ id: string; badge_hash: string | null }>;
 }
 
 /**
- * THE LIVENESS ASSERTION — the slice. Compare the `mandate_hash` shown on screen to the one the live
+ * THE LIVENESS ASSERTION — the slice. Compare the `badge_hash` shown on screen to the one the live
  * `/members` endpoint returns for the same member, AT CAPTURE TIME. A match returns a record proving the
  * comparison fired, with both values; a mismatch (or a member/hash the live tier does not have) throws a
  * named reason and the run aborts. This is what makes the film a recording of the live fabric and not of
@@ -75,13 +75,13 @@ interface MembersBody {
  * check still leaves evidence the comparison happened, and the test asserts on `fired` + both values so
  * it cannot pass when the check never executed.
  */
-export function assertLiveMandateHash(
+export function assertLiveBadgeHash(
   onScreenHash: string,
   membersBody: MembersBody,
   memberId: string,
 ): LivenessResult {
   const onScreen = onScreenHash.trim();
-  if (!onScreen) throw new LiveCaptureRefused('no mandate_hash was read from the screen');
+  if (!onScreen) throw new LiveCaptureRefused('no badge_hash was read from the screen');
   const members = membersBody.members;
   if (!Array.isArray(members) || members.length === 0) {
     throw new LiveCaptureRefused('the live /members endpoint returned no members to check against');
@@ -92,14 +92,14 @@ export function assertLiveMandateHash(
       `the live roster has no member "${memberId}" to verify the surface against`,
     );
   }
-  const live = (record.mandate_hash ?? '').trim();
+  const live = (record.badge_hash ?? '').trim();
   if (!live) {
-    throw new LiveCaptureRefused(`the live roster gives member "${memberId}" no mandate_hash`);
+    throw new LiveCaptureRefused(`the live roster gives member "${memberId}" no badge_hash`);
   }
   if (live !== onScreen) {
     throw new LiveCaptureRefused(
-      `mandate_hash MISMATCH for "${memberId}": screen=${onScreen} live=${live} — ` +
-        'the surface on film is NOT the mandate the live fabric is enforcing',
+      `badge_hash MISMATCH for "${memberId}": screen=${onScreen} live=${live} — ` +
+        'the surface on film is NOT the badge the live fabric is enforcing',
     );
   }
   return { fired: true, member: memberId, onScreen, live };

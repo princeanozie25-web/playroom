@@ -9,7 +9,7 @@ import type {
 //
 // The real adapters (anthropic, openai) each translate a live provider stream and need that provider's
 // credential to run. This one implements the SAME provider-neutral AgentAdapter with a SCRIPTED stream and no
-// SDK — the offline analogue, the way a multi-model governed room is exercised in CI, in the demo, and in any
+// SDK — the offline analogue, the way a multi-model checked room is exercised in CI, in the demo, and in any
 // deployment without keys. It is what lets "ChatGPT and Claude work alongside each other in a room" be shown
 // end-to-end without spending a token, exactly as the Mock backends do for reads and writes.
 
@@ -67,7 +67,7 @@ export class MockAdapter implements AgentAdapter {
 }
 
 /**
- * An adapterFactory backed by mock adapters — the drop-in for `createAdapter` that a governed room uses to run
+ * An adapterFactory backed by mock adapters — the drop-in for `createAdapter` that a checked room uses to run
  * multiple members (a Claude one, a ChatGPT one) offline. Pass a script per member id; an unscripted id gets a
  * plain acknowledgement. This is exactly what the server/tests inject as `adapterFactory` to drive a whole
  * multi-model room deterministically.

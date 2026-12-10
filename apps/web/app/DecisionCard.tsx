@@ -7,7 +7,7 @@ import type { Principal, RosterMember } from './roster';
 import { HOOK, pr } from './hooks';
 
 // The DECISION card. It takes a `decision` event and renders what the fabric stopped, under
-// whose mandate it was evaluated, why it was stopped, and who has to sign.
+// whose badge it was evaluated, why it was stopped, and who has to sign.
 //
 // ITS ONLY INPUT IS A `decision` EVENT FROM THE LOG. There is no prop for "show a pretend
 // one", no default payload, and no branch that fabricates a field. A surface that can display
@@ -23,8 +23,8 @@ import { HOOK, pr } from './hooks';
 // product does not have: nothing lets an agent initiate a structured action, because
 // `AgentTurnChunk` is text_delta | done | error with no tool-call channel, so a request is
 // always issued ON a member's behalf by a caller. It now says "requested under Claude's
-// mandate" — true, because the request named Claude as its subject and was evaluated against
-// Claude's mandate, and it claims nothing about intent. The evaluation is real; the intent was
+// badge" — true, because the request named Claude as its subject and was evaluated against
+// Claude's badge, and it claims nothing about intent. The evaluation is real; the intent was
 // never demonstrated, and the film's claims sheet had to spend a paragraph counteracting a
 // label instead. A wording change was the whole fix, and it belonged in a slice about wording.
 //
@@ -45,11 +45,11 @@ import { HOOK, pr } from './hooks';
 // Each sentence must be true of the VERDICT ALONE. None of them may mention who asked, what
 // they intended, or what would have happened, because the event carries none of that.
 const REASONS: Record<string, string> = {
-  PROTECTED_ACTION: 'The mandate grants this action, but a human has to sign for it.',
-  OUT_OF_SCOPE: 'The mandate does not grant this action.',
-  MANDATE_EXPIRED: 'The mandate this was checked against has expired.',
-  NO_MANDATE: 'There is no mandate for this member, so there is no authority to act under.',
-  CONDITION_UNMET: 'A condition required by the mandate has not been established yet.',
+  PROTECTED_ACTION: 'The badge grants this action, but a human has to sign for it.',
+  OUT_OF_SCOPE: 'The badge does not grant this action.',
+  BADGE_EXPIRED: 'The badge this was checked against has expired.',
+  NO_BADGE: 'There is no badge for this member, so there is no authority to act under.',
+  CONDITION_UNMET: 'A condition required by the badge has not been established yet.',
 };
 
 const FALLBACK_REASON = 'This was refused.';
@@ -78,12 +78,12 @@ export function DecisionCard({
   const p = event.payload;
   const subject = roster.find((m) => m.id === p.subject);
   // The requester, if they are in the roster. `MemberName` renders a human without an accent and
-  // with a different marker shape, so "who asked" and "under whose mandate" are distinguishable
+  // with a different marker shape, so "who asked" and "under whose badge" are distinguishable
   // by looking rather than by reading the words between them.
   const requester = roster.find((m) => m.id === p.requested_by);
   // A principal renders as a NAME. Absent from config, it renders nothing at all rather than
   // falling back to `principal:prince` — an internal identifier in front of a viewer is the
-  // same category error `mandate_label` was.
+  // same category error `badge_label` was.
   const signer = principals.find((x) => x.id === p.required_signer);
   // Is the VIEWER the required signer — the human bound to the decision's required principal? Only
   // then is the button live. Mirrors the server's check (commands/signDecision.ts); it is a courtesy
@@ -115,10 +115,10 @@ export function DecisionCard({
       </div>
 
       {/* Sentences a person would say, not a form. The uppercase grey field labels —
-          ATTEMPTED BY / STOPPED BECAUSE / REQUIRES / UNDER MANDATE — were what made this
+          ATTEMPTED BY / STOPPED BECAUSE / REQUIRES / UNDER BADGE — were what made this
           read as a database row with a border. */}
       {/* THE SENTENCE THE RECORD NOW SUPPORTS (S1.3).
-          It read "Requested under Claude's mandate." — true about the mandate, silent about who
+          It read "Requested under Claude's badge." — true about the badge, silent about who
           asked, and S12-N2 meant the room could not have said more honestly: any authenticated
           member could name any other as the subject. Both halves are proven now — the requester
           by their credential (S1.2), the attribution by a task or handoff record (S13-3) — so the
@@ -127,7 +127,7 @@ export function DecisionCard({
       <p className="decision-line">
         Requested by <MemberName member={requester} name={p.requested_by} /> under{' '}
         <MemberName member={subject} name={p.subject} />
-        {"'s mandate."}
+        {"'s badge."}
       </p>
 
       <p className="decision-line" {...pr(HOOK.decisionReason)}>
@@ -149,7 +149,7 @@ export function DecisionCard({
               Needs a signature from <strong>{signer.display_name}</strong>.
             </>
           ) : (
-            <>Needs a signature from the principal this mandate names.</>
+            <>Needs a signature from the principal this badge names.</>
           )}
         </p>
       )}
@@ -157,18 +157,16 @@ export function DecisionCard({
       {/* The proof, and it stays on screen: quiet, monospace, truncated, not competing
           with the sentence above it. */}
       <p className="decision-hash" {...pr(HOOK.decisionHash)}>
-        {p.effective_mandate_hash ? (
+        {p.effective_badge_hash ? (
           <>
-            under mandate{' '}
+            under badge{' '}
             {/* Truncated for the sentence, but the FULL hash is in the DOM (title + sr-only): a hash you
-                can only half-read is a hash you cannot trust — MandateSurface's rule, kept here too. */}
-            <code title={p.effective_mandate_hash}>
-              {p.effective_mandate_hash.slice(0, 23)}&#8230;
-            </code>
-            <span className="sr-only"> (full hash {p.effective_mandate_hash})</span>
+                can only half-read is a hash you cannot trust — BadgeSurface's rule, kept here too. */}
+            <code title={p.effective_badge_hash}>{p.effective_badge_hash.slice(0, 23)}&#8230;</code>
+            <span className="sr-only"> (full hash {p.effective_badge_hash})</span>
           </>
         ) : (
-          'no mandate was in force'
+          'no badge was in force'
         )}
       </p>
 
@@ -217,19 +215,19 @@ export function DecisionCard({
       {/* THE RECEIPT — the third pillar made visible in the room. "Receipts preserve why" is taught on the
           landing but a resolved decision used to just say "Approved by X" and stop. A resolved decision
           leaves durable evidence: its id (the reference into the append-only audit chain, A3) and the
-          mandate hash it ran under. Both are selectable/copyable and carry the full hash for AT — so the
+          badge hash it ran under. Both are selectable/copyable and carry the full hash for AT — so the
           outcome the product exists to produce is inspectable where it happens, not only claimed. */}
       {resolution && (
         <p className="decision-receipt">
           <span className="decision-receipt__label">Receipt</span>
           <code className="decision-receipt__id">{p.decision_id}</code>
-          {p.effective_mandate_hash && (
+          {p.effective_badge_hash && (
             <>
               <span aria-hidden="true"> · </span>
-              <code className="decision-receipt__hash" title={p.effective_mandate_hash}>
-                {p.effective_mandate_hash.slice(0, 15)}&#8230;
+              <code className="decision-receipt__hash" title={p.effective_badge_hash}>
+                {p.effective_badge_hash.slice(0, 15)}&#8230;
               </code>
-              <span className="sr-only">under mandate {p.effective_mandate_hash}</span>
+              <span className="sr-only">under badge {p.effective_badge_hash}</span>
             </>
           )}
         </p>

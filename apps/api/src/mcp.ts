@@ -147,7 +147,7 @@ export function roomMcpPortFor(identity: McpIdentity, deps: CommandDeps): RoomMc
         decision: decided.verdict.decision,
         reason_code: decided.verdict.reason_code,
         required_signer: decided.verdict.required_signer,
-        effective_mandate_hash: decided.verdict.effective_mandate_hash,
+        effective_badge_hash: decided.verdict.effective_badge_hash,
         decision_id: decided.decisionId,
         // A fresh decision is never expired, so the poll hint applies whenever there is one to poll.
         poll_after_ms: decided.decisionId ? DECISION_POLL_HINT_MS : null,
@@ -222,7 +222,7 @@ export async function handleMcpRequest(
 ): Promise<void> {
   const server = buildRoomMcpServer(roomMcpPortFor(identity, deps), {
     // An unexpected tool fault is logged HERE (the host has the logger) and returned to the caller opaque —
-    // its raw message never crosses the wire to the model. Governed refusals (RoomMcpError) are unaffected.
+    // its raw message never crosses the wire to the model. Checked refusals (RoomMcpError) are unaffected.
     onError: (e) =>
       deps.log.error(
         { err: e instanceof Error ? { message: e.message, stack: e.stack } : String(e) },

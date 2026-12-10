@@ -5,7 +5,7 @@ import { MockAdapter, mockAdapterFactory } from './index.js';
 // ═══ THE DETERMINISTIC ADAPTER — same shape as the real ones, no SDK (ADR-022) ════════════════════════
 //
 // A MockAdapter is a full AgentAdapter: it streams text deltas, then any actions, then exactly one terminal
-// chunk — the contract every real adapter holds. These prove it, so a governed room can drive it identically.
+// chunk — the interface every real adapter holds. These prove it, so a checked room can drive it identically.
 
 async function drain(it: AsyncIterable<AgentTurnChunk>): Promise<AgentTurnChunk[]> {
   const out: AgentTurnChunk[] = [];

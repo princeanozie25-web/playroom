@@ -1,9 +1,9 @@
-import { principalAccent } from './mandate';
+import { principalAccent } from './badge';
 import { viewerCredential } from './session';
 
 // THE ROSTER, FETCHED FROM THE API — no filesystem, no YAML parser, no fabric.
 //
-// This module used to read adapters.yaml and mandates/ off the disk with `node:fs`, and
+// This module used to read adapters.yaml and badges/ off the disk with `node:fs`, and
 // carried a comment saying SERVER ONLY that was the entire enforcement. UI2-N2 recorded how
 // well that held: a single VALUE import of a pure helper into a client component pulled
 // `node:fs` and `node:crypto` into the browser bundle and broke `next build`, while
@@ -23,7 +23,7 @@ export interface RosterMember {
   id: string;
   /**
    * Human or agent. Carried since S1.3 because the room needs NAMES for both and CHIPS for one:
-   * the roster strip shows agents (they are the members with mandates to display), while the
+   * the roster strip shows agents (they are the members with badges to display), while the
    * transcript and the decision card have to render a human's display name.
    *
    * Before this, `loadRoster` returned agents only, so every human byline in the room rendered
@@ -35,16 +35,16 @@ export interface RosterMember {
   display_name: string;
   principal: string;
   /**
-   * The member's granted action scope, READ FROM THEIR MANDATE — not from config.
+   * The member's granted action scope, READ FROM THEIR BADGE — not from config.
    *
-   * This replaced `mandate_label`, a caption in adapters.yaml that described authority
-   * without being it. The chip renders the mandate's own scope, so the text a viewer reads
-   * and the array the evaluator checks are the same data. A member with no mandate gets
-   * `null` and renders NO mandate text — never "unrestricted".
+   * This replaced `badge_label`, a caption in adapters.yaml that described authority
+   * without being it. The chip renders the badge's own scope, so the text a viewer reads
+   * and the array the evaluator checks are the same data. A member with no badge gets
+   * `null` and renders NO badge text — never "unrestricted".
    */
   scope: string[] | null;
   /**
-   * Actions the mandate lists as protected. Shown so the chip cannot imply that a granted
+   * Actions the badge lists as protected. Shown so the chip cannot imply that a granted
    * action is freely exercisable: `pr.merge` in scope means the member may ASK, and being
    * protected means a human must sign. Reading the scope alone would make those identical.
    */
@@ -53,21 +53,21 @@ export interface RosterMember {
   principal_name: string | null;
   /** Which accent this member inherits from its principal. */
   accent: number | null;
-  // ── THE MANDATE SURFACE FIELDS (UI3-3) ────────────────────────────────────────────────
+  // ── THE BADGE SURFACE FIELDS (UI3-3) ────────────────────────────────────────────────
   //
-  // Carried verbatim from the API. Each is `null` when the member has NO mandate — which the surface
-  // must render as "not disclosed", distinct from a mandate that carries an EMPTY value (`[]`/`{}`),
+  // Carried verbatim from the API. Each is `null` when the member has NO badge — which the surface
+  // must render as "not disclosed", distinct from a badge that carries an EMPTY value (`[]`/`{}`),
   // which is a real fact ("nothing gated", "no limits declared"). Off and unknown are different claims.
-  /** Which actions need a co-signature, and whose. Null = no mandate; `{actions:[],...}` = none gated. */
+  /** Which actions need a co-signature, and whose. Null = no badge; `{actions:[],...}` = none gated. */
   co_sign: { actions: string[]; by: string } | null;
-  /** Declared per-action limits. Null = no mandate. NOT enforced yet (S2.7) — declarative only. */
+  /** Declared per-action limits. Null = no badge. NOT enforced yet (S2.7) — declarative only. */
   limits: Record<string, number> | null;
-  /** The policy version the mandate was written against, or null when there is no mandate. */
+  /** The policy version the badge was written against, or null when there is no badge. */
   policy_version: string | null;
-  /** When the mandate expires (ISO 8601), or null. A past instant is EXPIRED — the surface derives it. */
+  /** When the badge expires (ISO 8601), or null. A past instant is EXPIRED — the surface derives it. */
   expires: string | null;
-  /** sha256 of the mandate document (identifies WHICH document), or null. Shown truncated, copyable full. */
-  mandate_hash: string | null;
+  /** sha256 of the badge document (identifies WHICH document), or null. Shown truncated, copyable full. */
+  badge_hash: string | null;
 }
 
 export interface Principal {
@@ -92,7 +92,7 @@ interface ApiMember {
   limits: Record<string, number> | null;
   policy_version: string | null;
   expires: string | null;
-  mandate_hash: string | null;
+  badge_hash: string | null;
 }
 
 /**
@@ -104,7 +104,7 @@ interface ApiMember {
  *
  * A FAILURE HERE IS NOT SWALLOWED. If the API is unreachable the room fails to render, which
  * is the honest outcome: a room drawn with an empty roster would show agent turns with no
- * chip, no affiliation and no mandate — a room that looks ungoverned because a fetch failed.
+ * chip, no affiliation and no badge — a room that looks unchecked because a fetch failed.
  * That is RT-001's shape at the page level, and silence is exactly what it must not be.
  */
 async function fetchMembers(roomId: string): Promise<ApiMember[]> {
@@ -158,7 +158,7 @@ export async function loadPrincipals(roomId: string): Promise<Principal[]> {
 /**
  * Agent members, as the roster strip renders them.
  *
- * Humans are excluded for the same reason they always were: an agent chip carries a mandate
+ * Humans are excluded for the same reason they always were: an agent chip carries a badge
  * and a human member has none to show. S1.1b, which adds human members, decides how they
  * appear — this slice must not change the strip.
  */
@@ -176,13 +176,13 @@ export async function loadRoster(roomId: string): Promise<RosterMember[]> {
     accent: m.kind === 'agent' ? principalAccent(m.principal_ordinal) : null,
     scope: m.scope,
     protected_actions: m.protected_actions,
-    // Carried straight through — null/absent for a member with no mandate, real (incl. empty) for one
+    // Carried straight through — null/absent for a member with no badge, real (incl. empty) for one
     // that has it. The surface, not this mapper, decides how each renders; the mapper must not collapse
     // absent into empty here or the distinction is lost before it reaches the screen.
     co_sign: m.co_sign,
     limits: m.limits,
     policy_version: m.policy_version,
     expires: m.expires,
-    mandate_hash: m.mandate_hash,
+    badge_hash: m.badge_hash,
   }));
 }

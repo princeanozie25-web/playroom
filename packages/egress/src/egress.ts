@@ -15,7 +15,7 @@ import { SECRET_PATTERNS, type EgressSignal, type EgressSeverity } from './patte
 // Like inbound screening it INFORMS and RECORDS; it is not itself the gate. A grokbot reply is already
 // co-signed by a human, and the egress summary rides to that co-signer so they decline a draft that leaks.
 // A canary or a private key leaving is a CRITICAL signal a reviewer should never approve — but making the
-// fabric hard-BLOCK on it is a mandate/fact change (ADR-018 honest limits), deliberately deferred.
+// fabric hard-BLOCK on it is a badge/fact change (ADR-018 honest limits), deliberately deferred.
 
 export type { EgressSignal, EgressSeverity } from './patterns.js';
 

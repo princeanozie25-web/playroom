@@ -3,9 +3,9 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { generateKeyPairSync } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { Mandate, signMandate } from '@playroom/fabric';
+import { Badge, signBadge } from '@playroom/fabric';
 import { admitMember } from '../src/events.js';
-import { resetMandateCache } from '../src/mandates.js';
+import { resetBadgeCache } from '../src/badges.js';
 import { issueCredential, revokeCredential } from '../src/credentials.js';
 import { leaseAllows } from '../src/leases.js';
 import {
@@ -24,13 +24,13 @@ import {
  * /rooms/:id/node-ops, and — the acceptance test — REVOKING the lease refuses the node's very next op
  * ("a revoked lease stops local work mid-flight"). Also proven: the heartbeat liveness (a stalled node's
  * lease dies, and a heartbeat revives it — reconnect), the per-lease capability scope (a lease narrower than
- * the mandate), the granting-credential cascade, and that only a host op on a lease reaches the door.
+ * the badge), the granting-credential cascade, and that only a host op on a lease reaches the door.
  *
- * claude-code is granted host policy in a TEMP mandate dir, re-signed under PLAYROOM_MANDATE_PUBKEY — the same
+ * claude-code is granted host policy in a TEMP badge dir, re-signed under PLAYROOM_BADGE_PUBKEY — the same
  * authentic-under-an-override discipline the co-sign and gate tests use.
  */
 
-const MANDATES_DIR = resolve(import.meta.dirname, '../../../mandates');
+const BADGES_DIR = resolve(import.meta.dirname, '../../../badges');
 const pool = testPool();
 
 const HOST_SCOPE = [
@@ -41,36 +41,33 @@ const HOST_SCOPE = [
 ];
 const HOST_PROTECTED = [{ action: 'git.push', resource: 'refs/heads/main' }];
 
-async function withHostMandate<T>(fn: () => Promise<T>): Promise<T> {
+async function withHostBadge<T>(fn: () => Promise<T>): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'playroom-node-'));
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
   const pub = publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
   const priv = privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64');
-  for (const f of readdirSync(MANDATES_DIR).filter((f) => f.endsWith('.json'))) {
-    const raw = JSON.parse(readFileSync(join(MANDATES_DIR, f), 'utf8'));
+  for (const f of readdirSync(BADGES_DIR).filter((f) => f.endsWith('.json'))) {
+    const raw = JSON.parse(readFileSync(join(BADGES_DIR, f), 'utf8'));
     delete raw.sig;
     if (raw.member === 'claude-code') {
       raw.host_scope = HOST_SCOPE;
       raw.host_protected = HOST_PROTECTED;
     }
-    writeFileSync(
-      join(dir, f),
-      JSON.stringify({ ...raw, sig: signMandate(Mandate.parse(raw), priv) }),
-    );
+    writeFileSync(join(dir, f), JSON.stringify({ ...raw, sig: signBadge(Badge.parse(raw), priv) }));
   }
-  const prevDir = process.env.PLAYROOM_MANDATES_DIR;
-  const prevPub = process.env.PLAYROOM_MANDATE_PUBKEY;
-  process.env.PLAYROOM_MANDATES_DIR = dir;
-  process.env.PLAYROOM_MANDATE_PUBKEY = pub;
-  resetMandateCache();
+  const prevDir = process.env.PLAYROOM_BADGES_DIR;
+  const prevPub = process.env.PLAYROOM_BADGE_PUBKEY;
+  process.env.PLAYROOM_BADGES_DIR = dir;
+  process.env.PLAYROOM_BADGE_PUBKEY = pub;
+  resetBadgeCache();
   try {
     return await fn();
   } finally {
-    if (prevDir === undefined) delete process.env.PLAYROOM_MANDATES_DIR;
-    else process.env.PLAYROOM_MANDATES_DIR = prevDir;
-    if (prevPub === undefined) delete process.env.PLAYROOM_MANDATE_PUBKEY;
-    else process.env.PLAYROOM_MANDATE_PUBKEY = prevPub;
-    resetMandateCache();
+    if (prevDir === undefined) delete process.env.PLAYROOM_BADGES_DIR;
+    else process.env.PLAYROOM_BADGES_DIR = prevDir;
+    if (prevPub === undefined) delete process.env.PLAYROOM_BADGE_PUBKEY;
+    else process.env.PLAYROOM_BADGE_PUBKEY = prevPub;
+    resetBadgeCache();
     rmSync(dir, { recursive: true, force: true });
   }
 }
@@ -162,7 +159,7 @@ describe('leaseAllows — the capability scope match (pure)', () => {
 
 describe('C2 — the local node lease (ADR-013)', () => {
   it('a host op under a live lease is ALLOWed; the same op is refused after the lease is revoked', async () => {
-    await withHostMandate(async () => {
+    await withHostBadge(async () => {
       const server = await startTestServer();
       try {
         const { roomId, cred } = await nodeSetup(server, 'node-revoke');
@@ -207,7 +204,7 @@ describe('C2 — the local node lease (ADR-013)', () => {
   });
 
   it('the gate still decides under a live lease — confinement, protection and shell all hold', async () => {
-    await withHostMandate(async () => {
+    await withHostBadge(async () => {
       const server = await startTestServer();
       try {
         const { roomId, cred } = await nodeSetup(server, 'node-gate');
@@ -241,8 +238,8 @@ describe('C2 — the local node lease (ADR-013)', () => {
     });
   });
 
-  it('the lease capability scope narrows the mandate — an fs-only lease cannot even propose shell', async () => {
-    await withHostMandate(async () => {
+  it('the lease capability scope narrows the badge — an fs-only lease cannot even propose shell', async () => {
+    await withHostBadge(async () => {
       const server = await startTestServer();
       try {
         const { roomId, cred } = await nodeSetup(server, 'node-scope');
@@ -262,7 +259,7 @@ describe('C2 — the local node lease (ADR-013)', () => {
   });
 
   it('a stalled node loses its lease when the heartbeat lapses, and a heartbeat revives it (reconnect)', async () => {
-    await withHostMandate(async () => {
+    await withHostBadge(async () => {
       const server = await startTestServer();
       try {
         const { roomId, cred } = await nodeSetup(server, 'node-beat');
@@ -302,7 +299,7 @@ describe('C2 — the local node lease (ADR-013)', () => {
   });
 
   it('revoking the granting credential cascades to the lease — the node stops too', async () => {
-    await withHostMandate(async () => {
+    await withHostBadge(async () => {
       const server = await startTestServer();
       try {
         const { roomId, cred } = await nodeSetup(server, 'node-cascade');
@@ -347,7 +344,7 @@ describe('C2 — the local node lease (ADR-013)', () => {
   });
 
   it('the node door is for host ops only, and only with a lease', async () => {
-    await withHostMandate(async () => {
+    await withHostBadge(async () => {
       const server = await startTestServer();
       try {
         const { roomId, cred } = await nodeSetup(server, 'node-guard');

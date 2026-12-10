@@ -51,7 +51,7 @@ CREATE INDEX IF NOT EXISTS member_credentials_member_idx ON member_credentials (
 -- NOT VALID, deliberately. The log already contains rows written before authentication
 -- existed — `Fable` and other names a caller supplied — and this is an APPEND-ONLY log.
 -- Validating retroactively would mean rewriting or deleting history to make a new rule look
--- like it always held. The constraint governs every write from here on, which is what it is
+-- like it always held. The constraint applies to every write from here on, which is what it is
 -- for, and the historical rows stay visibly historical.
 ALTER TABLE events DROP CONSTRAINT IF EXISTS events_actor_is_member_or_system;
 ALTER TABLE events ADD CONSTRAINT events_actor_is_member_or_system

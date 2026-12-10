@@ -29,7 +29,7 @@ import type { CommandContext, CommandDeps } from './context.js';
 // ── AN AGENT MAY NEVER UPLOAD ────────────────────────────────────────────────────────
 //
 // The briefing's line and the order's, for the same reason: a member that can put text into every
-// other member's context has a channel that routes around the mandate. It would not need a scope, it
+// other member's context has a channel that routes around the badge. It would not need a scope, it
 // would not produce a decision, and the text would arrive in the next cycle's window as reference
 // material a reader has no way to distinguish from something a person chose to give.
 //
@@ -73,7 +73,7 @@ export async function uploadDocumentCommand(
     return refuse(
       ERROR_DOCUMENT_NOT_HUMAN,
       'only a human may give a room a document — a member that could would have a channel into ' +
-        'every other member’s context that no mandate governs',
+        'every other member’s context that no badge covers',
     );
   }
 
@@ -119,7 +119,7 @@ export async function uploadDocumentCommand(
   // 4b. THE CONTENT SCREEN (ADR-017). The mechanical screen above checks the CONTAINER — is this text?
   //     This one classifies the CONTENT: does it try to steer a reader (override instructions, claim
   //     authority, lure a secret)? It NEVER refuses — a document is isolated, inert, and confers no
-  //     authority (SU-3), so a steer shape inside it cannot route around the mandate. The summary is
+  //     authority (SU-3), so a steer shape inside it cannot route around the badge. The summary is
   //     recorded on the room-visible event so the human who gave it, and anyone reading it, sees what it
   //     tried to do. Recall over precision: a false flag costs a second glance, never an upload.
   const screening = summarize([classifyText(input.content)]);

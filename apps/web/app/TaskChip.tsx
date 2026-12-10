@@ -37,14 +37,14 @@ export interface TaskItemView {
   /** The action the work names, once a handoff has said what it is. Null for chat work. */
   action: string | null;
   /**
-   * The mandate the current assignee acts under, as a hash — set by a handoff (Bible §21.3
-   * requires the mandate reference to travel with the task).
+   * The badge the current assignee acts under, as a hash — set by a handoff (Bible §21.3
+   * requires the badge reference to travel with the task).
    *
    * Shown TRUNCATED and never expanded into a claim about authority: the hash identifies WHICH
-   * document was in force, not that anyone signed it. S2.1 is what makes a mandate signed, and
+   * document was in force, not that anyone signed it. S2.1 is what makes a badge signed, and
    * the claims sheet says so for the decision card's hash too.
    */
-  mandate_hash: string | null;
+  badge_hash: string | null;
   /** Who handed it over, when it was handed over. Null for a task nobody has moved. */
   handed_by: string | null;
 }
@@ -70,17 +70,17 @@ export function TaskChip({
         </code>
       )}
       {task.handed_by && (
-        // The sentence a handoff earns, and no more: it moved, and this is the mandate the
+        // The sentence a handoff earns, and no more: it moved, and this is the badge the
         // RECEIVING member acts under. Never the sender's — a handoff confers no authority.
-        <span className="task-mandate" {...pr(HOOK.taskMandate)}>
+        <span className="task-badge" {...pr(HOOK.taskBadge)}>
           under{' '}
-          {task.mandate_hash ? (
-            <span title={task.mandate_hash}>
-              {task.mandate_hash.slice(0, 14)}&#8230;
-              <span className="sr-only"> (full hash {task.mandate_hash})</span>
+          {task.badge_hash ? (
+            <span title={task.badge_hash}>
+              {task.badge_hash.slice(0, 14)}&#8230;
+              <span className="sr-only"> (full hash {task.badge_hash})</span>
             </span>
           ) : (
-            'no mandate'
+            'no badge'
           )}
         </span>
       )}
@@ -112,7 +112,7 @@ export interface HandoffItemView {
   from_member: string;
   to_member: string;
   action: string;
-  mandate_hash: string | null;
+  badge_hash: string | null;
 }
 
 export function HandoffRow({
@@ -137,19 +137,19 @@ export function HandoffRow({
       <code className="task-action" {...pr(HOOK.taskAction)}>
         {handoff.action}
       </code>
-      {/* THE MANDATE THE RECEIVER WILL ACT UNDER — Bible §21.3 requires the reference to travel
+      {/* THE BADGE THE RECEIVER WILL ACT UNDER — Bible §21.3 requires the reference to travel
           with the task. It identifies WHICH document is in force and proves nothing about who
-          authorised it: mandates are unsigned until S2.1, and the claims sheet says so of the
+          authorised it: badges are unsigned until S2.1, and the claims sheet says so of the
           decision card's hash for the same reason. */}
-      <span className="task-mandate" {...pr(HOOK.taskMandate)}>
+      <span className="task-badge" {...pr(HOOK.taskBadge)}>
         under{' '}
-        {handoff.mandate_hash ? (
-          <span title={handoff.mandate_hash}>
-            {handoff.mandate_hash.slice(0, 21)}&#8230;
-            <span className="sr-only"> (full hash {handoff.mandate_hash})</span>
+        {handoff.badge_hash ? (
+          <span title={handoff.badge_hash}>
+            {handoff.badge_hash.slice(0, 21)}&#8230;
+            <span className="sr-only"> (full hash {handoff.badge_hash})</span>
           </span>
         ) : (
-          'no mandate'
+          'no badge'
         )}
       </span>
     </Chip>

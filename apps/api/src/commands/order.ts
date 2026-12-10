@@ -33,7 +33,7 @@ import type { CommandContext, CommandDeps } from './context.js';
 // STANDING ORDERS — created, paused, resumed, revoked (S-LOOP).
 //
 // An order is delegated human intent. It causes; it does not grant — the summons it will fire (the
-// firing commit) travel the existing constructor and are governed exactly as a human's would be. This
+// firing commit) travel the existing constructor and are checked exactly as a human's would be. This
 // file's whole job is to make sure only the right HUMAN can mint, resume, or revoke that standing
 // authorisation, and that every transition is an evented, attributed record.
 //
@@ -311,7 +311,7 @@ export async function controlOrderCommand(
   // nothing runs. It looks like it worked.
   //
   // WHAT THIS DOES NOT DO: fire a cycle. Making resume CAUSE the next cycle would change what a
-  // governed record means — S-LOOP ruled that resume is the creator's act and that orders fire on
+  // checked record means — S-LOOP ruled that resume is the creator's act and that orders fire on
   // completions — and changing what a record causes is a ruling, not a fix. That option is stated in
   // the audit and left for Prince.
   //

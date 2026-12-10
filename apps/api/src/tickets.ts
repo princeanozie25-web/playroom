@@ -20,7 +20,7 @@ import { hashSecret } from './credentials.js';
  * seconds, and asked for this room.
  *
  * DOES NOT PROVE: a person. The ticket inherits exactly the authority of the credential that
- * minted it, so `Jerry granted this mandate` and `this is Prince rather than someone reading
+ * minted it, so `Jerry granted this badge` and `this is Prince rather than someone reading
  * Prince's page` are as unproven as before (S04-N2). A ticket narrows EXPOSURE, not authority.
  * The web tier mints tickets for anyone who can reach it, because there is no login to check —
  * which is the same gap, moved from the page into the web server process where at least it is

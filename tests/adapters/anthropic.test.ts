@@ -5,7 +5,7 @@ import { runAdapterConformance, type ConformanceCase } from './conformance.js';
 // supplies only this provider's event shapes — which is the split that lets a second
 // implementation reuse the suite unchanged.
 
-const TEXT_PARTS = ['Playroom ', 'is a governed ', 'room.'];
+const TEXT_PARTS = ['Playroom ', 'is a shared ', 'room.'];
 const TOKENS_IN = 42;
 const TOKENS_OUT = 7;
 const STOP = 'end_turn';

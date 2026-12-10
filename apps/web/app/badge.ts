@@ -27,7 +27,7 @@ export function principalAccent(index: number): number {
 }
 
 /**
- * A short, human summary of what a member may do — DERIVED FROM THE MANDATE (M-3).
+ * A short, human summary of what a member may do — DERIVED FROM THE BADGE (M-3).
  *
  * Derived at RENDER TIME from the same `scope` and `protected_actions` the chip already
  * holds, so there is no second representation of the fact to drift from the first. The verb
@@ -38,13 +38,13 @@ export function principalAccent(index: number): number {
  *   scope [pr.review, pr.comment]                         → "review + comment only"
  *   scope [pr.review, pr.comment, pr.merge] (merge gated)  → "review + comment, merge (co-sign)"
  *
- * Returns null for no mandate, and renders nothing then — never "unrestricted", which is the
- * one thing an absent mandate must not look like.
+ * Returns null for no badge, and renders nothing then — never "unrestricted", which is the
+ * one thing an absent badge must not look like.
  *
  * NOTHING HERE INVENTS A WORD. Every verb comes from a scope entry; "only" and "(co-sign)"
- * are the two pieces of grammar, and both are functions of the mandate's own fields.
+ * are the two pieces of grammar, and both are functions of the badge's own fields.
  */
-export function mandateSummary(
+export function badgeSummary(
   scope: string[] | null,
   protectedActions: string[] | null,
 ): string | null {
@@ -58,19 +58,19 @@ export function mandateSummary(
   return `${free.join(' + ')}, ${held.join(' + ')} (co-sign)`;
 }
 
-// ── THE MANDATE SURFACE DERIVATIONS (UI3-3) ─────────────────────────────────────────────
+// ── THE BADGE SURFACE DERIVATIONS (UI3-3) ─────────────────────────────────────────────
 //
 // Pure so they can be tested without a DOM, and so the component renders a DERIVED state rather than
-// deciding truth inline. The one rule these enforce: a switch is never shown in a position the mandate
+// deciding truth inline. The one rule these enforce: a switch is never shown in a position the badge
 // does not hold. There is no third "off-because-we-don't-know" state — undisclosed and empty are told
 // apart, and expiry is a STATE, not a date printed next to live-looking authority.
 
 /**
- * Three states every mandate field collapses to, kept distinct on purpose:
- *  - `undisclosed` — the server sent null (the member has no mandate). NOT "off", NOT "none".
- *  - `empty` — a mandate that carries an empty value: a real "none" (nothing gated / no limits declared).
+ * Three states every badge field collapses to, kept distinct on purpose:
+ *  - `undisclosed` — the server sent null (the member has no badge). NOT "off", NOT "none".
+ *  - `empty` — a badge that carries an empty value: a real "none" (nothing gated / no limits declared).
  *  - `present` — a value to render.
- * `off` is deliberately absent: a read-only mandate surface has no false third position.
+ * `off` is deliberately absent: a read-only badge surface has no false third position.
  */
 export type Disclosed<T> =
   { kind: 'undisclosed' } | { kind: 'empty' } | { kind: 'present'; value: T };
@@ -91,10 +91,10 @@ export function discloseLimits(
 }
 
 /**
- * Expiry as a STATE. Absent → undisclosed; a past (or now) instant → expired; otherwise live. A mandate
+ * Expiry as a STATE. Absent → undisclosed; a past (or now) instant → expired; otherwise live. A badge
  * past its `expires` must never read as live authority with a stale date beside it, so the surface asks
  * this, never formats the raw string. An unparseable instant discloses no state rather than defaulting
- * to live — the safe direction (the schema validates real mandates, so this only guards the impossible).
+ * to live — the safe direction (the schema validates real badges, so this only guards the impossible).
  */
 export type ExpiryState =
   { kind: 'undisclosed' } | { kind: 'live'; at: string } | { kind: 'expired'; at: string };

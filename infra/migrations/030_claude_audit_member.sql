@@ -13,28 +13,28 @@
 -- it did not spend, which is the failure SD-1 exists to make impossible rather than merely visible.
 -- So the loop gets a member whose six belong to it.
 --
--- ── ITS MANDATE GRANTS NOTHING, AND THAT IS THE POINT ────────────────────────────────
+-- ── ITS BADGE GRANTS NOTHING, AND THAT IS THE POINT ────────────────────────────────
 --
--- mandates/claude-audit.json carries `scope: []`, no protected actions and nothing to co-sign — the
+-- badges/claude-audit.json carries `scope: []`, no protected actions and nothing to co-sign — the
 -- narrowest document in the directory, matching the shape migration 024 used for claude-code. A member
--- that reads a room and posts a brief needs no governed action to do either, so the honest scope is the
--- empty one: every governed emission it could make resolves BLOCK by default-closed.
+-- that reads a room and posts a brief needs no checked action to do either, so the honest scope is the
+-- empty one: every checked emission it could make resolves BLOCK by default-closed.
 --
 -- `display_name` is "Claude Audit", so its summon tokens ("@claude audit", "@claude-audit") do not
 -- collide with "@claude", which still names claude-main — the same care migration 024 took.
 --
 -- ── APPLYING THIS TO A RUNNING PRODUCTION, IN THE RIGHT ORDER ────────────────────────
 --
--- `listMembers` fails closed in BOTH directions: a mandate naming a member that has no row throws, and
+-- `listMembers` fails closed in BOTH directions: a badge naming a member that has no row throws, and
 -- an agent row naming an adapter that is not in adapters.yaml throws. It runs at boot and on every
 -- roster read, so a half-applied change does not degrade the tier, it stops it.
 --
 -- Applying this INSERT to production before deploying the code would give the running machines an
--- agent row whose adapter they have never heard of. Deploying the code first would give them a mandate
+-- agent row whose adapter they have never heard of. Deploying the code first would give them a badge
 -- naming a member that does not exist. Both break the same function. So production was sequenced as:
 --
 --   1. INSERT the row with `adapter_id` NULL   (member exists; the adapter check skips a null)
---   2. deploy the code                          (mandate resolves; adapter entry now present)
+--   2. deploy the code                          (badge resolves; adapter entry now present)
 --   3. UPDATE the row to set `adapter_id`       (both halves true at once)
 --
 -- This file states the END STATE, which is what a fresh database and the test database should get in

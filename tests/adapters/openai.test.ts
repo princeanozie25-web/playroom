@@ -5,7 +5,7 @@ import { runAdapterConformance, type ConformanceCase } from './conformance.js';
 // conformance.ts is imported unchanged — no assertion was added, removed or relaxed to
 // accommodate this provider, which is the S0.4 exit criterion holding at the test layer.
 
-const TEXT_PARTS = ['Playroom ', 'governs ', 'the room.'];
+const TEXT_PARTS = ['Playroom ', 'runs ', 'the room.'];
 const TOKENS_IN = 31;
 const TOKENS_OUT = 9;
 const STOP = 'stop';

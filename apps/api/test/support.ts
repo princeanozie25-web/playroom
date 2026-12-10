@@ -215,7 +215,7 @@ export async function httpCreateRoom(
  * (`redeemRoomCode`) or the `admit` command would write. Idempotent; a member already in the room is a no-op.
  *
  * Opens and ends its own pool so a caller need not thread one, matching `issueTestCredential` next door.
- * This is deliberately the LOW-LEVEL enrol (`admitMember`), not the governed `admit` command: a test setting
+ * This is deliberately the LOW-LEVEL enrol (`admitMember`), not the checked `admit` command: a test setting
  * up its fixtures is not exercising the owner gate, it is establishing who is in the room, so it writes the
  * membership directly the way redemption does. The gate itself is exercised by `admit`'s own suite.
  */
@@ -230,7 +230,7 @@ export async function admitToRoom(roomId: string, ...memberIds: string[]): Promi
 
 /**
  * Delegate a task to a member — the record that entitles a requester to name them as the subject
- * of a governed action (S12-N2, closed in S1.3).
+ * of a checked action (S12-N2, closed in S1.3).
  *
  * Built through the PRODUCT's own functions, row and event both, so a test's standing comes from
  * the same record the summon path writes. Inserting the row alone would create a task the log
@@ -276,7 +276,7 @@ export async function mintTicket(httpBase: string, token: string, roomId: string
 }
 
 // A ws test client. Frames are zod-parsed on receipt (never cast), matching the
-// wire-contract invariant; parsed events are recorded for assertions.
+// wire-format invariant; parsed events are recorded for assertions.
 export class Client {
   readonly events: ServerEventT[] = [];
   readonly errors: ServerErrorFrameT[] = [];

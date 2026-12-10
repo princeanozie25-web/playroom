@@ -1,9 +1,9 @@
-import type { LoadedMandate, Mandate } from './mandate.js';
+import type { LoadedBadge, Badge } from './badge.js';
 
-// Mandate evaluation. Bible §9.2, minus the branches whose inputs do not exist yet.
+// Badge evaluation. Bible §9.2, minus the branches whose inputs do not exist yet.
 //
 // PURE. No I/O, no clock beyond the `now` passed in, no logging, no throwing. The
-// caller logs (Bible §9.2: "every outcome is audited with the mandate hash") and the
+// caller logs (Bible §9.2: "every outcome is audited with the badge hash") and the
 // caller emits the decision event. Keeping this function pure is what makes the
 // 12-case table a table rather than a set of integration tests, and it is why the
 // measured P50 is microseconds against the Bible §11 budget of <10 ms.
@@ -22,16 +22,16 @@ export type Decision = 'ALLOW' | 'CO_SIGN' | 'BLOCK';
  */
 export type ReasonCode =
   | 'ALLOWED_IN_SCOPE'
-  | 'NO_MANDATE'
+  | 'NO_BADGE'
   | 'SIGNATURE_INVALID'
-  | 'MANDATE_EXPIRED'
+  | 'BADGE_EXPIRED'
   | 'OUT_OF_SCOPE'
   | 'ROSTER_VIOLATION'
   | 'PROTECTED_ACTION'
-  // C1 — the execution gate. A host op whose TYPE the mandate grants, but whose RESOURCE matched no
+  // C1 — the execution gate. A host op whose TYPE the badge grants, but whose RESOURCE matched no
   // allowed pattern: a write outside the workspace, a push to an ungranted ref. BLOCK (fs/git confinement).
   | 'RESOURCE_OUT_OF_SCOPE'
-  // C1 — a `shell.*` command the mandate grants the member to run, but which matched no allowlist pattern.
+  // C1 — a `shell.*` command the badge grants the member to run, but which matched no allowlist pattern.
   // CO_SIGN, not BLOCK: allowlist + co-sign the rest (Prince's ruling) — never a raw shell, but not a wall.
   | 'SHELL_NOT_ALLOWLISTED'
   // C3 — a host grant matched the resource but a fact it `requires` did not hold (e.g. tests have not passed).
@@ -40,10 +40,10 @@ export type ReasonCode =
 
 export interface ActionRequest {
   /** Action type. An ABSTRACT action (`pr.review`, `pr.merge`) matched against `scope` by type; OR a HOST op
-   *  (`fs.*` / `git.*` / `shell.*`) routed to the execution gate and matched against the mandate's host policy. */
+   *  (`fs.*` / `git.*` / `shell.*`) routed to the execution gate and matched against the badge's host policy. */
   type: string;
   /** What the action is against. For an abstract action, an opaque resource like `repo:...#pr-41` (matched by
-   *  nothing today). For a HOST op, the target the gate globs against the mandate's host policy: a
+   *  nothing today). For a HOST op, the target the gate globs against the badge's host policy: a
    *  workspace-relative POSIX path (`fs.*`), a git ref (`git.*`), or the exact command line (`shell.*`). */
   resource: string;
 }
@@ -53,13 +53,13 @@ export interface Verdict {
   reason_code: ReasonCode;
   /** Set only when a human must co-sign; null otherwise. Never a guess. */
   required_signer: string | null;
-  /** The hash of the mandate this verdict was reached under; null when there was none. */
-  effective_mandate_hash: string | null;
+  /** The hash of the badge this verdict was reached under; null when there was none. */
+  effective_badge_hash: string | null;
   policy_version: string | null;
 }
 
 /**
- * Evaluate one action for one member against that member's mandate.
+ * Evaluate one action for one member against that member's badge.
  *
  * Order is Bible §9.2's, minus replay protection (S2.1 — it needs the decisions table and a
  * nonce, neither of which exists) and minus `breaches_limits` (needs usage counters — S2.7).
@@ -90,7 +90,7 @@ export interface Verdict {
  *
  * A later slice reordering these branches should reread the principle, not the numbers.
  *
- * @param mandate the member's mandate, or `undefined` if they have none
+ * @param badge the member's badge, or `undefined` if they have none
  * @param roomRoster the ids of the members enrolled in the room the action was requested in,
  *   or `undefined` when the caller has no room context. Undefined means the
  *   `counterparties` branch cannot be evaluated and is SKIPPED — see the branch for why
@@ -110,11 +110,11 @@ function isHostAction(type: string): boolean {
 type HostGrant = { action: string; resource: string; requires?: readonly string[] };
 
 /**
- * Glob-match a host resource against a mandate pattern. `**` matches any run of characters INCLUDING `/`;
+ * Glob-match a host resource against a badge pattern. `**` matches any run of characters INCLUDING `/`;
  * `*` matches within a single path segment (never `/`); every other character is literal. Anchored — the
- * whole resource must match. Pure, and compiled per call: a mandate carries a handful of patterns, so this
+ * whole resource must match. Pure, and compiled per call: a badge carries a handful of patterns, so this
  * stays microseconds, inside the §11 budget. The resource conventions (workspace-relative paths, git refs,
- * exact command lines) are the caller's contract; the evaluator only matches strings.
+ * exact command lines) are the caller's responsibility; the evaluator only matches strings.
  */
 function matchResourceGlob(resource: string, pattern: string): boolean {
   let re = '';
@@ -137,10 +137,10 @@ function matchResourceGlob(resource: string, pattern: string): boolean {
 }
 
 /**
- * Resolve a host op against the mandate's resource-scoped policy — the whole of C1's new authority logic.
+ * Resolve a host op against the badge's resource-scoped policy — the whole of C1's new authority logic.
  * Standing (authenticity, expiry, roster) is already established by the caller; this answers only *what
  * does this particular host op need*. Deny-by-default holds at the host layer exactly as at the abstract
- * one: a type the mandate grants NOWHERE is OUT_OF_SCOPE. A protected pattern outranks an allowed one (a
+ * one: a type the badge grants NOWHERE is OUT_OF_SCOPE. A protected pattern outranks an allowed one (a
  * member may push, but a push to `main` still pauses). An unmatched resource under a granted type is
  * BLOCKED for `fs.*`/`git.*` (confinement) but ESCALATED to a human for `shell.*` (Prince's ruling:
  * allowlist + co-sign the rest). The gate DECIDES; it never runs anything (RT-005 preserved — a Local
@@ -148,15 +148,15 @@ function matchResourceGlob(resource: string, pattern: string): boolean {
  */
 function evaluateHostOp(
   action: ActionRequest,
-  m: Mandate,
+  m: Badge,
   facts: readonly string[],
-  base: { effective_mandate_hash: string | null; policy_version: string | null },
+  base: { effective_badge_hash: string | null; policy_version: string | null },
 ): Verdict {
   const signer = m.co_sign.by === 'principal' ? m.principal : m.co_sign.by;
   const grants = (m.host_scope ?? []).filter((g) => g.action === action.type);
   const protectedGrants = (m.host_protected ?? []).filter((g) => g.action === action.type);
 
-  // Deny-by-default: the mandate grants this host action nowhere. An unlisted power is not a granted one.
+  // Deny-by-default: the badge grants this host action nowhere. An unlisted power is not a granted one.
   if (grants.length === 0 && protectedGrants.length === 0) {
     return { decision: 'BLOCK', reason_code: 'OUT_OF_SCOPE', required_signer: null, ...base };
   }
@@ -221,7 +221,7 @@ function evaluateHostOp(
 export function evaluate(
   action: ActionRequest,
   member: string,
-  mandate: LoadedMandate | undefined,
+  badge: LoadedBadge | undefined,
   now: Date = new Date(),
   roomRoster?: readonly string[],
   // C3 (ADR-014): the TRUE facts the caller assembled from history ("tests_passed", ...). A host grant's
@@ -229,44 +229,44 @@ export function evaluate(
   // so a conditional grant BLOCKs — deny-by-default extends to conditions. Every other branch ignores it.
   facts: readonly string[] = [],
 ): Verdict {
-  // A member with no mandate has no authority. Not "default authority", not "ask a
+  // A member with no badge has no authority. Not "default authority", not "ask a
   // human" — none. This is the deny-by-default line at its bluntest (Bible §10).
-  if (!mandate) {
+  if (!badge) {
     return {
       decision: 'BLOCK',
-      reason_code: 'NO_MANDATE',
+      reason_code: 'NO_BADGE',
       required_signer: null,
-      effective_mandate_hash: null,
+      effective_badge_hash: null,
       policy_version: null,
     };
   }
 
-  const { mandate: m, hash } = mandate;
-  const base = { effective_mandate_hash: hash, policy_version: m.policy_version };
+  const { badge: m, hash } = badge;
+  const base = { effective_badge_hash: hash, policy_version: m.policy_version };
 
   // 0. AUTHENTICITY — the root question, asked before anything the document merely CLAIMS. A
-  //    mandate whose signature does not verify against the trust root (mandate.ts) is not a
-  //    mandate: it is a JSON file asserting authority without the key that confers it, and its
+  //    badge whose signature does not verify against the trust root (badge.ts) is not a
+  //    badge: it is a JSON file asserting authority without the key that confers it, and its
   //    member, scope, expiry and principal are untrustworthy in the same breath. It is refused
   //    ahead of standing (expiry/scope/roster) and ahead of the request (protected/limits) for
   //    the same RA-007 reason scope precedes protection: never let an unauthentic document reach
   //    a branch that could ALLOW or CO_SIGN. The hash is still surfaced — it names WHICH document
   //    was rejected, without trusting a word inside it. Bible §4.1, §9.2 (first branch).
-  if (!mandate.sig_valid) {
+  if (!badge.sig_valid) {
     return { decision: 'BLOCK', reason_code: 'SIGNATURE_INVALID', required_signer: null, ...base };
   }
 
-  // A mandate held by someone else grants this member nothing. Loading is keyed by
+  // A badge held by someone else grants this member nothing. Loading is keyed by
   // member so this should be unreachable — which is exactly why it is checked, rather
   // than trusted to a Map lookup that a later refactor could widen.
   if (m.member !== member) {
-    return { decision: 'BLOCK', reason_code: 'NO_MANDATE', required_signer: null, ...base };
+    return { decision: 'BLOCK', reason_code: 'NO_BADGE', required_signer: null, ...base };
   }
 
   // 1. Expiry. (Authenticity — `sig_valid` — is checked above at §0, ahead of expiry: a forged
-  //    mandate must never be judged on, or saved by, the expiry it claims for itself.)
+  //    badge must never be judged on, or saved by, the expiry it claims for itself.)
   if (new Date(m.expires).getTime() <= now.getTime()) {
-    return { decision: 'BLOCK', reason_code: 'MANDATE_EXPIRED', required_signer: null, ...base };
+    return { decision: 'BLOCK', reason_code: 'BADGE_EXPIRED', required_signer: null, ...base };
   }
 
   // 2. Scope. THE DENY-BY-DEFAULT LINE, and the single most important branch in this
@@ -288,11 +288,11 @@ export function evaluate(
   // actions (RA-007). `roster_only` means this member may only deal with the room's own
   // members — and until S1.1b there was no roster, so this branch was NEVER WRITTEN. Not
   // dead code, not a branch that always passed: absent, with a comment holding its place.
-  // The field sat in both mandate documents claiming a restriction nothing could enforce,
+  // The field sat in both badge documents claiming a restriction nothing could enforce,
   // which is `room.post`'s shape inside an authority document rather than beside one.
   //
   // What it can check TODAY is the acting member: an action requested under a member's
-  // mandate, in a room that member is not enrolled in, is refused. That is the party this
+  // badge, in a room that member is not enrolled in, is refused. That is the party this
   // evaluator actually knows about.
   //
   // THE OTHER HALF IS STILL ABSENT AND IS NOT FAKED. Bible §9.2 phrases the branch as
@@ -311,9 +311,9 @@ export function evaluate(
   }
 
   // 2b. THE EXECUTION GATE (C1, ADR-012). A host file/git/shell op is resource-scoped: it matches
-  //     `action.resource` against the mandate's host policy rather than its `type` against `scope`. Placed
+  //     `action.resource` against the badge's host policy rather than its `type` against `scope`. Placed
   //     AFTER standing (authenticity §0, expiry §1, roster §3) so RA-007 holds — a member not in the room,
-  //     or under a forged or expired mandate, is refused before we ever ask what a host op would need. The
+  //     or under a forged or expired badge, is refused before we ever ask what a host op would need. The
   //     gate only decides; nothing here executes (RT-005), which is why closing invariant #7 end-to-end
   //     also needs the Local Node (C2) that runs an op only on this ALLOW and holds its revocable lease.
   if (isHostAction(action.type)) {
@@ -322,8 +322,8 @@ export function evaluate(
 
   // 4. (S2.1) replay protection — `if replayed(nonce, resource_hash) return BLOCK`.
 
-  // 5. Protected actions pause for a human. The signer comes from the mandate's own
-  // co_sign block, never from a default: `by: "principal"` resolves to the mandate's
+  // 5. Protected actions pause for a human. The signer comes from the badge's own
+  // co_sign block, never from a default: `by: "principal"` resolves to the badge's
   // principal, which is the person who granted the authority in the first place.
   if (m.protected_actions.includes(action.type)) {
     return {

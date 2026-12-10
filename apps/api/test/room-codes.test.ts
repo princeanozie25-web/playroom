@@ -108,7 +108,7 @@ const mint = (principalId: string, label = 'a tester') =>
 describe('minting refuses the seats that are not ours to give', () => {
   it('REFUSES A NON-GUEST PRINCIPAL — the load-bearing check', async () => {
     // A code against `principal:prince` would issue a stranger a credential for a member bound to
-    // my principal: my agent, my mandate, my private context store. This is the one refusal in the
+    // my principal: my agent, my badge, my private context store. This is the one refusal in the
     // file whose absence would be a disclosure rather than an inconvenience.
     await expect(mint('principal:prince')).rejects.toMatchObject({
       reason: 'not_a_guest_principal',

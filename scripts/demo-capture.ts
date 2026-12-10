@@ -7,12 +7,12 @@
 // outside this tree (`npm i playwright && npx playwright install chromium`), point
 // PLAYROOM_CAPTURE_HOME at that directory, then run `pnpm tsx scripts/demo-capture.ts all`.
 //
-// FILM A PRODUCTION BUILD, NOT THE DEV SERVER (closes A4-F6 — the Next.js dev badge
+// FILM A PRODUCTION BUILD, NOT THE DEV SERVER (closes A4-F6 — the Next.js dev indicator
 // sat in the corner of every A4 clip):
 //   pnpm --filter @playroom/web build && pnpm --filter @playroom/web start   # port 3000
 //   pnpm --filter @playroom/api dev                                          # port 3001
 // The script refuses to record if it detects the dev overlay, rather than producing a
-// clip with a badge in it. Videos land in $PLAYROOM_CAPTURE_HOME/videos,
+// clip with that indicator in it. Videos land in $PLAYROOM_CAPTURE_HOME/videos,
 // outside the repo; `videos/` and `*.webm` are gitignored so a stray run cannot be
 // committed. Every beat asserts — a take that cannot observe the socket drop, the
 // replay, or the tokens+cost footer fails loudly instead of recording nothing.
@@ -26,7 +26,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   LiveCaptureRefused,
-  assertLiveMandateHash,
+  assertLiveBadgeHash,
   resolveLiveTarget,
   type LiveTarget,
 } from './capture-live.js';
@@ -366,11 +366,11 @@ async function warmTier(target: LiveTarget): Promise<number> {
   return Date.now() - started;
 }
 
-// Clip MANDATE — UI3-4. Enrolment through to the mandate surface, at 390px, against the LIVE tier, via a
-// redeemed code. The film is not the proof; the LIVENESS ASSERTION is: the mandate_hash on screen must
+// Clip BADGE — UI3-4. Enrolment through to the badge surface, at 390px, against the LIVE tier, via a
+// redeemed code. The film is not the proof; the LIVENESS ASSERTION is: the badge_hash on screen must
 // equal the one the live /members endpoint returns at capture time, or the run aborts. A capture that
 // looks right but recorded a local surface is the one thing this exists to prevent.
-async function clipMandate(
+async function clipBadge(
   browser: any,
   take: number,
   out: string,
@@ -378,7 +378,7 @@ async function clipMandate(
   code: string,
   displayName: string,
 ): Promise<unknown> {
-  const dir = resolve(out, `mandate-take${take}`);
+  const dir = resolve(out, `badge-take${take}`);
   mkdirSync(dir, { recursive: true });
   const PHONE = { width: 390, height: 844 }; // read on a phone before it is ever read on a laptop
   const ctx = await browser.newContext({
@@ -394,7 +394,7 @@ async function clipMandate(
     // spent, and step 13 forbids a code in any frame — so the redemption happens over the wire here (the
     // code is spent, never typed on screen), and its credential is installed as the tester's session
     // cookie. The FILM then shows what a real tester sees AFTER the door: the enrolment screen, then the
-    // room where their member has appeared, then the surface. No owner shortcut, no injected mandate —
+    // room where their member has appeared, then the surface. No owner shortcut, no injected badge —
     // the same credential the redemption issued.
     const redeemRes = await fetch(`${target.api}/redeem`, {
       method: 'POST',
@@ -433,23 +433,23 @@ async function clipMandate(
     await waitForConn(page, 'connected');
     await sleep(SETTLE);
 
-    // THE MEMBER APPEARS, THE SURFACE OPENS. Scope to ONE chip that carries a mandate — the human tester
+    // THE MEMBER APPEARS, THE SURFACE OPENS. Scope to ONE chip that carries a badge — the human tester
     // has none, the agents do — and read the member id, the surface and the hash all from THAT SAME chip.
     // Reading the id from a different chip than the one whose hash is checked would compare two members.
-    const chip = page.locator('[data-pr="roster-member"]:has(details.mandate)').first();
-    must((await chip.count()) > 0, 'no roster member carries a mandate to surface');
+    const chip = page.locator('[data-pr="roster-member"]:has(details.badge)').first();
+    must((await chip.count()) > 0, 'no roster member carries a badge to surface');
     const memberId = await chip.getAttribute('data-pr-member');
-    must(!!memberId, 'the mandate-bearing chip has no member id');
-    await chip.locator('details.mandate summary').click();
+    must(!!memberId, 'the badge-bearing chip has no member id');
+    await chip.locator('details.badge summary').click();
     await sleep(SETTLE);
-    const surface = chip.locator('[data-pr="mandate-surface"]');
-    must((await surface.count()) > 0, 'mandate surface did not render');
+    const surface = chip.locator('[data-pr="badge-surface"]');
+    must((await surface.count()) > 0, 'badge surface did not render');
     for (const field of [
-      'mandate-status',
-      'mandate-cosign',
-      'mandate-limits',
-      'mandate-policy',
-      'mandate-hash',
+      'badge-status',
+      'badge-cosign',
+      'badge-limits',
+      'badge-policy',
+      'badge-hash',
     ]) {
       must((await chip.locator(`[data-pr="${field}"]`).count()) > 0, `surface is missing ${field}`);
     }
@@ -457,7 +457,7 @@ async function clipMandate(
 
     // Read the on-screen hash (the full, copyable value — not the truncated display) FROM THAT chip.
     const onScreen = (
-      await chip.locator('[data-pr="mandate-hash"] .mandate-hash-full').innerText()
+      await chip.locator('[data-pr="badge-hash"] .badge-hash-full').innerText()
     ).trim();
 
     // ── THE LIVENESS ASSERTION — the slice ─────────────────────────────────────────────
@@ -467,9 +467,9 @@ async function clipMandate(
     });
     must(membersRes.status === 200, `live /members expected 200, got ${membersRes.status}`);
     const membersBody = (await membersRes.json()) as {
-      members?: Array<{ id: string; mandate_hash: string | null }>;
+      members?: Array<{ id: string; badge_hash: string | null }>;
     };
-    const liveness = assertLiveMandateHash(onScreen, membersBody, memberId as string); // throws on mismatch
+    const liveness = assertLiveBadgeHash(onScreen, membersBody, memberId as string); // throws on mismatch
     beats.liveness = liveness;
     log(
       `  LIVENESS FIRED — ${liveness.member}: screen == live (${liveness.onScreen.slice(0, 20)}…)`,
@@ -479,14 +479,14 @@ async function clipMandate(
     return { roomId, dir, beats, memberId, target };
   } finally {
     await ctx.close();
-    await video.saveAs(resolve(dir, `mandate-take${take}-stream.webm`)).catch(() => {});
+    await video.saveAs(resolve(dir, `badge-take${take}-stream.webm`)).catch(() => {});
   }
 }
 
 // Clip BRIEFING — S-LIVE. The room briefing rendered, a summoned member's reply that read it, and the
 // order's task on the loops screen: at 390px, against the LIVE tier, in a room that has an owner.
 //
-// THE LIVENESS ASSERTION IS THE POINT, exactly as it is for the mandate clip. The briefing text on
+// THE LIVENESS ASSERTION IS THE POINT, exactly as it is for the badge clip. The briefing text on
 // screen must equal the one the LIVE api returns for that room at capture time — read through the web
 // app's own history route, from inside the page, so a local surface cannot masquerade as this one.
 //
@@ -880,10 +880,10 @@ async function main(): Promise<void> {
   const out = resolve(home, 'videos');
   mkdirSync(out, { recursive: true });
 
-  // ── THE LIVE MANDATE-SURFACE CAPTURE (UI3-4) — explicit live target, fail-loud, no default ──
+  // ── THE LIVE BADGE-SURFACE CAPTURE (UI3-4) — explicit live target, fail-loud, no default ──
   // This path never touches the localhost defaults below: the live target is resolved from explicit env
   // or the run refuses, and it is printed so a viewer of the artifact can see what was filmed.
-  if (which === 'mandate') {
+  if (which === 'badge') {
     const target = resolveLiveTarget(process.env); // throws LiveCaptureRefused if unset or local
     log(`LIVE TARGET — api ${target.api} · web ${target.web}`);
     const code = process.env.PLAYROOM_CAPTURE_CODE?.trim();
@@ -900,27 +900,27 @@ async function main(): Promise<void> {
       !/__next_devtools|nextjs-portal|__nextDevClientId|\/_next\/static\/chunks\/react-refresh/.test(
         liveHtml,
       ),
-      'the LIVE web is serving a development overlay — refusing to film a dev badge (A4-F6)',
+      'the LIVE web is serving a development overlay — refusing to film a dev indicator (A4-F6)',
     );
     const browser = await loadChromium(home).launch();
     log(`chromium ${browser.version()}`);
     const take = Number(takeArg ?? 1);
     let report: unknown;
     try {
-      report = await clipMandate(browser, take, out, target, code, name);
+      report = await clipBadge(browser, take, out, target, code, name);
     } finally {
       await browser.close();
     }
     writeFileSync(
-      resolve(out, `mandate-run-report-take${take}.json`),
+      resolve(out, `badge-run-report-take${take}.json`),
       JSON.stringify({ target, ...(report as object) }, null, 2),
     );
-    log(`done — mandate capture at 390px against ${target.web}`);
+    log(`done — badge capture at 390px against ${target.web}`);
     log(`videos: ${out}`);
     process.exit(0);
   }
 
-  // ── THE LIVE BRIEFING CAPTURE (S-LIVE) — same discipline as `mandate`: explicit live target, no
+  // ── THE LIVE BRIEFING CAPTURE (S-LIVE) — same discipline as `badge`: explicit live target, no
   // default, and it films a room that already HAS an owner and a briefing (S17-N3 means most cannot).
   if (which === 'push') {
     const target = resolveLiveTarget(process.env);
@@ -966,7 +966,7 @@ async function main(): Promise<void> {
       !/__next_devtools|nextjs-portal|__nextDevClientId|\/_next\/static\/chunks\/react-refresh/.test(
         liveHtml,
       ),
-      'the LIVE web is serving a development overlay — refusing to film a dev badge (A4-F6)',
+      'the LIVE web is serving a development overlay — refusing to film a dev indicator (A4-F6)',
     );
     const browser = await loadChromium(home).launch();
     log(`chromium ${browser.version()}`);
@@ -1004,7 +1004,7 @@ async function main(): Promise<void> {
       !/__next_devtools|nextjs-portal|__nextDevClientId|\/_next\/static\/chunks\/react-refresh/.test(
         liveHtml,
       ),
-      'the LIVE web is serving a development overlay — refusing to film a dev badge (A4-F6)',
+      'the LIVE web is serving a development overlay — refusing to film a dev indicator (A4-F6)',
     );
     const browser = await loadChromium(home).launch();
     log(`chromium ${browser.version()}`);
@@ -1041,7 +1041,7 @@ async function main(): Promise<void> {
       !/__next_devtools|nextjs-portal|__nextDevClientId|\/_next\/static\/chunks\/react-refresh/.test(
         liveHtml,
       ),
-      'the LIVE web is serving a development overlay — refusing to film a dev badge (A4-F6)',
+      'the LIVE web is serving a development overlay — refusing to film a dev indicator (A4-F6)',
     );
     const browser = await loadChromium(home).launch();
     log(`chromium ${browser.version()}`);
@@ -1065,8 +1065,8 @@ async function main(): Promise<void> {
   must(health.ok === true, `API not healthy: ${JSON.stringify(health)} — is the api running?`);
   log(`API healthy at ${API}`);
 
-  // A4-F6: every A4 clip carried the Next.js dev badge because they were filmed
-  // against `next dev`. Refuse to record rather than produce another one. The badge
+  // A4-F6: every A4 clip carried the Next.js dev indicator because they were filmed
+  // against `next dev`. Refuse to record rather than produce another one. The indicator
   // is injected by the dev overlay, whose script Next only serves in development.
   const html = await fetch(WEB).then((r) => r.text());
   const isDev =
@@ -1075,7 +1075,7 @@ async function main(): Promise<void> {
     );
   must(
     !isDev,
-    'the web app is running in DEVELOPMENT mode — clips would carry the Next.js dev badge (A4-F6).\n' +
+    'the web app is running in DEVELOPMENT mode — clips would carry the Next.js dev indicator (A4-F6).\n' +
       '  Build and serve production instead:\n' +
       '    pnpm --filter @playroom/web build && pnpm --filter @playroom/web start',
   );

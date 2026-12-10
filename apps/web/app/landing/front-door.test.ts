@@ -45,7 +45,7 @@ describe('Front Door product experience', () => {
     expect(flat).toContain('GitHub, email');
   });
 
-  it('ships interactive trust stages, mandate verdicts, and theme persistence', () => {
+  it('ships interactive trust stages, badge verdicts, and theme persistence', () => {
     expect(component).toContain('role="tablist"');
     expect(component).toContain("verdict: 'ALLOW'");
     expect(component).toContain("verdict: 'CO_SIGN'");
@@ -54,7 +54,7 @@ describe('Front Door product experience', () => {
     expect(themeToggle).toContain("'playroom-landing-theme'");
   });
 
-  it('keeps public animation compositor-only and governed by the universal kill switch', () => {
+  it('keeps public animation compositor-only and checked by the universal kill switch', () => {
     expect(publicCss).toContain('@keyframes landing-page-enter');
     expect(publicCss).toContain('@keyframes landing-stage-in');
     for (const block of keyframeBlocks(publicCss)) {

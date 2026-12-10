@@ -9,7 +9,7 @@
  * R1's ruling in a file: the library does the VAPID JWT and the RFC 8291 encryption, because those
  * fail SILENTLY when hand-rolled — a wrong ECDH step delivers nothing, or delivers something
  * readable, and both look like success from the sending side. Everything else — the allowlist, the
- * send record, the throttle, the refusal semantics — is Playroom's own code above it. The governance
+ * send record, the throttle, the refusal semantics — is Playroom's own code above it. The checking
  * is not delegated to a dependency; the dependency only encrypts and signs.
  */
 declare module 'web-push' {

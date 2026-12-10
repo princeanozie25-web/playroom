@@ -12,7 +12,7 @@ import { appendBriefingSet, appendBriefingCleared } from './events.js';
  * written before any copy), carrying framing every summoned member inherits and every puller can
  * read. It is set once and inherited by every cycle — the pasting the loop was meant to end.
  *
- * A briefing CONFERS ZERO AUTHORITY. It configures framing; the mandate configures authority. Nothing
+ * A briefing CONFERS ZERO AUTHORITY. It configures framing; the badge configures authority. Nothing
  * in a briefing can widen what a member may do — it is delivered as inert assembled CONTEXT (its own
  * event type, never a `message`, so it cannot activate a summon — RA-005), and a member's evaluated
  * authority is byte-identical with and without one. This file writes the RECORD; ownership and

@@ -10,7 +10,7 @@
   --ink: #0f172a;
   --ink-2: #475569;
   /* The quietest TEXT ink. Darkened from #94a3b8 in SHELL-B1: at 2.6:1 on white the ambient tier
-     (meters, kickers, hashes, budgets) failed the contract's own 4.5:1 floor — quiet must still be
+     (meters, kickers, hashes, budgets) failed design.md's own 4.5:1 floor — quiet must still be
      readable. #64748b is 4.8:1: the density gradient survives, the words stop being decoration. */
   --ink-3: #64748b;
   --paper: #ffffff;
@@ -29,7 +29,7 @@
      the closest to --bad and is therefore LAST: the first three are handed out
      before it. Even then the two never co-occur in one element — a member accent
      appears on a marker, a name and a roster border; the state colours appear only
-     in the connection badge, which never carries an accent.
+     in the connection indicator, which never carries an accent.
 
      Colour is never the only channel. Shape and fill distinguish human from agent
      (see .chip-marker), so this palette is redundant encoding, not load-bearing. */
@@ -55,7 +55,7 @@
   --bad-soft: #fee2e2;
   /* THE BLOCKER URGENCY ACCENT (SHELL-B1, closing SHA-A-F2). Previously an undeclared fallback —
      `var(--rose, #e11d48)` rendered the hex while the token did not exist. Declared now so the value
-     is governed. OPEN QUESTION for the owner, recorded in the critique snapshot: this hue (~347)
+     is checked. OPEN QUESTION for the owner, recorded in the critique snapshot: this hue (~347)
      sits near principal accent --p3 (#be185d, 336), the adjacency the accent palette was engineered
      to avoid; an interrupt chip can carry both a BLOCKER rule and a --p3 member name. The word
      ("blocking") is the first channel either way. */
@@ -334,7 +334,7 @@ body {
 /* `.chip-meta` lived here and rendered the `for Prince` clause. Deleted in S-LIVE with the element
    it styled: the binding is now part of the name (`Claude (Prince)`), so the clause has nothing to
    say. Dead CSS is a rule that looks like it is doing something. */
-.chip-mandate {
+.chip-badge {
   padding: 0 var(--s-2);
   border-radius: var(--radius-pill);
   background: var(--paper);
@@ -360,33 +360,33 @@ body {
 }
 
 @media (max-width: 700px) {
-  /* The mandate disclosure is the smallest interactive target in the roster and the easiest to miss
+  /* The badge disclosure is the smallest interactive target in the roster and the easiest to miss
      with a thumb; give its <summary> a ~40px hit area on touch widths (it was roughly 24px tall). */
-  .chip-mandate {
+  .chip-badge {
     display: inline-flex;
     align-items: center;
     min-height: 40px;
   }
 }
 
-/* ── mandate on demand ──────────────────────────────────────────────────────
+/* ── badge on demand ──────────────────────────────────────────────────────
    The compact summary is the disclosure trigger. The panel overlays rather than
    pushing the roster around, so opening one does not move the transcript under it
    mid-take. */
-.mandate {
+.badge {
   display: inline-block;
   position: relative;
 }
-.mandate > summary {
+.badge > summary {
   cursor: pointer;
   list-style: none;
 }
-.mandate > summary::-webkit-details-marker {
+.badge > summary::-webkit-details-marker {
   display: none;
 }
-/* A keyboard user pressing Enter on the mandate summary now SEES the disclosure toggle: a small chevron
+/* A keyboard user pressing Enter on the badge summary now SEES the disclosure toggle: a small chevron
    that rotates when open (the native marker is removed above, which otherwise leaves no open/closed cue). */
-.mandate > summary::after {
+.badge > summary::after {
   content: '';
   display: inline-block;
   width: 5px;
@@ -397,14 +397,14 @@ body {
   border-bottom: 1.5px solid var(--ink-3);
   transform: rotate(45deg);
 }
-.mandate[open] > summary::after {
+.badge[open] > summary::after {
   transform: rotate(225deg);
 }
-.mandate[open] > summary {
+.badge[open] > summary {
   border-color: var(--accent-line, var(--line));
   color: var(--accent, var(--ink));
 }
-.mandate-detail {
+.badge-detail {
   position: absolute;
   z-index: 5;
   top: calc(100% + var(--s-2));
@@ -419,12 +419,12 @@ body {
   box-shadow: 0 4px 12px rgb(15 23 42 / 10%);
   white-space: normal;
 }
-.mandate-detail-head {
+.badge-detail-head {
   font-weight: 650;
   color: var(--ink);
   margin-bottom: var(--s-2);
 }
-.mandate-scope {
+.badge-scope {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -432,26 +432,26 @@ body {
   flex-direction: column;
   gap: var(--s-1);
 }
-.mandate-scope li {
+.badge-scope li {
   display: flex;
   align-items: baseline;
   gap: var(--s-2);
 }
-.mandate-scope code {
+.badge-scope code {
   font-size: var(--t-xs);
   color: var(--ink);
 }
-.mandate-gated {
+.badge-gated {
   color: var(--ink-2);
   font-size: var(--t-xs);
 }
 
-/* ── the mandate surface (UI3-3): the six fields that decide whether a mandate is in force ──
+/* ── the badge surface (UI3-3): the six fields that decide whether a badge is in force ──
    Read-only by construction — every control is disabled in its true position, and there is no third
-   "off" state. `--bad` (red) flags an EXPIRED mandate; amber (--warn) and green (--ok) stay reserved
+   "off" state. `--bad` (red) flags an EXPIRED badge; amber (--warn) and green (--ok) stay reserved
    for needs-a-human and signed-done (D-1/D-2), so expiry borrows neither. Plain and phone-first: this
    is read on a 390px screen before it is ever read on a laptop. */
-.mandate-surface {
+.badge-surface {
   margin-top: var(--s-2);
   padding-top: var(--s-2);
   border-top: 1px solid var(--line);
@@ -459,41 +459,41 @@ body {
   flex-direction: column;
   gap: var(--s-2);
 }
-.mandate-field {
+.badge-field {
   display: flex;
   flex-direction: column;
   gap: var(--s-1);
 }
-.mandate-field dt {
+.badge-field dt {
   font-size: var(--t-xs);
   font-weight: 650;
   color: var(--ink-2);
 }
-.mandate-field dd {
+.badge-field dd {
   margin: 0;
   font-size: var(--t-xs);
   color: var(--ink);
 }
-.mandate-note {
+.badge-note {
   font-weight: 400;
   color: var(--ink-3);
 }
-.mandate-undisclosed {
+.badge-undisclosed {
   color: var(--ink-3);
   font-style: italic;
 }
-.mandate-none,
-.mandate-live {
+.badge-none,
+.badge-live {
   color: var(--ink-2);
 }
-.mandate-expired {
+.badge-expired {
   color: var(--bad);
   background: var(--bad-soft);
   font-weight: 650;
   padding: 0 var(--s-1);
   border-radius: var(--radius);
 }
-.mandate-list {
+.badge-list {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -501,34 +501,34 @@ body {
   flex-direction: column;
   gap: var(--s-1);
 }
-.mandate-list li {
+.badge-list li {
   display: flex;
   align-items: baseline;
   gap: var(--s-2);
 }
-.mandate-list code {
+.badge-list code {
   font-size: var(--t-xs);
   color: var(--ink);
 }
-.mandate-list input[type='checkbox'] {
+.badge-list input[type='checkbox'] {
   margin: 0;
   accent-color: var(--ink-2);
 }
-.mandate-by,
-.mandate-limit-value {
+.badge-by,
+.badge-limit-value {
   color: var(--ink-2);
   font-size: var(--t-xs);
 }
-.mandate-hash-wrap {
+.badge-hash-wrap {
   display: flex;
   flex-direction: column;
   gap: var(--s-1);
 }
-.mandate-hash {
+.badge-hash {
   font-size: var(--t-xs);
   color: var(--ink);
 }
-.mandate-hash-full {
+.badge-hash-full {
   /* one tap selects the WHOLE hash to copy; small and wrapping so a 71-char id fits a 390px panel.
      --t-xs, not 10px: the one sub-scale size in the app, and it was also the least readable (SHELL-B1). */
   user-select: all;
@@ -539,7 +539,7 @@ body {
 
 /* ── inline member name, in the transcript ──────────────────────────────────
    NOT a chip. A turn shows who is speaking in their principal's colour with their
-   shape, and nothing else: no affiliation clause, no mandate, no "human" label.
+   shape, and nothing else: no affiliation clause, no badge, no "human" label.
    Nobody restates a colleague's job title above every message, and the roster strip
    already carries the full picture once, at the top. */
 .member {
@@ -651,7 +651,7 @@ body {
 }
 
 /* THE MESSAGE IS THE LARGEST THING ON SCREEN, which it previously was not: the byline
-   chip and its mandate text competed with the words. Body copy is one step up the type
+   chip and its badge text competed with the words. Body copy is one step up the type
    scale from the byline, and everything around it is one step down. */
 /* Agent output: whitespace preserved, markdown UNPARSED. See the comment in the
    room component — this is an injection-surface decision, not a style choice. */
@@ -896,7 +896,7 @@ body {
 /* SEMANTIC hover on the two most consequential buttons in the app. A generic
    `.decision-actions button:hover { border-color: var(--ink-3) }` used to outrank the approve/deny
    colour rules and silently repaint the green/red border neutral grey on hover — so the primary
-   governance control lost its meaning exactly when a pointer was on it. Darken each button's own
+   sign-off control lost its meaning exactly when a pointer was on it. Darken each button's own
    colour instead, never clobber it; :disabled stays inert (a non-signer is never invited to press). */
 .decision-actions .decision-approve:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--ok) 85%, #000);
@@ -911,7 +911,7 @@ body {
    (e.g. .home button on the fixture route) that would otherwise paint these as live
    primary buttons. Since S2.2 the buttons are inert for everyone EXCEPT the required
    signer, and a button that reads as actionable to someone who cannot sign is the fake
-   governance this surface must not ship — so a non-signer's buttons stay visibly dead. */
+   sign-off this surface must not ship — so a non-signer's buttons stay visibly dead. */
 .decision-actions button:disabled {
   background: var(--paper-2);
   color: var(--ink-3);
@@ -931,7 +931,7 @@ body {
   color: var(--ink);
 }
 /* THE RECEIPT line under a resolved decision — quiet, monospace, the durable reference (decision id +
-   mandate hash) a reader can select and keep. The third pillar, present where the outcome happens. */
+   badge hash) a reader can select and keep. The third pillar, present where the outcome happens. */
 .decision-receipt {
   display: flex;
   flex-wrap: wrap;
@@ -1126,7 +1126,7 @@ html[data-landing-theme='dark'] .public-entry {
   color: var(--ink-3);
 }
 /* STATE BY WORD FIRST. The dot is a second cue, never the only one — the same rule that made
-   the connection badge carry a label rather than a colour alone (F1). */
+   the connection indicator carry a label rather than a colour alone (F1). */
 .task-state {
   font-weight: 650;
   color: var(--ink);
@@ -1143,7 +1143,7 @@ html[data-landing-theme='dark'] .public-entry {
 [data-pr-state='working'] .task-state::before {
   background: var(--indigo);
 }
-/* needs-a-human states wear the CONTRACT's amber (--warn), not a second amber: design.md reserves
+/* needs-a-human states wear DESIGN.MD's amber (--warn), not a second amber: design.md reserves
    amber for exactly this meaning, and two ambers for one meaning is drift (SHELL-B1, SHA-A-F2). */
 [data-pr-state='input-required'] .task-state::before,
 [data-pr-state='held'] .task-state::before {
@@ -1160,7 +1160,7 @@ html[data-landing-theme='dark'] .public-entry {
   border-radius: 3px;
   padding: 0 var(--s-1);
 }
-.task-mandate {
+.task-badge {
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -1441,7 +1441,7 @@ html[data-landing-theme='dark'] .public-entry {
 }
 
 /* ── GLYPH AVATARS (S-LIVE) ────────────────────────────────────────────────────────────
-   The marker grows from a 7px dot into a 16px badge holding a glyph. Shape and colour
+   The marker grows from a 7px dot into a 16px marker holding a glyph. Shape and colour
    still carry the meaning — square + accent for an agent, circle for a person — and the
    glyph makes that legible to somebody who was never told the convention. A non-technical
    tester has about thirty seconds to notice that two of the four names here are not people.
@@ -1459,7 +1459,7 @@ html[data-landing-theme='dark'] .public-entry {
   width: 14px;
   height: 14px;
 }
-/* An agent's badge keeps the square and the accent; the glyph sits inside it in the
+/* An agent's marker keeps the square and the accent; the glyph sits inside it in the
    accent colour rather than knocked out in white, so a pale accent stays legible. */
 .chip-agent .chip-marker,
 .member-agent .chip-marker {
@@ -1521,8 +1521,8 @@ html[data-landing-theme='dark'] .public-entry {
   .chip {
     flex: none;
   }
-  /* THE MANDATE PANEL SPANS THE ROOM instead of hanging off its chip.
-     `.mandate` is `position: relative`, so the panel's containing block is a chip INSIDE the
+  /* THE BADGE PANEL SPANS THE ROOM instead of hanging off its chip.
+     `.badge` is `position: relative`, so the panel's containing block is a chip INSIDE the
      horizontally scrolling roster — insets measured from there put its right edge at 412px on a
      375px screen, and scrolling the roster carried the open panel off with it. Dropping the chip
      out of the positioning chain makes the HEADER the containing block, so the panel spans the
@@ -1530,10 +1530,10 @@ html[data-landing-theme='dark'] .public-entry {
   .room-header {
     position: relative;
   }
-  .mandate {
+  .badge {
     position: static;
   }
-  .mandate-detail {
+  .badge-detail {
     left: var(--s-3);
     right: var(--s-3);
     top: auto;
@@ -1871,9 +1871,9 @@ html[data-landing-theme='dark'] .public-entry {
   transition: color var(--motion) var(--ease-out);
 }
 
-/* DISCLOSURE EXPANDING — the mandate popover pops from its trigger. `display` toggling under
+/* DISCLOSURE EXPANDING — the badge popover pops from its trigger. `display` toggling under
    `details[open]` restarts the animation on every open. */
-.mandate-detail {
+.badge-detail {
   animation: pop-in var(--motion) var(--ease-out);
 }
 @keyframes pop-in {
@@ -1989,7 +1989,7 @@ html[data-landing-theme='dark'] .public-entry {
   --landing-surface-muted: #eeece5;
   --landing-ink: #171717;
   /* Darkened from #5f5d58 (≈3.9:1) to clear WCAG AA (~5.2:1) on --landing-surface #fffdf8 — this page
-     carries the product's trust/governance claims, so its secondary text must be comfortably readable. */
+     carries the product's trust claims, so its secondary text must be comfortably readable. */
   --landing-ink-muted: #56544e;
   --landing-line: #d4d1c8;
   --landing-blue: #3157d5;
@@ -2532,7 +2532,7 @@ html[data-landing-theme='dark'] .landing a.landing-button--primary {
 .landing-button:active,
 .landing-theme-toggle:active,
 .landing-menu-toggle:active,
-.landing-mandate-controls button:active,
+.landing-badge-controls button:active,
 .landing-trust-tabs button:active,
 .landing-product-demo__replay:active {
   transform: translateY(1px) scale(0.985);
@@ -3051,17 +3051,17 @@ html[data-landing-theme='dark'] .landing-product-demo__window {
   font-size: 11px;
 }
 
-.landing-mandate-layout {
+.landing-badge-layout {
   display: grid;
   grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
   gap: clamp(44px, 9vw, 120px);
   align-items: start;
 }
-.landing-mandate-copy h2 {
+.landing-badge-copy h2 {
   margin-top: 15px;
   font-size: clamp(38px, 5vw, 62px);
 }
-.landing-mandate-copy > p:not(.landing-eyebrow) {
+.landing-badge-copy > p:not(.landing-eyebrow) {
   margin: 20px 0 0;
   color: var(--landing-ink-muted);
   line-height: 1.6;
@@ -3078,16 +3078,16 @@ html[data-landing-theme='dark'] .landing-product-demo__window {
   font-size: 10px;
   line-height: 1.4;
 }
-.landing-mandate-lab {
+.landing-badge-lab {
   border: 1px solid var(--landing-line);
   background: var(--landing-surface);
 }
-.landing-mandate-controls {
+.landing-badge-controls {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   border-bottom: 1px solid var(--landing-line);
 }
-.landing-mandate-controls button {
+.landing-badge-controls button {
   min-height: 52px;
   padding: 12px 14px;
   border: 0;
@@ -3103,22 +3103,22 @@ html[data-landing-theme='dark'] .landing-product-demo__window {
     color var(--motion) var(--ease-out),
     transform var(--motion) var(--ease-out);
 }
-.landing-mandate-controls button:nth-child(even) {
+.landing-badge-controls button:nth-child(even) {
   border-right: 0;
 }
-.landing-mandate-controls button:nth-last-child(-n + 2) {
+.landing-badge-controls button:nth-last-child(-n + 2) {
   border-bottom: 0;
 }
-.landing-mandate-controls button:hover {
+.landing-badge-controls button:hover {
   background: var(--landing-surface-muted);
   color: var(--landing-ink);
 }
-.landing-mandate-controls button[aria-pressed='true'] {
+.landing-badge-controls button[aria-pressed='true'] {
   background: var(--landing-blue-soft);
   color: var(--landing-blue);
   font-weight: 700;
 }
-.landing-mandate-result {
+.landing-badge-result {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.2fr);
   align-items: center;
@@ -3130,66 +3130,66 @@ html[data-landing-theme='dark'] .landing-product-demo__window {
   background: var(--landing-green-soft);
   animation: landing-stage-in 360ms var(--ease-out) backwards;
 }
-.landing-mandate-result[data-verdict='CO_SIGN'] {
+.landing-badge-result[data-verdict='CO_SIGN'] {
   border-color: var(--landing-orange);
   background: var(--landing-orange-soft);
 }
-.landing-mandate-result[data-verdict='BLOCK'] {
+.landing-badge-result[data-verdict='BLOCK'] {
   border-color: var(--bad);
   background: var(--bad-soft);
 }
-html[data-landing-theme='dark'] .landing-mandate-result[data-verdict='BLOCK'] {
+html[data-landing-theme='dark'] .landing-badge-result[data-verdict='BLOCK'] {
   background: #210b0b;
 }
-.landing-mandate-result > div:first-child {
+.landing-badge-result > div:first-child {
   display: grid;
   gap: 7px;
 }
-.landing-mandate-result span {
+.landing-badge-result span {
   color: var(--landing-ink-muted);
   font-family: var(--mono);
   font-size: 9px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.landing-mandate-result code {
+.landing-badge-result code {
   color: var(--landing-ink);
   font-family: var(--mono);
   font-size: 12px;
 }
-.landing-mandate-result > svg {
+.landing-badge-result > svg {
   color: var(--landing-ink-muted);
 }
-.landing-mandate-result strong {
+.landing-badge-result strong {
   display: block;
   color: var(--landing-green);
   font-family: var(--mono);
   font-size: 12px;
   letter-spacing: 0.08em;
 }
-.landing-mandate-result[data-verdict='CO_SIGN'] strong {
+.landing-badge-result[data-verdict='CO_SIGN'] strong {
   color: var(--landing-orange);
 }
-.landing-mandate-result[data-verdict='BLOCK'] strong {
+.landing-badge-result[data-verdict='BLOCK'] strong {
   color: var(--bad);
 }
-html[data-landing-theme='dark'] .landing-mandate-result[data-verdict='BLOCK'] strong {
+html[data-landing-theme='dark'] .landing-badge-result[data-verdict='BLOCK'] strong {
   color: #ff8686;
 }
-.landing-mandate-result p {
+.landing-badge-result p {
   margin: 7px 0 0;
   color: var(--landing-ink-muted);
   font-size: 12px;
   line-height: 1.45;
 }
-.landing-mandate-definition {
+.landing-badge-definition {
   margin: 0;
   padding: 0 24px 24px;
   color: var(--landing-ink-muted);
   font-size: 12px;
   line-height: 1.55;
 }
-.landing-mandate-definition strong {
+.landing-badge-definition strong {
   color: var(--landing-ink);
 }
 
@@ -3344,10 +3344,10 @@ html[data-landing-theme='dark'] .landing-mandate-result[data-verdict='BLOCK'] st
     grid-template-columns: 22px 1fr;
     padding-inline: 4px;
   }
-  .landing-mandate-layout {
+  .landing-badge-layout {
     grid-template-columns: 1fr;
   }
-  .landing-mandate-copy {
+  .landing-badge-copy {
     max-width: 650px;
   }
 }
@@ -3480,28 +3480,28 @@ html[data-landing-theme='dark'] .landing-mandate-result[data-verdict='BLOCK'] st
     display: none;
   }
   .landing-trust-panel dl,
-  .landing-mandate-controls,
+  .landing-badge-controls,
   .landing-capability-list {
     grid-template-columns: 1fr;
   }
-  .landing-mandate-controls button,
-  .landing-mandate-controls button:nth-child(even),
-  .landing-mandate-controls button:nth-last-child(-n + 2) {
+  .landing-badge-controls button,
+  .landing-badge-controls button:nth-child(even),
+  .landing-badge-controls button:nth-last-child(-n + 2) {
     border-right: 0;
     border-bottom: 1px solid var(--landing-line);
   }
-  .landing-mandate-controls button:last-child {
+  .landing-badge-controls button:last-child {
     border-bottom: 0;
   }
-  .landing-mandate-result {
+  .landing-badge-result {
     grid-template-columns: 1fr;
     gap: 12px;
     margin: 16px;
   }
-  .landing-mandate-result > svg {
+  .landing-badge-result > svg {
     transform: rotate(90deg);
   }
-  .landing-mandate-definition {
+  .landing-badge-definition {
     padding: 0 16px 18px;
   }
   .landing-footer__main {
@@ -3773,19 +3773,19 @@ html[data-landing-theme='dark'] .theme-toggle__sun {
 .chip-agent {
   background: var(--accent-soft, var(--paper-2));
 }
-.chip-mandate {
+.chip-badge {
   min-height: 24px;
   display: inline-flex;
   align-items: center;
 }
-.mandate-detail {
+.badge-detail {
   width: min(360px, calc(100vw - 48px));
   max-height: min(520px, calc(100dvh - 190px));
   overflow-y: auto;
   padding: 16px;
   box-shadow: var(--app-shadow);
 }
-.roster > .chip:last-child .mandate-detail {
+.roster > .chip:last-child .badge-detail {
   right: 0;
   left: auto;
 }

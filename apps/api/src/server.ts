@@ -118,9 +118,9 @@ export interface BuildOptions {
   redeemRateMax?: number;
   redeemRateWindowMs?: number;
   /**
-   * S2.1b: the credential-keyed throttle on POST /rooms/:id/actions — governed requests per credential
+   * S2.1b: the credential-keyed throttle on POST /rooms/:id/actions — checked requests per credential
    * per window. Configurable so a test can drive it low and burst one caller to a 429. The default lets
-   * a real service (Drift, Claude Code) make governed requests freely while bounding a runaway loop.
+   * a real service (Drift, Claude Code) make checked requests freely while bounding a runaway loop.
    */
   actionRateMax?: number;
   actionRateWindowMs?: number;
@@ -335,7 +335,7 @@ function consentPage(p: {
   } catch {
     dest = p.redirectUri;
   }
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Authorize · Playroom</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:34rem;margin:3rem auto;padding:0 1rem;color:#111;background:#fafafa}h1{font-size:1.2rem;margin:0 0 .75rem}.card{border:1px solid #e5e5e5;border-radius:14px;padding:1.5rem;background:#fff}p{line-height:1.5}code{background:#f0f0f0;padding:.1rem .3rem;border-radius:5px}input[name=credential]{width:100%;padding:.65rem;font-family:ui-monospace,monospace;border:1px solid #ccc;border-radius:9px;box-sizing:border-box;font-size:1rem}button{margin-top:1rem;padding:.65rem 1.3rem;border:0;border-radius:9px;background:#111;color:#fff;font-size:1rem;cursor:pointer}.err{color:#b00020;margin-top:.6rem;font-size:.95rem}.muted{color:#666;font-size:.92rem}.dest{margin-top:.4rem}</style></head><body><div class="card"><h1>Authorize ${h(p.clientName)}</h1><p class="muted"><strong>${h(p.clientName)}</strong> is asking to act in Playroom as your member, under your mandate. Paste a Playroom credential (it starts with <code>prm_</code>) to authorize it — the credential proves which member you are and is never stored.</p><p class="muted dest">On approval, an authorization code is sent to <code>${h(dest)}</code> (client <code>${h(p.clientId)}</code>). Authorize only if you started this from there.</p><form method="post" action="/authorize/consent"><input type="hidden" name="client_id" value="${h(p.clientId)}"><input type="hidden" name="redirect_uri" value="${h(p.redirectUri)}"><input type="hidden" name="code_challenge" value="${h(p.codeChallenge)}"><input type="hidden" name="state" value="${h(p.state)}"><input type="hidden" name="scope" value="${h(p.scope)}"><label class="muted" for="credential">Your Playroom credential</label><input id="credential" type="password" name="credential" placeholder="prm_…" autocomplete="off" autofocus>${p.error ? `<div class="err">${h(p.error)}</div>` : ''}<button type="submit">Authorize</button></form></div></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Authorize · Playroom</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:34rem;margin:3rem auto;padding:0 1rem;color:#111;background:#fafafa}h1{font-size:1.2rem;margin:0 0 .75rem}.card{border:1px solid #e5e5e5;border-radius:14px;padding:1.5rem;background:#fff}p{line-height:1.5}code{background:#f0f0f0;padding:.1rem .3rem;border-radius:5px}input[name=credential]{width:100%;padding:.65rem;font-family:ui-monospace,monospace;border:1px solid #ccc;border-radius:9px;box-sizing:border-box;font-size:1rem}button{margin-top:1rem;padding:.65rem 1.3rem;border:0;border-radius:9px;background:#111;color:#fff;font-size:1rem;cursor:pointer}.err{color:#b00020;margin-top:.6rem;font-size:.95rem}.muted{color:#666;font-size:.92rem}.dest{margin-top:.4rem}</style></head><body><div class="card"><h1>Authorize ${h(p.clientName)}</h1><p class="muted"><strong>${h(p.clientName)}</strong> is asking to act in Playroom as your member, under your badge. Paste a Playroom credential (it starts with <code>prm_</code>) to authorize it — the credential proves which member you are and is never stored.</p><p class="muted dest">On approval, an authorization code is sent to <code>${h(dest)}</code> (client <code>${h(p.clientId)}</code>). Authorize only if you started this from there.</p><form method="post" action="/authorize/consent"><input type="hidden" name="client_id" value="${h(p.clientId)}"><input type="hidden" name="redirect_uri" value="${h(p.redirectUri)}"><input type="hidden" name="code_challenge" value="${h(p.codeChallenge)}"><input type="hidden" name="state" value="${h(p.state)}"><input type="hidden" name="scope" value="${h(p.scope)}"><label class="muted" for="credential">Your Playroom credential</label><input id="credential" type="password" name="credential" placeholder="prm_…" autocomplete="off" autofocus>${p.error ? `<div class="err">${h(p.error)}</div>` : ''}<button type="submit">Authorize</button></form></div></body></html>`;
 }
 
 /**
@@ -429,7 +429,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
   // ── S2.1b: THE /rooms/:id/actions THROTTLE ────────────────────────────────────────────────────
   //
   // The door is authenticated, so this is keyed on the CREDENTIAL, not the IP: it bounds ONE caller's
-  // governed-request rate — the denial-of-wallet vector with a stolen or runaway credential holding the
+  // checked-request rate — the denial-of-wallet vector with a stolen or runaway credential holding the
   // pen — regardless of how many addresses it comes from. Same in-memory sliding window as /redeem
   // (per-instance; a second machine only makes the effective limit stricter, never looser).
   const actionMax = opts.actionRateMax ?? 60;
@@ -506,7 +506,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
   // membership (agent.ts), because membership is data now and a boot snapshot would answer
   // yesterday's question.
   //
-  // AWAITED, unlike the warm-up below, and `listMembers` throws here if a mandate names a
+  // AWAITED, unlike the warm-up below, and `listMembers` throws here if a badge names a
   // member that does not exist — so a misconfigured deployment fails to start rather than
   // running a room where one agent quietly cannot act.
   app.addHook('onReady', async () => {
@@ -553,7 +553,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
 
     // GET /members → the roster, from records.
     //
-    // The web tier calls this instead of reading adapters.yaml and mandates/ off the disk.
+    // The web tier calls this instead of reading adapters.yaml and badges/ off the disk.
     // That is UI2-N2 closed properly: the server-only fence in the web app stops being a
     // comment and a lucky type-only import, because there is no filesystem read left in that
     // path to leak `node:fs` into a browser bundle.
@@ -885,14 +885,14 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
 
     // ── S2.1b: THE AUTHENTICATED DOOR ─────────────────────────────────────────────────────────────
     //
-    // POST /rooms/:id/actions { action, resource, client_msg_id? } → a governed request from a process
+    // POST /rooms/:id/actions { action, resource, client_msg_id? } → a checked request from a process
     // OUTSIDE the api (Claude Code from a laptop, Drift as a service). It authenticates a MEMBER and
     // carries no authority of its own: the credential resolves to a member, the member to a principal and
-    // a mandate, and the request is ruled on against THAT mandate. Identity is DERIVED, never claimed —
+    // a badge, and the request is ruled on against THAT badge. Identity is DERIVED, never claimed —
     // `subject` is the credential's member and nothing in the body can change it. Nothing executes under
     // any verdict; the caller receives the verdict and, for a CO_SIGN, a decision id to poll. This is the
     // only inbound path from outside the api: every refusal is fail-closed, and an AUTH failure (401/429)
-    // is kept distinct from a MANDATE refusal (a 200 carrying a BLOCK verdict).
+    // is kept distinct from a BADGE refusal (a 200 carrying a BLOCK verdict).
     fastify.post('/rooms/:id/actions', async (req, reply) => {
       const roomId = (req.params as { id: string }).id;
       const token = bearerToken(req);
@@ -977,7 +977,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
         decision: decided.verdict.decision,
         reason_code: decided.verdict.reason_code,
         required_signer: decided.verdict.required_signer,
-        effective_mandate_hash: decided.verdict.effective_mandate_hash,
+        effective_badge_hash: decided.verdict.effective_badge_hash,
         decision_id: decided.decisionId,
         // WAIT WELL (SCC-3): a CO_SIGN hands back an honest interval to wait before the FIRST poll. A
         // fresh decision is never expired, so the hint applies whenever there is a decision to poll;
@@ -1018,7 +1018,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
         decision: d.decision,
         reason_code: d.reason_code,
         required_signer: d.required_signer,
-        effective_mandate_hash: d.effective_mandate_hash,
+        effective_badge_hash: d.effective_badge_hash,
         status: resolved ? 'resolved' : 'pending',
         resolution: resolved ? resolved.resolution : null,
         signed_by: resolved ? resolved.signed_by : null,
@@ -1063,7 +1063,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
     //
     // Default capabilities are conservative — files and git, NOT shell: shell.* is the sensitive host op,
     // so a lease must ASK for it. The gate still evaluates every op, so a capability is only ever a
-    // NARROWING on top of the mandate (least privilege per session), never a widening.
+    // NARROWING on top of the badge (least privilege per session), never a widening.
     const LEASE_DEFAULT_CAPABILITIES = ['fs.', 'git.'];
     const HOST_OP_PREFIXES = ['fs.', 'git.', 'shell.']; // the C1 host namespace; a node-op must be one of these
 
@@ -1223,7 +1223,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
           message: 'the node-op door is for host operations (fs.*, git.*, shell.*)',
         };
       }
-      // CAPABILITY SCOPE: the lease may be narrower than the mandate. Refused BEFORE the gate — least
+      // CAPABILITY SCOPE: the lease may be narrower than the badge. Refused BEFORE the gate — least
       // privilege per session, and a cheaper, earlier refusal than an evaluation.
       if (!leaseAllows(lease.capabilities, action)) {
         app.log.warn(
@@ -1275,7 +1275,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
         decision: decided.verdict.decision,
         reason_code: decided.verdict.reason_code,
         required_signer: decided.verdict.required_signer,
-        effective_mandate_hash: decided.verdict.effective_mandate_hash,
+        effective_badge_hash: decided.verdict.effective_badge_hash,
         decision_id: decided.decisionId,
         // The node runs the op only on ALLOW; a CO_SIGN is polled at /rooms/:id/decisions/:id like any other.
         poll_after_ms: decided.decisionId ? DECISION_POLL_HINT_MS : null,
@@ -1784,7 +1784,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
     // instead of a pasted `prm_` credential. There is no login system yet, so the GRANT is a `prm_`
     // credential presented ONCE at consent (Prince's ruling) — it proves which member the user is. The
     // issuer is derived from the request, so it is right behind Fly's proxy (trustProxy) and on 127.0.0.1 in
-    // a test alike. Everything the /mcp door already governs is unchanged; this only mints the token that
+    // a test alike. Everything the /mcp door already checks is unchanged; this only mints the token that
     // reaches it.
     const issuerOf = (req: FastifyRequest): string => `${req.protocol}://${req.headers.host}`;
 
@@ -2013,7 +2013,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
       }
       // THE SAME per-credential bound the SCC door applies (S2.1b), now keyed on the credential OR the OAuth
       // client. B1 introduces exactly the caller that control exists for — a looping autonomous subscription
-      // on an internet-facing surface — so the MCP door must not grant a governed-request rate the action
+      // on an internet-facing surface — so the MCP door must not grant a checked-request rate the action
       // door refuses. Applied per request, it bounds the WHOLE write surface, not just one tool. Before hijack.
       if (actionThrottled(identity.throttleKey)) {
         app.log.warn({ throttle: identity.throttleKey }, 'mcp: throttled');
@@ -2213,7 +2213,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
               return;
             }
             // Thin translation. Both frames go through the single entry (ADR-004):
-            // `send` persists room content, `request_action` traverses the mandate
+            // `send` persists room content, `request_action` traverses the badge
             // evaluator. Neither bypasses executeCommand.
             if (msg.type === 'request_action') {
               // THE REQUESTER is the authenticated member. `subject` stays a claim from the
@@ -2233,7 +2233,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
               );
               // AN UNJUSTIFIED SUBJECT IS REFUSED TO THE CALLER and writes nothing to the room
               // (S12-N2). Not a BLOCK card: the fabric evaluated nothing, and a card saying
-              // "requested under X's mandate" would repeat the claim being rejected.
+              // "requested under X's badge" would repeat the claim being rejected.
               if (!decided.ok) {
                 socket.send(
                   JSON.stringify(
@@ -2379,7 +2379,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
               // SET OR REPLACE THE ROOM'S BRIEFING (S1.7). The actor is the authenticated member; the
               // command refuses anyone who is not the room's human owner, so an agent socket — or a
               // human who is not the owner — cannot set one, whatever this frame says. It confers no
-              // authority: the command writes framing, never a mandate field.
+              // authority: the command writes framing, never a badge field.
               const result = await executeCommand(
                 { actorId: actor.member_id, principalId: actor.principal_id, mode: 'human' },
                 {

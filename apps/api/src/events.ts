@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { ServerEvent, type AgentMessage, type DecisionInspections } from '@playroom/shared';
+import { readStoredPayload } from './legacy-events.js';
 
 export interface RoomRow {
   id: string;
@@ -37,7 +38,9 @@ const EVENT_COLS = 'seq, room_id, ts, actor_id, event_type, payload';
 const ACTOR_MEMBER = (n: number) => `(SELECT id FROM members WHERE id = $${n})`;
 
 // Build a wire event from a DB row. The stored JSONB payload is the wire payload,
-// so we validate the whole thing against the ServerEvent union (never cast).
+// so we validate the whole thing against the ServerEvent union (never cast). Rows written
+// before ADR-023 carry the earlier field names; `readStoredPayload` reads them in today's
+// words without touching what is stored (see legacy-events.ts for why they are not rewritten).
 function rowToServerEvent(row: EventRow): ServerEvent {
   return ServerEvent.parse({
     type: 'event',
@@ -46,7 +49,7 @@ function rowToServerEvent(row: EventRow): ServerEvent {
     ts: row.ts instanceof Date ? row.ts.toISOString() : String(row.ts),
     actor_id: row.actor_id,
     event_type: row.event_type,
-    payload: row.payload,
+    payload: readStoredPayload(row.payload),
   });
 }
 
@@ -74,7 +77,7 @@ function rowToServerEvent(row: EventRow): ServerEvent {
  * every member was in every room, so "who is in this room" carried no information and the reads scoped
  * by it protected nothing new. The room now starts with exactly one member, and everyone else is let in
  * by a deliberate act: a guest via a room code (`redeemRoomCode`), or any member via `admitMember` — the
- * governed `admit` command (owner-only, human-only). Membership becomes the authority boundary it was
+ * checked `admit` command (owner-only, human-only). Membership becomes the authority boundary it was
  * always meant to be, and cross-owner collaboration becomes expressible (my worker + yours in one room,
  * without merging private context) because a room no longer silently contains the whole roster.
  */
@@ -127,10 +130,10 @@ export async function createRoom(
  *
  * Idempotent by the primary key: re-admitting an already-present member is a no-op, so a caller need not
  * check first. The `room_members` PK is (room_id, member_id) and member_id FKs `members(id)`, so admitting a
- * member that does not exist fails at the database — the governed `admit` command names that refusal before
+ * member that does not exist fails at the database — the checked `admit` command names that refusal before
  * it ever reaches here, but a script or seed calling the primitive directly inherits the FK as its backstop.
  *
- * Low-level and UNGOVERNED on purpose: the authority question (who may admit whom) lives in the `admit`
+ * Low-level and UNCHECKED on purpose: the authority question (who may admit whom) lives in the `admit`
  * command; this is only the write, which that command, `redeemRoomCode`, and the seeds all funnel through.
  * Accepts a pool or a transaction client so a caller enrolling inside a larger transaction can share it.
  */
@@ -302,7 +305,7 @@ export async function messagesAfterSeq(
  * nothing. This reads the last few completed turns' text so the next summoned member arrives knowing
  * the prior work — as COMMON GROUND (shared, nobody's private), NEVER as a `message` event, so barrier
  * 1 (which keys on event_type) is untouched: this changes what an agent READS, never what triggers a
- * summon, and every action the reader takes is still governed exactly as before.
+ * summon, and every action the reader takes is still checked exactly as before.
  */
 export async function recentCompletedTurns(
   pool: Pool,
@@ -513,7 +516,7 @@ export interface DecisionPayload {
   decision: string;
   reason_code: string;
   required_signer: string | null;
-  effective_mandate_hash: string | null;
+  effective_badge_hash: string | null;
   policy_version: string | null;
   /** S2.2: the executable action a CO_SIGN holds. Absent for a ruling with no executor (pr.merge). */
   pending_action?: PendingAction;

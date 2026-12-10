@@ -14,7 +14,7 @@ import {
   decisionResolutionEvent,
 } from '../events.js';
 import { humanMembersOfPrincipal, memberRecord } from '../members.js';
-import { mandateFor } from '../mandates.js';
+import { badgeFor } from '../badges.js';
 import { decisionExpiryMs, isExpired } from '../decisions.js';
 import { fireSummon } from './summon.js';
 import { fireWrite } from './write.js';
@@ -132,18 +132,18 @@ export async function signDecisionCommand(
     );
   }
 
-  // 6. STALE CHECK — the cheap, honest slice of §9.4 the machine is unsafe without. The mandate the
-  //    fabric evaluated must still be the subject's CURRENT mandate; a hash mismatch means the human
+  // 6. STALE CHECK — the cheap, honest slice of §9.4 the machine is unsafe without. The badge the
+  //    fabric evaluated must still be the subject's CURRENT badge; a hash mismatch means the human
   //    would be endorsing authority that is not the authority that was ruled on. Refuse; re-request.
-  const current = mandateFor(d.subject);
-  if (!current || current.hash !== d.effective_mandate_hash) {
+  const current = badgeFor(d.subject);
+  if (!current || current.hash !== d.effective_badge_hash) {
     deps.log.warn(
       { ...base, subject: d.subject, code: ERROR_DECISION_STALE },
-      'sign refused: mandate changed since evaluation',
+      'sign refused: badge changed since evaluation',
     );
     return refuse(
       ERROR_DECISION_STALE,
-      'the mandate has changed since this was evaluated — request the action again',
+      'the badge has changed since this was evaluated — request the action again',
     );
   }
 

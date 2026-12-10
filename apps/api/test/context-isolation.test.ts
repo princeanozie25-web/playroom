@@ -92,7 +92,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  // Planted rows removed through the same policy that governs them: each delete is scoped to the
+  // Planted rows removed through the same policy that covers them: each delete is scoped to the
   // principal that owns the row, because there is no privileged path here to clean up with.
   for (const [principal, id] of [
     [JERRY, plantedIds[0]],
@@ -230,7 +230,7 @@ describe("a foreign store cannot reach the window — through any of §7.1's thr
     }
     // S15-3 adds the promotion RECORD (§7.2: purpose, consent, provenance, content hash) and RA-005,
     // that a promoted span cannot activate a summon. What is asserted here is the reachability half,
-    // which is what §7.1 governs; the record and the inertness are that commit's, not this one's.
+    // which is what §7.1 covers; the record and the inertness are that commit's, not this one's.
   });
 
   it('AND THE REVERSE DIRECTION — Jerry’s agent cannot see Prince’s store either', async () => {

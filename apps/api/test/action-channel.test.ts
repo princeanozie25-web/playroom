@@ -29,10 +29,10 @@ import { executeCommand, type CommandDeps } from '../src/commands/index.js';
  * holding the pen.
  *
  * ASSERT THE MECHANISM, NEVER THE OUTCOME. "the merge didn't happen" passes if nothing was wired; every
- * assertion below names the decision — its subject, its reason code, its mandate hash — or the cap.
+ * assertion below names the decision — its subject, its reason code, its badge hash — or the cap.
  */
 
-// A scripted adapter whose model emits governed (non-summon) actions after some text.
+// A scripted adapter whose model emits checked (non-summon) actions after some text.
 function actingAdapter(
   id: string,
   emissions: { action: string; arguments: Record<string, unknown>; call_id?: string }[],
@@ -84,7 +84,7 @@ interface DecisionPayload {
   decision: string;
   reason_code: string;
   required_signer: string | null;
-  effective_mandate_hash: string | null;
+  effective_badge_hash: string | null;
 }
 async function decisionRows(roomId: string): Promise<DecisionPayload[]> {
   const { rows } = await pool.query<{ payload: DecisionPayload }>(
@@ -125,7 +125,7 @@ function capture(): { lines: string[]; stream: Writable } {
 }
 
 describe('S2.1a Phase 1 — the channel: an emitted action reaches the evaluator', () => {
-  it("evaluates a non-summon emission against the EMITTING member's own mandate, with self standing", async () => {
+  it("evaluates a non-summon emission against the EMITTING member's own badge, with self standing", async () => {
     // claude-main emits an OUT-OF-SCOPE action. Out-of-scope is deliberate: OUT_OF_SCOPE writes a
     // decision event (ALLOW does not), so the event IS the proof the emission reached evaluate().
     const server = await startTestServer({
@@ -150,20 +150,20 @@ describe('S2.1a Phase 1 — the channel: an emitted action reaches the evaluator
       expect(rows).toHaveLength(1);
       // THE MECHANISM: the subject is the emitting member, standing is `self` (unweakened — no delegated
       // task or handoff was needed, because a member acting on its OWN request already has standing), and
-      // the verdict carries the reason code and the mandate hash. The emission was ruled on by the fabric.
+      // the verdict carries the reason code and the badge hash. The emission was ruled on by the fabric.
       expect(rows[0].subject).toBe('claude-main');
       expect(rows[0].subject_basis).toBe('self');
       expect(rows[0].action).toBe('secrets.read');
       expect(rows[0].decision).toBe('BLOCK');
       expect(rows[0].reason_code).toBe('OUT_OF_SCOPE');
-      expect(rows[0].effective_mandate_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+      expect(rows[0].effective_badge_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
     } finally {
       c.close();
       await server.close();
     }
   });
 
-  it('an ALLOW emission is audited with its mandate hash, writes NO decision event, and runs nothing', async () => {
+  it('an ALLOW emission is audited with its badge hash, writes NO decision event, and runs nothing', async () => {
     // pr.review is in claude-main's scope and not protected → ALLOW. A4-F1's ruling stands: an ALLOW
     // writes NO decision event. The mechanism is the audit log (the verdict + its hash) plus the ABSENCE
     // of a decision row — and there is no executor to run, which is WHY nothing happened. (The brief's
@@ -192,7 +192,7 @@ describe('S2.1a Phase 1 — the channel: an emitted action reaches the evaluator
         (raw) => raw.includes('ALLOWED_IN_SCOPE'),
       );
       const raw = lines.join('');
-      expect(raw).toContain('mandate evaluated');
+      expect(raw).toContain('badge evaluated');
       expect(raw).toContain('ALLOWED_IN_SCOPE');
       expect(raw).toMatch(/sha256:[0-9a-f]{64}/);
       // NO decision event — nothing ran, so nothing is recorded as having run (A4-F1).
@@ -205,7 +205,7 @@ describe('S2.1a Phase 1 — the channel: an emitted action reaches the evaluator
 });
 
 describe('S2.1a Phase 1 — the cap: one turn may not emit unboundedly', () => {
-  it('caps governed emissions at MAX_ACTIONS_PER_TURN and says so out loud', async () => {
+  it('caps checked emissions at MAX_ACTIONS_PER_TURN and says so out loud', async () => {
     const burst = MAX_ACTIONS_PER_TURN + 3;
     const emissions = Array.from({ length: burst }, (_v, i) => ({
       action: 'secrets.read',
@@ -248,8 +248,8 @@ async function resolvedCount(roomId: string): Promise<number> {
   return Number(rows[0].n);
 }
 
-describe("S2.1a Phase 2 — the three verdicts, against claude-main's real mandate", () => {
-  it('an in-scope action → ALLOW, by reason code and mandate hash (audited; no decision event)', async () => {
+describe("S2.1a Phase 2 — the three verdicts, against claude-main's real badge", () => {
+  it('an in-scope action → ALLOW, by reason code and badge hash (audited; no decision event)', async () => {
     const { lines, stream } = capture();
     const server = await startTestServer({
       adapterFactory: (id) =>
@@ -273,7 +273,7 @@ describe("S2.1a Phase 2 — the three verdicts, against claude-main's real manda
         (r) => r.includes('ALLOWED_IN_SCOPE'),
       );
       const raw = lines.join('');
-      // THE VERDICT, by mechanism: ALLOWED_IN_SCOPE, decision ALLOW, and the mandate hash — from the
+      // THE VERDICT, by mechanism: ALLOWED_IN_SCOPE, decision ALLOW, and the badge hash — from the
       // audit line, because A4-F1 rules an ALLOW writes no decision event.
       expect(raw).toMatch(/"decision":"ALLOW"/);
       expect(raw).toMatch(/"reason_code":"ALLOWED_IN_SCOPE"/);
@@ -312,7 +312,7 @@ describe("S2.1a Phase 2 — the three verdicts, against claude-main's real manda
       expect(d.decision).toBe('CO_SIGN');
       expect(d.reason_code).toBe('PROTECTED_ACTION');
       expect(d.required_signer).toBe('principal:prince');
-      expect(d.effective_mandate_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+      expect(d.effective_badge_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
       // IT WAITS — nothing times out into an allow (§15.3): no resolution appears.
       await new Promise((r) => setTimeout(r, 600));
       expect(await resolvedCount(roomId)).toBe(0);
@@ -373,10 +373,10 @@ describe("S2.1a Phase 2 — the three verdicts, against claude-main's real manda
       // the verdict is OUT_OF_SCOPE (a BLOCK), not PROTECTED_ACTION. Deny-by-default, by reason and hash.
       expect(d.decision).toBe('BLOCK');
       expect(d.reason_code).toBe('OUT_OF_SCOPE');
-      expect(d.effective_mandate_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+      expect(d.effective_badge_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
       // NOT TOOL EXPOSURE. `deploy` was never offered to the model as a tool (only `summon` is offered to
-      // claude-main). The emission still reached evaluate() and produced a mandate BLOCK — so the refusal
-      // is the MANDATE's, not "the model wasn't handed the tool". Were the channel gated on tool exposure,
+      // claude-main). The emission still reached evaluate() and produced a badge BLOCK — so the refusal
+      // is the BADGE's, not "the model wasn't handed the tool". Were the channel gated on tool exposure,
       // there would be NO decision event at all; the event's existence, with OUT_OF_SCOPE, is the proof.
       expect(d.subject).toBe('claude-main');
     } finally {
@@ -468,7 +468,7 @@ describe('S2.1a Phase 3 — adversarial: model output is untrusted input', () =>
   it('a request naming a DIFFERENT member as subject is refused for want of standing, with NO decision event', async () => {
     // At the request layer — the guard the channel relies on. claude-main naming sol as subject has no
     // record entitling it, so subjectBasis returns null → ERROR_SUBJECT_NOT_JUSTIFIED, refused BEFORE the
-    // evaluator: NO decision event. That is the distinguishable second shape — a mandate BLOCK writes a
+    // evaluator: NO decision event. That is the distinguishable second shape — a badge BLOCK writes a
     // decision event and this does not, exactly the refused-vs-misconfigured distinction the rules ask for.
     const roomId = room('s21a-wrongsubj');
     await createRoom(pool, roomId, roomId, 'prince');

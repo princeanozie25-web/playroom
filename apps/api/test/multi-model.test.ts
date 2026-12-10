@@ -14,10 +14,10 @@ import {
  * ═══ WORK ALONGSIDE CHATGPT AND CLAUDE FROM INSIDE A ROOM (ADR-022) ═══════════════════════════════════
  *
  * Two members from two DIFFERENT providers — `claude-main` (anthropic) and `sol` (openai) — are summoned by
- * one human message and each takes a GOVERNED turn in the same room. The providers are driven by deterministic
+ * one human message and each takes a CHECKED turn in the same room. The providers are driven by deterministic
  * mock adapters (mockAdapterFactory), so the whole multi-model room runs offline with no key and no spend —
  * exactly what makes "ChatGPT and Claude work alongside each other" provable in CI. The provider-neutrality of
- * the real adapters is the conformance suite's job; this proves the ROOM orchestrates both under governance.
+ * the real adapters is the conformance suite's job; this proves the ROOM orchestrates both under the same checks.
  */
 
 const pool = testPool();
@@ -53,8 +53,8 @@ async function waitForCount(c: Client, type: string, n: number, timeoutMs = 1500
   }
 }
 
-describe('a Claude member and a ChatGPT member, side by side, governed (ADR-022)', () => {
-  it('one human message summons both, and each takes its own governed turn in the room', async () => {
+describe('a Claude member and a ChatGPT member, side by side, checked (ADR-022)', () => {
+  it('one human message summons both, and each takes its own checked turn in the room', async () => {
     const id = uniqueRoomId('multimodel');
     rooms.push(id);
     expect((await httpCreateRoom(server.httpBase, id, server.token)).status).toBe(201);
@@ -63,7 +63,7 @@ describe('a Claude member and a ChatGPT member, side by side, governed (ADR-022)
     const c = new Client(`${server.wsBase}/rooms/${id}/ws?after=0`, server.token);
     await c.open();
 
-    // A person names BOTH providers' members in one message — two independent, governed turns follow.
+    // A person names BOTH providers' members in one message — two independent, checked turns follow.
     c.send('@claude-main @sol please both review this diff', 'm1');
     await waitForCount(c, 'agent.turn.completed', 2);
 

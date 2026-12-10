@@ -83,7 +83,7 @@ async function newRoom(prefix: string): Promise<string> {
   rooms.push(id);
   await createRoom(pool, id, id, 'prince');
   // The order's trigger (sol) and action (claude-main) members must be in the room: creation enrols only the
-  // creator now (ADR-009), and their roster_only mandates require membership to act.
+  // creator now (ADR-009), and their roster_only badges require membership to act.
   await admitMember(pool, id, 'sol');
   await admitMember(pool, id, 'claude-main');
   return id;
@@ -564,8 +564,8 @@ describe('the bounds still bind a briefed cycle, and each names the rule that fi
 
     // AND THE CAP STILL BINDS INSIDE THE BRIEFED ROOM: dispatched at the constructor from the position
     // an agent reaches after one hop, a further summon is refused — by the DEPTH rule, named out loud.
-    // (claude-main is the subject precisely because its mandate DOES grant summon.initiate, so the
-    // mandate check passes and the cap is what refuses.)
+    // (claude-main is the subject precisely because its badge DOES grant summon.initiate, so the
+    // badge check passes and the cap is what refuses.)
     await executeCommand(
       { actorId: 'claude-main', mode: 'hosted' },
       {

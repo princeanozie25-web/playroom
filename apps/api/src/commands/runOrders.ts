@@ -23,7 +23,7 @@ import type { CommandContext, CommandDeps } from './context.js';
 //
 // This is the thing that was missing: nothing took a completed turn, fired the next summon, and
 // repeated without a person pressing go. It runs at the post-completion seam (agent.ts), where the
-// turn already holds its own chain in-process, and it is governed, not governing — every summon it
+// turn already holds its own chain in-process, and it is checked, not the one checking — every summon it
 // fires travels the existing constructor, order-ROOTED (the human creator is the head of the chain),
 // and is refused exactly as a human's would be. An order causes; it does not grant.
 //
@@ -96,7 +96,7 @@ export async function fireOrderCycle(
   //
   // THE FIX IS NOT A BIGGER BUDGET. Raising the number only moves where the silence starts, and the
   // budget exists because an agent that can interrupt without limit can exhaust a person. So this
-  // fails closed instead, in ADR-001's shape: when the thing that governs is unavailable, the action
+  // fails closed instead, in ADR-001's shape: when the thing that does the checking is unavailable, the action
   // does not proceed. Checked BEFORE a cycle opens, next to expiry and the ceiling, because a cycle
   // that runs and then cannot report is worse than one that never ran.
   //
@@ -404,7 +404,7 @@ async function stopOrder(
  *
  * WHO IS CHARGED: the loop's own AGENT member (`action_member`). The recurring work is the agent's,
  * so the claim it makes on a person's attention is the agent's to fund — the same reasoning that
- * charges a co-sign to the subject whose mandate needs the signature.
+ * charges a co-sign to the subject whose badge needs the signature.
  *
  * about_id IS UNIQUE PER STOP. There is no interrupt-clearing in the system; a claim persists as the
  * record that it was made. So a fresh id per stop is what lets the SAME order re-claim attention when

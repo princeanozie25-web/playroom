@@ -14,7 +14,7 @@ import {
 // command would write — and the reads then follow the membership the way the product does.
 const NON_CREATOR_MEMBERS = ['claude-audit', 'claude-code', 'claude-main', 'jerry', 'sol'];
 import { listMembers, listRoomMembers, loadRoomTokens } from '../src/members.js';
-import { mandateFor } from '../src/mandates.js';
+import { badgeFor } from '../src/badges.js';
 
 // THE ROSTER, AS RECORDS AND AS THE ROOM SEES IT.
 //
@@ -49,7 +49,7 @@ describe('listMembers', () => {
       // the room goes silent on a budget it did not spend.
       //
       // ITS AUTHORITY IS PINNED EMPTY HERE, deliberately, for the same reason claude-code's was
-      // pinned before SCC-2 widened it: a member that writes briefs needs no governed action, and a
+      // pinned before SCC-2 widened it: a member that writes briefs needs no checked action, and a
       // later widening should have to delete this expectation rather than slip past it.
       {
         id: 'claude-audit',
@@ -64,8 +64,8 @@ describe('listMembers', () => {
         co_sign: { actions: [], by: 'principal' },
         limits: { interrupts_per_day: 6 },
         policy_version: 'playroom-policy/1.0',
-        expires: '2026-11-30T00:00:00Z',
-        mandate_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+        expires: '2027-06-30T00:00:00Z',
+        badge_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
       },
       // ── THE CONNECTED MEMBER (SCC-2) ───────────────────────────────────────────────
       //
@@ -73,7 +73,7 @@ describe('listMembers', () => {
       // within a principal is the member id and 'claude-code' < 'claude-main'. Its scope was EMPTY until
       // SCC-2, which transcribed Prince's ruling: it may open/review/comment, and pr.merge/deploy are in
       // scope AND protected — co-signed by its principal. Its real WORK still happens outside the fabric
-      // (RT-005); the mandate governs its REQUESTS through the door, never its workspace. These values are
+      // (RT-005); the badge covers its REQUESTS through the door, never its workspace. These values are
       // pinned so a later NON-owner change to CC's authority fails here — the same reason the empty scope
       // was pinned before it.
       {
@@ -89,8 +89,8 @@ describe('listMembers', () => {
         co_sign: { actions: ['pr.merge', 'deploy'], by: 'principal' },
         limits: { interrupts_per_day: 6 },
         policy_version: 'playroom-policy/1.0',
-        expires: '2026-11-30T00:00:00Z',
-        mandate_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+        expires: '2027-06-30T00:00:00Z',
+        badge_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
       },
       {
         id: 'claude-main',
@@ -107,8 +107,8 @@ describe('listMembers', () => {
         co_sign: { actions: ['pr.merge', 'deploy'], by: 'principal' },
         limits: { interrupts_per_day: 6, postage_per_day: 200 },
         policy_version: 'playroom-policy/1.0',
-        expires: '2026-11-30T00:00:00Z',
-        mandate_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+        expires: '2027-06-30T00:00:00Z',
+        badge_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
       },
       {
         id: 'sol',
@@ -123,8 +123,8 @@ describe('listMembers', () => {
         co_sign: { actions: ['pr.merge', 'deploy'], by: 'principal' },
         limits: { interrupts_per_day: 6, postage_per_day: 200 },
         policy_version: 'playroom-policy/1.0',
-        expires: '2026-11-30T00:00:00Z',
-        mandate_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+        expires: '2027-06-30T00:00:00Z',
+        badge_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
       },
       // ── THE TWO GUEST AGENTS, ADDED ON PURPOSE IN S-LIVE ────────────────────────────
       //
@@ -152,8 +152,8 @@ describe('listMembers', () => {
         co_sign: { actions: ['pr.merge', 'deploy'], by: 'principal' },
         limits: { interrupts_per_day: 6, postage_per_day: 200 },
         policy_version: 'playroom-policy/1.0',
-        expires: '2026-11-30T00:00:00Z',
-        mandate_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+        expires: '2027-06-30T00:00:00Z',
+        badge_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
       },
       {
         id: 'bo',
@@ -168,8 +168,8 @@ describe('listMembers', () => {
         co_sign: { actions: ['pr.merge', 'deploy'], by: 'principal' },
         limits: { interrupts_per_day: 6, postage_per_day: 200 },
         policy_version: 'playroom-policy/1.0',
-        expires: '2026-11-30T00:00:00Z',
-        mandate_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+        expires: '2027-06-30T00:00:00Z',
+        badge_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
       },
     ]);
   });
@@ -200,42 +200,42 @@ describe('listMembers', () => {
     });
   });
 
-  it('projects the six mandate fields FROM the document, with mandate_hash from the WRAPPER', async () => {
-    // The mechanism, not the values: every field the surface renders is read from the mandate the
-    // fabric loaded, and mandate_hash is the wrapper's hash — not a re-hash of `.mandate`, and not the
-    // mandate_id. The named trap: a hash of the wrong object is a real-looking id that identifies nothing.
+  it('projects the six badge fields FROM the document, with badge_hash from the WRAPPER', async () => {
+    // The mechanism, not the values: every field the surface renders is read from the badge the
+    // fabric loaded, and badge_hash is the wrapper's hash — not a re-hash of `.badge`, and not the
+    // badge_id. The named trap: a hash of the wrong object is a real-looking id that identifies nothing.
     const claude = (await listMembers(pool)).find((m) => m.id === 'claude-main');
-    const loaded = mandateFor('claude-main');
-    expect(loaded, 'fixture: claude-main must have a mandate').toBeDefined();
-    const doc = loaded!.mandate;
+    const loaded = badgeFor('claude-main');
+    expect(loaded, 'fixture: claude-main must have a badge').toBeDefined();
+    const doc = loaded!.badge;
     expect(claude?.co_sign).toEqual(doc.co_sign);
     expect(claude?.limits).toEqual(doc.limits);
     expect(claude?.policy_version).toBe(doc.policy_version);
     expect(claude?.expires).toBe(doc.expires);
-    expect(claude?.mandate_hash).toBe(loaded!.hash); // the wrapper's hash, verbatim
-    expect(claude?.mandate_hash).not.toBe(doc.mandate_id); // not the id — a sha256 of the document
-    expect(claude?.mandate_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(claude?.badge_hash).toBe(loaded!.hash); // the wrapper's hash, verbatim
+    expect(claude?.badge_hash).not.toBe(doc.badge_id); // not the id — a sha256 of the document
+    expect(claude?.badge_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
   });
 
-  it('keeps ABSENT (no mandate → null) distinct from PRESENT (mandate → real values) on the wire', async () => {
+  it('keeps ABSENT (no badge → null) distinct from PRESENT (badge → real values) on the wire', async () => {
     const members = await listMembers(pool);
-    const prince = members.find((m) => m.id === 'prince'); // human, no mandate at all
-    const code = members.find((m) => m.id === 'claude-code'); // a real mandate
+    const prince = members.find((m) => m.id === 'prince'); // human, no badge at all
+    const code = members.find((m) => m.id === 'claude-code'); // a real badge
 
-    // ABSENT: a member with no mandate is null across every mandate field — never [] or {}, which
-    // would read as "a mandate that grants/gates nothing" rather than "no mandate exists".
+    // ABSENT: a member with no badge is null across every badge field — never [] or {}, which
+    // would read as "a badge that grants/gates nothing" rather than "no badge exists".
     expect(prince?.co_sign).toBeNull();
     expect(prince?.limits).toBeNull();
     expect(prince?.policy_version).toBeNull();
     expect(prince?.expires).toBeNull();
-    expect(prince?.mandate_hash).toBeNull();
+    expect(prince?.badge_hash).toBeNull();
 
-    // PRESENT: claude-code HAS a mandate, so its fields serialise as VALUES, never null. SCC-2 populated
+    // PRESENT: claude-code HAS a badge, so its fields serialise as VALUES, never null. SCC-2 populated
     // its co_sign (it gates pr.merge/deploy now — it gated nothing before); the wire distinction this
-    // test guards is unchanged: a present mandate is real values where an absent one (prince) is null.
+    // test guards is unchanged: a present badge is real values where an absent one (prince) is null.
     expect(code?.co_sign).toEqual({ actions: ['pr.merge', 'deploy'], by: 'principal' });
     expect(code?.co_sign).not.toBeNull();
-    expect(code?.mandate_hash).toMatch(/^sha256:/); // it has a document; the hash identifies it
+    expect(code?.badge_hash).toMatch(/^sha256:/); // it has a document; the hash identifies it
   });
 });
 

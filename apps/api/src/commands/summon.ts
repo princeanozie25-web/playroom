@@ -7,7 +7,7 @@ import {
   appendSummon,
   type PendingSummonAction,
 } from '../events.js';
-import { mandateFor } from '../mandates.js';
+import { badgeFor } from '../badges.js';
 import { listRoomMembers, matchRoomAgent } from '../members.js';
 import { selectRoute } from '../routes.js';
 import { ensureTask, taskCreatedEvent, transitionTask } from '../tasks.js';
@@ -73,7 +73,7 @@ export interface SummonInput {
    * (depth 0).
    *
    * This is the ONE field that lets an agent root a summon, and it deliberately brings the depth cap
-   * and the mandate check with it — there is no way to produce an agent-rooted summon that skips the
+   * and the badge check with it — there is no way to produce an agent-rooted summon that skips the
    * branch which checks both.
    */
   chain?: SummonChain;
@@ -102,13 +102,13 @@ export async function summonCommand(
     // never reaches the human branch. Target-in-room was already enforced by the caller resolving the
     // target against the room's agents (runAgentTurn), as summonRuling resolves the human path's.
     //
-    //  1. THE EMITTING AGENT'S MANDATE must grant `summon.initiate` — THE INJECTION DEFENSE. An agent
+    //  1. THE EMITTING AGENT'S BADGE must grant `summon.initiate` — THE INJECTION DEFENSE. An agent
     //     talked into emitting a summon it is not authorised for is refused here, whatever the foreign
     //     content in its context said. Default-closed. Evaluated through evaluate(), so the scope
-    //     entry is one the evaluator actually receives (mandate.ts's rule), not dead authority text.
+    //     entry is one the evaluator actually receives (badge.ts's rule), not dead authority text.
     //  2. THE DEPTH CAP.
     //
-    // Standing before request (RA-007): the mandate — may this agent summon AT ALL — is checked
+    // Standing before request (RA-007): the badge — may this agent summon AT ALL — is checked
     // before the depth, which is a property of this particular summon.
     // ONE read of the room's members, used for BOTH the evaluator's roster AND target resolution
     // below — reading it twice cost a redundant DB round-trip before B's turn, enough to push the
@@ -117,11 +117,11 @@ export async function summonCommand(
     const verdict = evaluate(
       { type: SUMMON_INITIATE_ACTION, resource: `member:${input.member}` },
       ctx.actorId,
-      mandateFor(ctx.actorId),
+      badgeFor(ctx.actorId),
       undefined,
       roomMembers.map((m) => m.id),
     );
-    // BLOCK is the injection defense: an agent whose mandate does not grant summon.initiate at all is
+    // BLOCK is the injection defense: an agent whose badge does not grant summon.initiate at all is
     // refused here, whatever its context said. ALLOW and CO_SIGN both proceed — CO_SIGN is an agent
     // that MAY summon but whose summons are PROTECTED (S2.2), and it pauses for a human below rather
     // than being refused. The validity checks (depth, target) run for both before that split.
@@ -140,7 +140,7 @@ export async function summonCommand(
         input.roomId,
         'system',
         `sys-nosummon-${input.causeSeq}-${input.member}`,
-        `${ctx.actorId} cannot initiate a summon — its mandate does not grant it.`,
+        `${ctx.actorId} cannot initiate a summon — its badge does not grant it.`,
       );
       deps.bus.publish(input.roomId, notice);
       return;
@@ -171,7 +171,7 @@ export async function summonCommand(
     // against the room's AGENT members — the SAME list read above, not a second query. A target that
     // is not an agent in this room is refused — the structured path's "cannot summon a member outside
     // the room", enforced at the choke point rather than trusted to the caller. Resolved AFTER the
-    // mandate check so an unauthorised agent learns nothing about the room's membership from a result.
+    // badge check so an unauthorised agent learns nothing about the room's membership from a result.
     const resolved = matchRoomAgent(roomMembers, input.member);
     if (!resolved) {
       deps.log.warn(
@@ -289,7 +289,7 @@ export async function fireSummon(deps: CommandDeps, input: FireSummonInput): Pro
   // state it starts in. NOT created as `working` and corrected: that writes a state the task was
   // never in, and this log is read as a history.
   //
-  // `action` is null. Answering in a room is not a governed action and no mandate scope covers
+  // `action` is null. Answering in a room is not a checked action and no badge scope covers
   // it; a placeholder like 'chat.reply' would invent a scope nobody grants. A handoff is what
   // sets it, because a handoff has to say what work is being handed over.
   const selection = await selectRoute(deps.pool, input.member);
@@ -461,7 +461,7 @@ async function pauseSummonForCoSign(
     depth: p.depth,
   };
   // Built through the one decision constructor (M-3) — the subject is the emitting agent, summoning
-  // under its own mandate (`self`).
+  // under its own badge (`self`).
   const decision = await writeCoSignDecision(deps, {
     roomId: p.roomId,
     subject: ctx.actorId,

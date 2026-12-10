@@ -3,9 +3,9 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { generateKeyPairSync } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { Mandate, signMandate } from '@playroom/fabric';
+import { Badge, signBadge } from '@playroom/fabric';
 import { admitMember } from '../src/events.js';
-import { resetMandateCache } from '../src/mandates.js';
+import { resetBadgeCache } from '../src/badges.js';
 import { issueCredential } from '../src/credentials.js';
 import {
   testPool,
@@ -25,7 +25,7 @@ import {
  * with provenance), never claimed in the op body.
  */
 
-const MANDATES_DIR = resolve(import.meta.dirname, '../../../mandates');
+const BADGES_DIR = resolve(import.meta.dirname, '../../../badges');
 const pool = testPool();
 
 // claude-code may push feature branches freely and run `npm test`; a push to `main` is protected AND
@@ -38,36 +38,33 @@ const HOST_PROTECTED = [
   { action: 'git.push', resource: 'refs/heads/main', requires: ['tests_passed'] },
 ];
 
-async function withHostMandate<T>(fn: () => Promise<T>): Promise<T> {
+async function withHostBadge<T>(fn: () => Promise<T>): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'playroom-c3-'));
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
   const pub = publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
   const priv = privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64');
-  for (const f of readdirSync(MANDATES_DIR).filter((f) => f.endsWith('.json'))) {
-    const raw = JSON.parse(readFileSync(join(MANDATES_DIR, f), 'utf8'));
+  for (const f of readdirSync(BADGES_DIR).filter((f) => f.endsWith('.json'))) {
+    const raw = JSON.parse(readFileSync(join(BADGES_DIR, f), 'utf8'));
     delete raw.sig;
     if (raw.member === 'claude-code') {
       raw.host_scope = HOST_SCOPE;
       raw.host_protected = HOST_PROTECTED;
     }
-    writeFileSync(
-      join(dir, f),
-      JSON.stringify({ ...raw, sig: signMandate(Mandate.parse(raw), priv) }),
-    );
+    writeFileSync(join(dir, f), JSON.stringify({ ...raw, sig: signBadge(Badge.parse(raw), priv) }));
   }
-  const prevDir = process.env.PLAYROOM_MANDATES_DIR;
-  const prevPub = process.env.PLAYROOM_MANDATE_PUBKEY;
-  process.env.PLAYROOM_MANDATES_DIR = dir;
-  process.env.PLAYROOM_MANDATE_PUBKEY = pub;
-  resetMandateCache();
+  const prevDir = process.env.PLAYROOM_BADGES_DIR;
+  const prevPub = process.env.PLAYROOM_BADGE_PUBKEY;
+  process.env.PLAYROOM_BADGES_DIR = dir;
+  process.env.PLAYROOM_BADGE_PUBKEY = pub;
+  resetBadgeCache();
   try {
     return await fn();
   } finally {
-    if (prevDir === undefined) delete process.env.PLAYROOM_MANDATES_DIR;
-    else process.env.PLAYROOM_MANDATES_DIR = prevDir;
-    if (prevPub === undefined) delete process.env.PLAYROOM_MANDATE_PUBKEY;
-    else process.env.PLAYROOM_MANDATE_PUBKEY = prevPub;
-    resetMandateCache();
+    if (prevDir === undefined) delete process.env.PLAYROOM_BADGES_DIR;
+    else process.env.PLAYROOM_BADGES_DIR = prevDir;
+    if (prevPub === undefined) delete process.env.PLAYROOM_BADGE_PUBKEY;
+    else process.env.PLAYROOM_BADGE_PUBKEY = prevPub;
+    resetBadgeCache();
     rmSync(dir, { recursive: true, force: true });
   }
 }
@@ -143,7 +140,7 @@ async function verdictOf(res: Response): Promise<{ decision: string; reason_code
 
 describe('C3 — the Drift rail: no push to main until tests pass (ADR-014)', () => {
   it('a push to main is CONDITION_UNMET until a passing check is reported, then CO_SIGN', async () => {
-    await withHostMandate(async () => {
+    await withHostBadge(async () => {
       const server = await startTestServer();
       try {
         const { roomId, lease } = await setup(server);
@@ -154,7 +151,7 @@ describe('C3 — the Drift rail: no push to main until tests pass (ADR-014)', ()
           reason_code: 'CONDITION_UNMET',
         });
 
-        // The node runs the tests (a governed op, allowlisted) and REPORTS the result under its lease.
+        // The node runs the tests (a checked op, allowlisted) and REPORTS the result under its lease.
         expect((await reportCheck(server, lease, roomId, 'tests', true)).status).toBe(201);
 
         // Now the fact holds -> the push resolves to its underlying verdict: a protected ref, so CO_SIGN.
@@ -169,7 +166,7 @@ describe('C3 — the Drift rail: no push to main until tests pass (ADR-014)', ()
   });
 
   it('a FAILING check does not open the gate, and the LATEST report wins', async () => {
-    await withHostMandate(async () => {
+    await withHostBadge(async () => {
       const server = await startTestServer();
       try {
         const { roomId, lease } = await setup(server);
@@ -196,7 +193,7 @@ describe('C3 — the Drift rail: no push to main until tests pass (ADR-014)', ()
   });
 
   it('only a live lease may report a check — a plain credential cannot fabricate a fact', async () => {
-    await withHostMandate(async () => {
+    await withHostBadge(async () => {
       const server = await startTestServer();
       try {
         const { roomId, cred } = await setup(server);
@@ -210,7 +207,7 @@ describe('C3 — the Drift rail: no push to main until tests pass (ADR-014)', ()
   });
 
   it('a lease may not report a check into a room its member does not belong to (cross-room guard)', async () => {
-    await withHostMandate(async () => {
+    await withHostBadge(async () => {
       const server = await startTestServer();
       try {
         const { lease } = await setup(server); // lease's member is claude-code, a member of room A only

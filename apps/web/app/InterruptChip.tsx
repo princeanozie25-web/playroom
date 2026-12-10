@@ -11,10 +11,10 @@ import { HOOK, pr } from './hooks';
 // for a pretend one, no default urgency, no branch that invents a field. A chip exists because
 // `interrupt.raised` arrived, and its urgency is whatever the last event said.
 //
-// ── THE BUDGET IS AMBIENT, NOT A BADGE ──
+// ── THE BUDGET IS AMBIENT, NOT A COUNTER ──
 //
 // design.md principle 4, and §18. The remaining budget sits at the end of the line in the same
-// quiet type as a spend footer — it is context for the claim, not a score to watch. A badge would
+// quiet type as a spend footer — it is context for the claim, not a score to watch. A counter would
 // make the number the point; the point is the claim, and the number is what it cost.
 //
 // It is a SNAPSHOT taken when the event was written, not a live gauge. That is deliberate: a live
@@ -68,7 +68,7 @@ export function InterruptChip({
       <span className="interrupt-summary">{interrupt.summary}</span>
 
       {/* WHAT IT COST THE RAISER. Quiet, small, at the end — the same weight as a spend line,
-          because it is the same kind of fact. Absent entirely when the member holds no mandate
+          because it is the same kind of fact. Absent entirely when the member holds no badge
           and therefore no limit: an empty space is honest, and "unlimited" would be a claim. */}
       {interrupt.budget_remaining !== null && (
         <span className="interrupt-budget" {...pr(HOOK.interruptBudget)}>

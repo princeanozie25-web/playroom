@@ -65,7 +65,7 @@ describe('per-room summon resolution', () => {
   });
 
   it('REFUSES a member who is not in this room, and says which mistake it was', async () => {
-    // Sol is removed from this room only. She still exists, still has a mandate, and is still
+    // Sol is removed from this room only. She still exists, still has a badge, and is still
     // in every other room — which is precisely why the sentence must not say "nobody is
     // called that".
     const id = room('roster-out');

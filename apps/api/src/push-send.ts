@@ -23,7 +23,7 @@ import { deleteByEndpoint, markDelivered, subscriptionsFor } from './push.js';
  * ── WHAT TRAVELS, AND WHAT NEVER DOES ────────────────────────────────────────────────
  *
  * Three fields: the room id, the urgency word, and a timestamp. Never the interrupt's summary, never
- * a briefing, never mandate content, never anyone's message. The notification says that something
+ * a briefing, never badge content, never anyone's message. The notification says that something
  * needs you, in this room, now — and the room is where you find out what, behind the fabric that
  * decides who may read it.
  *
@@ -58,7 +58,7 @@ const SENDING_URGENCIES = new Set(['BLOCKER', 'DECISION']);
  *
  * A subscription's endpoint arrives from a browser, and a browser can be lied to. Without this, a
  * crafted subscription would make this server POST to any origin its author chose, which is a
- * server-side request forgery with a governance record attached. The list is overridable by env for
+ * server-side request forgery with a receipt attached. The list is overridable by env for
  * a vendor this predates, and the DEFAULT is closed.
  */
 export function allowedOrigins(): string[] {

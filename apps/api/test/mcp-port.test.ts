@@ -14,7 +14,7 @@ import { roomMcpPortFor } from '../src/mcp.js';
 //
 // mcp-tools.test.ts proved the adapter; this proves the WIRING. A tool call reaches executeCommand — the
 // same trust fabric every surface uses — so: a message is attributed to the CREDENTIAL's member and no
-// other, a governed action is ruled under the member's SIGNED mandate (A1), the co-sign loop resolves end
+// other, a checked action is ruled under the member's SIGNED badge (A1), the co-sign loop resolves end
 // to end (the "drive a room from a subscription, approve on your phone" scenario), and a non-member is
 // refused a room the same way a missing one is. No new authority: the MCP surface is a front door, not a key.
 
@@ -82,7 +82,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe('roomMcpPortFor — the governed loop over the command layer (B1)', () => {
+describe('roomMcpPortFor — the checked loop over the command layer (B1)', () => {
   it('list_rooms is scoped to the acting member — no cross-member enumeration', async () => {
     const roomId = await room();
     await deEnrol(roomId, 'sol'); // sol is no longer in this room
@@ -108,7 +108,7 @@ describe('roomMcpPortFor — the governed loop over the command layer (B1)', () 
     expect(rows[0].event_type).toBe('message');
   });
 
-  it('request_action rules under the SIGNED mandate (A1) — pr.merge is CO_SIGN, never SIGNATURE_INVALID', async () => {
+  it('request_action rules under the SIGNED badge (A1) — pr.merge is CO_SIGN, never SIGNATURE_INVALID', async () => {
     const roomId = await room();
     const v = await claudeMain().requestAction({
       roomId,
@@ -116,7 +116,7 @@ describe('roomMcpPortFor — the governed loop over the command layer (B1)', () 
       resource: 'repo:x#1',
     });
     expect(v.decision).toBe('CO_SIGN');
-    // PROTECTED_ACTION (not SIGNATURE_INVALID) proves the shipped signed mandate passed the §0 gate.
+    // PROTECTED_ACTION (not SIGNATURE_INVALID) proves the shipped signed badge passed the §0 gate.
     expect(v.reason_code).toBe('PROTECTED_ACTION');
     expect(v.required_signer).toBe('principal:prince');
     expect(v.decision_id).toBeTruthy();
@@ -290,7 +290,7 @@ describe('the /mcp route (B1)', () => {
   });
 
   it('applies the SCC per-credential throttle — a bounded credential gets 429, not an unbounded surface', async () => {
-    // The B1 review's F1: the MCP door must not grant a governed-request rate the action door refuses.
+    // The B1 review's F1: the MCP door must not grant a checked-request rate the action door refuses.
     // actionRateMax: 0 puts every authenticated request over budget, so an AUTHENTICATED /mcp call (past the
     // 401 gate) is refused 429 with the same per-credential control — proving the bound is applied, not skipped.
     const server = await startTestServer({ actionRateMax: 0 });

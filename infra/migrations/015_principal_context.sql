@@ -50,7 +50,7 @@
 -- §7.1's parenthetical is that a foreign store must be unreachable "including through summaries,
 -- embeddings and promoted items". A summary of Jerry's note is still Jerry's context, and so is a
 -- vector derived from it. If either lived in its own table, or in a cache, or on the room, it
--- would be governed by whatever that place enforces — which is usually nothing.
+-- would be checked by whatever that place enforces — which is usually nothing.
 --
 -- So the derived forms live in the SAME ROW as what they derive from, under the SAME policy: one
 -- boundary, and no second place to remember. A summary cannot be read without the note being

@@ -49,7 +49,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   });
 
   // Passed through unchanged, status included. A refusal invented here would be a second refusal
-  // contract for the same failure.
+  // shape for the same failure.
   const payload: unknown = await res
     .json()
     .catch(() => ({ type: 'error', code: 'room_not_created', message: 'the api did not answer' }));

@@ -1,9 +1,9 @@
 # @playroom/x-read — the X/Twitter read seam
 
 The read surface for **grokbot parity**, done the Playroom way: provider-neutral (swap the backend) and
-behind the fabric (this package is the **only holder of the X credential**; mandates and receipts attach a
+behind the fabric (this package is the **only holder of the X credential**; badges and receipts attach a
 layer up). It is a seam, not an integration — a normalized model, one interface, and the backends that
-implement it. Posting back to X is a governed **write** for the Execution Gate (C1); deliberately not here.
+implement it. Posting back to X is a checked **write** for the Execution Gate (C1); deliberately not here.
 
 ## The interface
 
@@ -13,7 +13,7 @@ import { createXReadSource } from '@playroom/x-read';
 const x = createXReadSource(); // env-selected; defaults to the mock backend
 await x.getMentions('playroom_ai'); // the trigger — posts that @-mention us, newest first
 await x.getThread(postId); // the context — a post and its replies
-await x.search('governed agents'); // recent posts matching a query
+await x.search('badged agents'); // recent posts matching a query
 await x.getUserPosts('playroom_ai'); // an account's own recent posts
 ```
 
@@ -34,7 +34,7 @@ Offline demo of the whole surface: `pnpm tsx scripts/x-read-demo.ts [handle]`.
 ## Verify on the first live call (twitterapi.io)
 
 The backend is written against the provider's **documented** schema and its request-shaping + response-mapping
-are tested against fixtures (`twitterapiio.test.ts`) — but two contract points the docs left unconfirmed are
+are tested against fixtures (`twitterapiio.test.ts`) — but two API details the docs left unconfirmed are
 handled **defensively** and should be confirmed with one live trial call before being trusted:
 
 1. **`createdAt` format** — assumed the classic `"Tue Aug 19 09:00:00 +0000 2026"`; `toIso` also accepts
@@ -46,9 +46,9 @@ handled **defensively** and should be confirmed with one live trial call before 
 
 ## What comes next (not in this seam)
 
-Wiring a mention into a **governed cycle** — `getMentions` wakes a room, `getThread` supplies context, the
+Wiring a mention into a **checked cycle** — `getMentions` wakes a room, `getThread` supplies context, the
 model-swap + reasoning-effort layer answers, and the reply travels the Execution Gate with a receipt — is the
-next slice. That is where the governance (the moat over grokbot) attaches; this package is the structure it
+next slice. That is where the badge check (the moat over grokbot) attaches; this package is the structure it
 sits on. See `docs/decisions/` and the Twitter/grokbot memory for the direction. Backends to add behind the
 same interface: the **official X API v2** (compliant, in reserve) and a burner-cookie scraper (`agent-reach`)
 for a $0 first light.

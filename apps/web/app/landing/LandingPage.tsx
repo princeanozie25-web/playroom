@@ -19,7 +19,7 @@ type IconName =
   | 'context'
   | 'history'
   | 'identity'
-  | 'mandate'
+  | 'badge'
   | 'menu'
   | 'receipt'
   | 'shield';
@@ -44,11 +44,11 @@ const trustStages = [
     output: 'room: promoted excerpt',
   },
   {
-    label: 'Mandate',
-    icon: 'mandate' as IconName,
+    label: 'Badge',
+    icon: 'badge' as IconName,
     tone: 'green' as Tone,
     title: 'Evaluate authority before action.',
-    copy: 'Every action is checked against a mandate a human signed and scoped. Anything not clearly granted is denied.',
+    copy: 'Every action is checked against a badge a human signed and scoped. Anything not clearly granted is denied.',
     input: 'action: pr.merge',
     output: 'verdict: CO_SIGN',
   },
@@ -67,12 +67,12 @@ const trustStages = [
     tone: 'purple' as Tone,
     title: 'Keep durable evidence of the outcome.',
     copy: 'Every outcome leaves a tamper-evident receipt in an append-only record. You can verify it through the API and MCP today; a full in-app view is on the way.',
-    input: 'decision + mandate hash',
+    input: 'decision + badge hash',
     output: 'receipt: chain linked',
   },
 ];
 
-const mandateActions = {
+const badgeActions = {
   review: {
     label: 'Review pull request',
     code: 'pr.review',
@@ -95,7 +95,7 @@ const mandateActions = {
     label: 'Production deployment',
     code: 'deploy.production',
     verdict: 'BLOCK' as Verdict,
-    detail: 'Not granted by this mandate. The action stops here.',
+    detail: 'Not granted by this badge. The action stops here.',
   },
 } as const;
 
@@ -112,7 +112,7 @@ const demonstrationStages = [
     tone: 'purple' as Tone,
   },
   {
-    label: 'Mandate evaluation',
+    label: 'Badge evaluation',
     detail: 'Review is allowed; merge is protected.',
     tone: 'green' as Tone,
   },
@@ -172,7 +172,7 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
         <path d="m18 4 1.5 1.5L22 3" />
       </>
     ),
-    mandate: (
+    badge: (
       <>
         <path d="M6 3h9l3 3v15H6z" />
         <path d="M14 3v4h4M9 12h6M9 16h4" />
@@ -212,7 +212,7 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
 export function LandingPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeStage, setActiveStage] = useState(0);
-  const [mandateAction, setMandateAction] = useState<keyof typeof mandateActions>('merge');
+  const [badgeAction, setBadgeAction] = useState<keyof typeof badgeActions>('merge');
   const [demonstrationStage, setDemonstrationStage] = useState(0);
   const [demoPaused, setDemoPaused] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -300,7 +300,7 @@ export function LandingPage() {
   }
 
   const selectedStage = trustStages[activeStage];
-  const selectedAction = mandateActions[mandateAction];
+  const selectedAction = badgeActions[badgeAction];
   const selectedDemoStage = demonstrationStages[demonstrationStage];
 
   return (
@@ -381,12 +381,12 @@ export function LandingPage() {
           <div className="landing-hero__copy landing-page-enter landing-delay-1">
             <p className="landing-eyebrow">
               <span className="landing-live-dot" aria-hidden="true" />
-              Governed collaboration
+              Every agent wears a badge
             </p>
             <h1 id="landing-title">Agents can move fast. Authority stays clear.</h1>
             <p className="landing-hero__lede">
-              People and AI agents work in one room. Every action is checked against a mandate a
-              human signed, and everything that happens is on the record.
+              People and AI agents work in one room. Every action is checked against a badge a human
+              signed, and everything that happens is on the record.
             </p>
             <div className="landing-hero__actions">
               <Link
@@ -429,7 +429,7 @@ export function LandingPage() {
                   <i />
                   <i />
                 </span>
-                <span>playroom / governed-review</span>
+                <span>playroom / pr-review</span>
                 <span className="landing-product-demo__local">Local demo</span>
               </div>
               <div className="landing-product-demo__content">
@@ -502,7 +502,7 @@ export function LandingPage() {
               </div>
             </div>
             <figcaption id="product-demo-caption">
-              A locally animated explanation of the governed request loop. No backend request or
+              A locally animated explanation of how a request is checked. No backend request or
               production action is made.
             </figcaption>
           </figure>
@@ -512,7 +512,7 @@ export function LandingPage() {
           <div className="landing-shell">
             <span>Identity establishes who</span>
             <i aria-hidden="true" />
-            <strong>Mandates decide what</strong>
+            <strong>Badges decide what</strong>
             <i aria-hidden="true" />
             <span>Receipts preserve why</span>
           </div>
@@ -545,11 +545,11 @@ export function LandingPage() {
                 ],
                 [
                   'What may it do?',
-                  'A mandate a human signed says what it may do. Anything else is denied.',
+                  'A badge a human signed says what it may do. Anything else is denied.',
                 ],
                 [
                   'Who approves protected work?',
-                  'The specific person the mandate names — they get a decision to approve or deny.',
+                  'The specific person the badge names — they get a decision to approve or deny.',
                 ],
                 [
                   'What proves what happened?',
@@ -573,7 +573,7 @@ export function LandingPage() {
           data-landing-reveal
         >
           <div className="landing-shell">
-            <p className="landing-eyebrow">02 · Governed collaboration loop</p>
+            <p className="landing-eyebrow">02 · How a request is checked</p>
             <div className="landing-section-heading">
               <h2 id="loop-title">Pick a boundary. Watch it hold.</h2>
               <p>Each step stands on its own — shown in words and shape, never colour alone.</p>
@@ -582,7 +582,7 @@ export function LandingPage() {
               <div
                 className="landing-trust-tabs"
                 role="tablist"
-                aria-label="Governed collaboration stages"
+                aria-label="Stages of a checked request"
               >
                 {trustStages.map((stage, index) => (
                   <button
@@ -654,41 +654,41 @@ export function LandingPage() {
         <section
           className="landing-section"
           id="trust"
-          aria-labelledby="mandate-title"
+          aria-labelledby="badge-title"
           data-landing-reveal
         >
-          <div className="landing-shell landing-mandate-layout">
-            <div className="landing-mandate-copy">
-              <p className="landing-eyebrow">03 · Interactive mandate lab</p>
-              <h2 id="mandate-title">Try to outrun the mandate.</h2>
+          <div className="landing-shell landing-badge-layout">
+            <div className="landing-badge-copy">
+              <p className="landing-eyebrow">03 · Interactive badge lab</p>
+              <h2 id="badge-title">Try to outrun the badge.</h2>
               <p>
                 Claude is granted review and comment. Choose a local example to see how the same
-                mandate classifies a request.
+                badge classifies a request.
               </p>
               <div className="landing-local-label">
                 <Icon name="shield" />
                 Concept demonstration only · no request leaves this page
               </div>
             </div>
-            <div className="landing-mandate-lab">
+            <div className="landing-badge-lab">
               <div
-                className="landing-mandate-controls"
+                className="landing-badge-controls"
                 role="group"
-                aria-label="Example mandate actions"
+                aria-label="Example badge actions"
               >
-                {(Object.keys(mandateActions) as Array<keyof typeof mandateActions>).map((key) => (
+                {(Object.keys(badgeActions) as Array<keyof typeof badgeActions>).map((key) => (
                   <button
                     key={key}
                     type="button"
-                    aria-pressed={mandateAction === key}
-                    onClick={() => setMandateAction(key)}
+                    aria-pressed={badgeAction === key}
+                    onClick={() => setBadgeAction(key)}
                   >
-                    {mandateActions[key].label}
+                    {badgeActions[key].label}
                   </button>
                 ))}
               </div>
               <div
-                className="landing-mandate-result"
+                className="landing-badge-result"
                 data-verdict={selectedAction.verdict}
                 aria-live="polite"
                 key={selectedAction.code}
@@ -703,8 +703,8 @@ export function LandingPage() {
                   <p>{selectedAction.detail}</p>
                 </div>
               </div>
-              <p className="landing-mandate-definition">
-                <strong>Mandate:</strong> a signed, versioned, time-bounded authority document that
+              <p className="landing-badge-definition">
+                <strong>Badge:</strong> a signed, versioned, time-bounded authority document that
                 says which actions a member may request in the room.
               </p>
             </div>
@@ -739,7 +739,7 @@ export function LandingPage() {
                 <span>Authority</span>
                 <h3>Protected work becomes a human decision.</h3>
                 <p>
-                  A signed mandate decides each action, and anything protected pauses for the right
+                  A signed badge decides each action, and anything protected pauses for the right
                   person to sign.
                 </p>
               </article>
@@ -824,9 +824,9 @@ export function LandingPage() {
             <div className="landing-section-heading">
               <h2 id="roadmap-title">The roadmap, built — and still labelled honestly.</h2>
               <p>
-                Each of these is now built and governed on main, with tests and a decision record.
-                The ones that reach outside a room — posting to GitHub or email, driving a hosted
-                model, reconciling a second host — run against a mock until you wire the real
+                Each of these is now built on main behind the badge check, with tests and a decision
+                record. The ones that reach outside a room — posting to GitHub or email, driving a
+                hosted model, reconciling a second host — run against a mock until you wire the real
                 credential or host. The page won&rsquo;t pretend they do more than that.
               </p>
             </div>
@@ -845,9 +845,7 @@ export function LandingPage() {
           <div className="landing-shell landing-final-cta__inner">
             <div>
               <p className="landing-eyebrow">Open the front door</p>
-              <h2 id="start-title">
-                Create a governed room, or enter one you have been invited to.
-              </h2>
+              <h2 id="start-title">Create a room, or enter one you have been invited to.</h2>
             </div>
             <div className="landing-hero__actions">
               <Link
@@ -878,7 +876,7 @@ export function LandingPage() {
               </span>
               <span>Playroom</span>
             </Link>
-            <p>A governed collaboration room for people and AI agents.</p>
+            <p>A room where people and AI agents work together, and every agent wears a badge.</p>
           </div>
           <nav aria-label="Footer navigation">
             <a href="#why">Why Playroom</a>

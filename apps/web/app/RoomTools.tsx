@@ -54,7 +54,7 @@ export function RoomTools({
 
   // PICK A FILE. Reads a text file from the device into the form — content, filename (provenance), and a
   // title if one is not set yet — so "upload a document" is a real button, not a paste ritual. The bytes go
-  // no further than the same governed `document_upload` frame: the server still screens the CONTAINER (text
+  // no further than the same checked `document_upload` frame: the server still screens the CONTAINER (text
   // only) and CLASSIFIES the content (ADR-017), so a binary is refused and a steer-shape is flagged, exactly
   // as for pasted text. A file over the cap fills the field; the counter shows it and the server refuses it.
   const pickFile = async (e: ChangeEvent<HTMLInputElement>): Promise<void> => {

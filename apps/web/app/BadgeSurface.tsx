@@ -1,22 +1,22 @@
 import type { RosterMember } from './roster';
-import { discloseLimits, expiryState, truncateHash } from './mandate';
+import { discloseLimits, expiryState, truncateHash } from './badge';
 import { DisabledControl } from './DisabledControl';
 import { HOOK, pr } from './hooks';
 
-// THE MANDATE SURFACE — what a mandate SAYS, rendered so it cannot say more than it says (UI3-3).
+// THE BADGE SURFACE — what a badge SAYS, rendered so it cannot say more than it says (UI3-3).
 //
-// The anti-goal, stated first: a switch shown in a position the mandate does not hold is a lie the
+// The anti-goal, stated first: a switch shown in a position the badge does not hold is a lie the
 // product exists to make impossible. So every control here is DISABLED and in its TRUE position, every
 // label is honest, and there is no third "off-because-we-don't-know" state. Three facts are kept apart
 // on purpose and must never be collapsed:
 //
-//   • NOT DISCLOSED — the server sent null (this member has no mandate). Never rendered as "off",
+//   • NOT DISCLOSED — the server sent null (this member has no badge). Never rendered as "off",
 //     "none", or an omitted row: an absent fact and a false one are different claims.
-//   • NONE — the mandate carries an empty value ([] / {}): a real "nothing gated" / "no limits declared".
+//   • NONE — the badge carries an empty value ([] / {}): a real "nothing gated" / "no limits declared".
 //   • a value — rendered as itself.
 //
 // TWO NAMED TRAPS this component must not fall into:
-//   • Expiry is a STATE, not a date. A mandate past its `expires` reads as EXPIRED — never as live
+//   • Expiry is a STATE, not a date. A badge past its `expires` reads as EXPIRED — never as live
 //     authority with a stale date beside it. `expiryState` derives that; this never formats the raw string.
 //   • The hash is displayed truncated for the screen but the WHOLE value stays in the DOM and is copyable
 //     — a half-hash identifies the wrong document as confidently as the right one.
@@ -32,25 +32,25 @@ function formatDay(iso: string): string {
   return Number.isNaN(d.getTime()) ? iso : d.toISOString().slice(0, 10);
 }
 
-export function MandateSurface({ member }: { member: RosterMember }) {
+export function BadgeSurface({ member }: { member: RosterMember }) {
   const cosign = member.co_sign; // { actions, by } | null
   const limits = discloseLimits(member.limits);
   const expiry = expiryState(member.expires, new Date());
 
   return (
-    <dl className="mandate-surface" {...pr(HOOK.mandateSurface)}>
+    <dl className="badge-surface" {...pr(HOOK.badgeSurface)}>
       {/* STATUS — first, because expiry decides whether everything below is authority still in force. */}
-      <div className="mandate-field">
+      <div className="badge-field">
         <dt>Status</dt>
-        <dd {...pr(HOOK.mandateStatus)} data-pr-state={expiry.kind}>
+        <dd {...pr(HOOK.badgeStatus)} data-pr-state={expiry.kind}>
           {expiry.kind === 'undisclosed' && (
-            <span className="mandate-undisclosed">not disclosed</span>
+            <span className="badge-undisclosed">not disclosed</span>
           )}
           {expiry.kind === 'live' && (
-            <span className="mandate-live">live · expires {formatDay(expiry.at)}</span>
+            <span className="badge-live">live · expires {formatDay(expiry.at)}</span>
           )}
           {expiry.kind === 'expired' && (
-            <span className="mandate-expired">expired · {formatDay(expiry.at)}</span>
+            <span className="badge-expired">expired · {formatDay(expiry.at)}</span>
           )}
         </dd>
       </div>
@@ -58,25 +58,25 @@ export function MandateSurface({ member }: { member: RosterMember }) {
       {/* CO-SIGNATURE — disabled checkboxes, CHECKED because each listed action genuinely requires a
           signature. The checkbox in its true position is the point: it cannot be toggled, and it is not
           shown off for an action that is in fact gated. */}
-      <div className="mandate-field">
+      <div className="badge-field">
         <dt>Co-signature</dt>
-        <dd {...pr(HOOK.mandateCoSign)}>
+        <dd {...pr(HOOK.badgeCoSign)}>
           {cosign == null ? (
-            <span className="mandate-undisclosed">not disclosed</span>
+            <span className="badge-undisclosed">not disclosed</span>
           ) : cosign.actions.length === 0 ? (
-            <span className="mandate-none">none required</span>
+            <span className="badge-none">none required</span>
           ) : (
-            <ul className="mandate-list">
+            <ul className="badge-list">
               {cosign.actions.map((action) => (
                 <li key={action}>
                   <DisabledControl
                     as="checkbox"
                     checked
-                    reason="The mandate surface is read-only — a mandate is set in code, not changed here."
+                    reason="The badge surface is read-only — a badge is set in code, not changed here."
                     aria-label={`${action} requires a co-signature by ${cosign.by}`}
                   />
                   <code>{action}</code>
-                  <span className="mandate-by">by {cosign.by}</span>
+                  <span className="badge-by">by {cosign.by}</span>
                 </li>
               ))}
             </ul>
@@ -86,21 +86,21 @@ export function MandateSurface({ member }: { member: RosterMember }) {
 
       {/* LIMITS — declared, and SAID to be declared: they are not enforced yet (S2.7), and a surface that
           implied a live cap would be claiming an enforcement the fabric does not perform. */}
-      <div className="mandate-field">
+      <div className="badge-field">
         <dt>
-          Limits <span className="mandate-note">declared, not yet enforced</span>
+          Limits <span className="badge-note">declared, not yet enforced</span>
         </dt>
-        <dd {...pr(HOOK.mandateLimits)}>
+        <dd {...pr(HOOK.badgeLimits)}>
           {limits.kind === 'undisclosed' ? (
-            <span className="mandate-undisclosed">not disclosed</span>
+            <span className="badge-undisclosed">not disclosed</span>
           ) : limits.kind === 'empty' ? (
-            <span className="mandate-none">none declared</span>
+            <span className="badge-none">none declared</span>
           ) : (
-            <ul className="mandate-list">
+            <ul className="badge-list">
               {limits.value.map(([name, value]) => (
                 <li key={name}>
                   <code>{name}</code>
-                  <span className="mandate-limit-value">{value}</span>
+                  <span className="badge-limit-value">{value}</span>
                 </li>
               ))}
             </ul>
@@ -109,32 +109,32 @@ export function MandateSurface({ member }: { member: RosterMember }) {
       </div>
 
       {/* POLICY VERSION — which ruleset the document was written against. */}
-      <div className="mandate-field">
+      <div className="badge-field">
         <dt>Policy</dt>
-        <dd {...pr(HOOK.mandatePolicy)}>
+        <dd {...pr(HOOK.badgePolicy)}>
           {member.policy_version == null ? (
-            <span className="mandate-undisclosed">not disclosed</span>
+            <span className="badge-undisclosed">not disclosed</span>
           ) : (
             <code>{member.policy_version}</code>
           )}
         </dd>
       </div>
 
-      {/* DOCUMENT — the hash that identifies WHICH mandate is in force. Truncated for the eye; the full
+      {/* DOCUMENT — the hash that identifies WHICH badge is in force. Truncated for the eye; the full
           value is present and `user-select: all` (see globals.css) so one tap selects the whole thing to
           copy. A hash you can only half-read is a hash you cannot trust. */}
-      <div className="mandate-field">
+      <div className="badge-field">
         <dt>Document</dt>
-        <dd {...pr(HOOK.mandateHash)}>
-          {member.mandate_hash == null ? (
-            <span className="mandate-undisclosed">not disclosed</span>
+        <dd {...pr(HOOK.badgeHash)}>
+          {member.badge_hash == null ? (
+            <span className="badge-undisclosed">not disclosed</span>
           ) : (
-            <span className="mandate-hash-wrap">
-              <code className="mandate-hash" title={member.mandate_hash}>
-                {truncateHash(member.mandate_hash)}
+            <span className="badge-hash-wrap">
+              <code className="badge-hash" title={member.badge_hash}>
+                {truncateHash(member.badge_hash)}
               </code>
-              <code className="mandate-hash-full" aria-label="full mandate hash, select to copy">
-                {member.mandate_hash}
+              <code className="badge-hash-full" aria-label="full badge hash, select to copy">
+                {member.badge_hash}
               </code>
             </span>
           )}

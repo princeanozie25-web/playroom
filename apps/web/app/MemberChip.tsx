@@ -1,8 +1,8 @@
 import type { RosterMember } from './roster';
 // VALUE import from a client-safe module. roster.ts is server-only — importing a value from
 // there pulls node:fs and node:crypto into the browser bundle and breaks `next build`.
-import { mandateSummary } from './mandate';
-import { MandateSurface } from './MandateSurface';
+import { badgeSummary } from './badge';
+import { BadgeSurface } from './BadgeSurface';
 import { Panel } from './Panel';
 import { HOOK, pr } from './hooks';
 
@@ -13,16 +13,16 @@ import { HOOK, pr } from './hooks';
 // the density is deliberate.
 //
 // `MemberName` is the transcript: name, colour, shape. Nothing else. The chip used to be
-// repeated above every turn, restating affiliation and the full mandate scope on every
+// repeated above every turn, restating affiliation and the full badge scope on every
 // message, which nobody does about a colleague. Removing it is most of that slice.
 //
 // NEITHER INVENTS A FIELD. An agent absent from the roster renders as a bare name with no
-// affiliation and no mandate; a member whose principal is not in config renders no
+// affiliation and no badge; a member whose principal is not in config renders no
 // affiliation and takes no accent. A surface that can display authority the config did not
 // grant is the one thing this component may not become — the same rule as the DECISION card.
-// `mandate_label` used to sit in adapters.yaml describing authority nothing enforced; M-3
+// `badge_label` used to sit in adapters.yaml describing authority nothing enforced; M-3
 // deleted it rather than leave a lie-shaped hole, and the summary below is derived from the
-// mandate document for exactly that reason.
+// badge document for exactly that reason.
 //
 // ── THE BINDING IS THE NAME (S-LIVE, owner's ruling) ──
 //
@@ -122,18 +122,18 @@ function boundName(member: RosterMember | undefined, fallback: string): string {
 /**
  * Roster entry — the dense one.
  *
- * The mandate summary is DERIVED from the mandate document by `mandateSummary`, not written
+ * The badge summary is DERIVED from the badge document by `badgeSummary`, not written
  * by hand: the words a viewer reads are a function of the array the evaluator checks. A
- * member with no mandate shows no mandate text, never "unrestricted".
+ * member with no badge shows no badge text, never "unrestricted".
  */
 export function MemberChip({ member, name }: { member?: RosterMember; name: string }) {
   const agent = isAgent(member);
-  const summary = member ? mandateSummary(member.scope, member.protected_actions) : null;
-  // A MANDATE EXISTS iff it has a hash — that, not a non-empty scope, is what earns the disclosure.
-  // claude-code is granted nothing (empty scope, so `summary` is null) yet HAS a mandate with an expiry
-  // and a hash; gating on `summary` hid a real mandate. A member with NO mandate (a human) still shows
+  const summary = member ? badgeSummary(member.scope, member.protected_actions) : null;
+  // A BADGE EXISTS iff it has a hash — that, not a non-empty scope, is what earns the disclosure.
+  // claude-code is granted nothing (empty scope, so `summary` is null) yet HAS a badge with an expiry
+  // and a hash; gating on `summary` hid a real badge. A member with NO badge (a human) still shows
   // nothing, which is the rule that stays: absent authority is never dressed as anything.
-  const hasMandate = !!member && member.mandate_hash != null;
+  const hasBadge = !!member && member.badge_hash != null;
   return (
     <span
       className={['chip', agent ? 'chip-agent' : 'chip-human'].join(' ')}
@@ -148,38 +148,38 @@ export function MemberChip({ member, name }: { member?: RosterMember; name: stri
       <span className="chip-name" {...pr(HOOK.author)}>
         {boundName(member, name)}
       </span>
-      {hasMandate && member && (
+      {hasBadge && member && (
         /* AVAILABLE, NOT SHOUTED. The compact summary is always visible because beat 1
-           reads it; the full mandate is one click away rather than permanently on screen.
+           reads it; the full badge is one click away rather than permanently on screen.
            `details` rather than a tooltip: it works on tap, it is keyboard reachable, and it
            needs no dependency. The trigger reads the compact scope summary, or "granted
-           nothing" for a mandate that grants nothing — never blank, which would hide it. */
-        <details className="mandate">
-          <summary className="chip-mandate" {...pr(HOOK.mandateSummary)}>
+           nothing" for a badge that grants nothing — never blank, which would hide it. */
+        <details className="badge">
+          <summary className="chip-badge" {...pr(HOOK.badgeSummary)}>
             {summary ?? 'granted nothing'}
           </summary>
-          <Panel className="mandate-detail" hook={HOOK.mandateDetail}>
-            <div className="mandate-detail-head">
+          <Panel className="badge-detail" hook={HOOK.badgeDetail}>
+            <div className="badge-detail-head">
               {member.display_name}
               {member.principal_name ? ` acts for ${member.principal_name}` : ''}
             </div>
             {member.scope && member.scope.length > 0 && (
-              <ul className="mandate-scope">
+              <ul className="badge-scope">
                 {member.scope.map((action) => {
                   const gated = member.protected_actions?.includes(action) ?? false;
                   return (
                     <li key={action}>
                       <code>{action}</code>
-                      {gated && <span className="mandate-gated">needs a human signature</span>}
+                      {gated && <span className="badge-gated">needs a human signature</span>}
                     </li>
                   );
                 })}
               </ul>
             )}
-            {/* The six fields that decide whether the mandate is actually in force. Everything
-                here is a field of the mandate document, read-only, in its true position — no
+            {/* The six fields that decide whether the badge is actually in force. Everything
+                here is a field of the badge document, read-only, in its true position — no
                 summary sentence, no total, no "and more". */}
-            <MandateSurface member={member} />
+            <BadgeSurface member={member} />
           </Panel>
         </details>
       )}
@@ -190,7 +190,7 @@ export function MemberChip({ member, name }: { member?: RosterMember; name: stri
 /**
  * Transcript byline — the quiet one.
  *
- * No mandate, no `human` label. The shape and glyph say which kind of member this is, the colour
+ * No badge, no `human` label. The shape and glyph say which kind of member this is, the colour
  * says whose authority it carries, and the name now says the binding — which is what makes it
  * survive a room where two agents are talking at once.
  */

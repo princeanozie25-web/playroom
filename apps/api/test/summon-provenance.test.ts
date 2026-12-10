@@ -80,7 +80,7 @@ describe('summon provenance (Bible §19)', () => {
     // untagged case — silence is part of the property, not an absence of one.
     const sends: Array<{ body: string; id: string; expectTurns: number }> = [
       { body: 'morning, no tags here', id: 'p-1', expectTurns: 0 },
-      { body: '@claude what governs this room', id: 'p-2', expectTurns: 1 },
+      { body: '@claude what are the rules of this room', id: 'p-2', expectTurns: 1 },
       { body: 'thinking about @solar panels', id: 'p-3', expectTurns: 0 }, // substring, not a tag
       { body: '@claude and @sol both please', id: 'p-4', expectTurns: 2 }, // TWO summons
       { body: '@sol one more', id: 'p-5', expectTurns: 1 },
@@ -106,7 +106,7 @@ describe('summon provenance (Bible §19)', () => {
     // ask. Asserting on the WHOLE log length, not on the turn count, is what surfaced it:
     // counting only turns would have missed the extra summon row.
     const before = await log();
-    c.send('@claude what governs this room', 'p-2');
+    c.send('@claude what are the rules of this room', 'p-2');
     await new Promise((r) => setTimeout(r, 1500));
     const after = await log();
     expect(after.length, 'a replayed frame appended rows').toBe(before.length);

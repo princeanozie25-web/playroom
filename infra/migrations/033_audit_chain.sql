@@ -27,7 +27,7 @@
 -- ── sig IS PRESENT AND NULL, NOT STUBBED (the A1 discipline) ─────────────────────────
 --
 -- Bible §17's `sig` is the fabric's own signature over the entry — non-repudiation on top of the hash
--- chain's tamper-evidence. It needs a fabric RUNTIME signing identity, which does not exist yet (the mandate
+-- chain's tamper-evidence. It needs a fabric RUNTIME signing identity, which does not exist yet (the badge
 -- trust root deliberately keeps its private key off every serving machine — S2.1). So the column exists and
 -- is left NULL: absent, not faked with an `ed25519:` placeholder that would read as verified. The hash chain
 -- plus the anchored root is the tamper-evidence S2.3 requires; the signature is a later, additive bar.

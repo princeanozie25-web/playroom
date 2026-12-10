@@ -74,7 +74,7 @@ describe('MockXSource — the X read seam (default fixture)', () => {
   });
 
   it('search matches text, case-insensitively, newest first', async () => {
-    expect((await src.search('governed')).map((p) => p.id)).toEqual(['x4']);
+    expect((await src.search('badged')).map((p) => p.id)).toEqual(['x4']);
     expect((await src.search('EXECUTION')).map((p) => p.id)).toEqual(['x5']);
     expect(await src.search('nothing-here')).toEqual([]);
   });

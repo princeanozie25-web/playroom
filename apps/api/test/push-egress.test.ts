@@ -103,7 +103,7 @@ describe('the allowlist refuses an endpoint the room does not control', () => {
     const roomId = await room('sp2-allow');
     // The shape this list exists to stop: a crafted subscription pointing the server at an origin of
     // the author's choosing. Without the check that is a server-side request forgery with a
-    // governance record attached.
+    // receipt attached.
     await subscribe('https://evil.example.com/sp2-test-forged');
 
     await notifyPrincipal(pool, {
@@ -257,11 +257,11 @@ describe('only the urgencies that should send, send', () => {
 });
 
 /**
- * PAYLOAD MINIMALITY — THE CONTROL THIS ASSERTS: nothing the fabric governs may leave the system in a
+ * PAYLOAD MINIMALITY — THE CONTROL THIS ASSERTS: nothing the fabric checks may leave the system in a
  * push payload. Written in the shape of the S1.8 injection test: it reads the ONE construction site
  * and proves what cannot be reached from there, rather than sampling outputs and hoping.
  *
- * The payload travels through a browser vendor's infrastructure. Room content, briefing text, mandate
+ * The payload travels through a browser vendor's infrastructure. Room content, briefing text, badge
  * content and another principal's message are all things the room decides who may read; a payload
  * that carried any of them would have moved that decision to a third party.
  */
@@ -286,7 +286,7 @@ describe('the payload discloses the minimum, and the control is named', () => {
     expect(new Set(keys)).toEqual(new Set(['room', 'urgency', 'tone', 'at']));
   });
 
-  it('the sender cannot reach room content, a briefing, a mandate or a message', () => {
+  it('the sender cannot reach room content, a briefing, a badge or a message', () => {
     // THE INPUT TYPE IS THE CONTROL. NotifyInput carries a principal, a room ID, an interrupt ID and
     // an urgency — there is no field through which text could arrive, so the payload cannot contain
     // any regardless of what a caller intends.
@@ -305,7 +305,7 @@ describe('the payload discloses the minimum, and the control is named', () => {
       'summary',
       'activeBriefing',
       'briefing',
-      'mandate',
+      'badge',
       'assembleContext',
       'messagesAfterSeq',
       'payload.body',

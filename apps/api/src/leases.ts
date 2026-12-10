@@ -7,7 +7,7 @@ import { hashSecret, type Queryable } from './credentials.js';
 // A lease is the session a node holds while it does real host work. It is modelled on `member_credentials`
 // and `oauth_tokens` — a HASHED secret, liveness enforced IN THE LOOKUP (never a sweep) — with two additions
 // a credential has no need for: a HEARTBEAT deadline (so a disconnected node loses its authority) and a
-// CAPABILITY scope (so a lease can be narrower than the member's mandate). The gate (C1) still evaluates
+// CAPABILITY scope (so a lease can be narrower than the member's badge). The gate (C1) still evaluates
 // every op, so a lease can only NARROW authority, never widen it.
 //
 // A lease is LIVE when it is unrevoked, unexpired, its heartbeat is fresh, AND the `prm_` credential that
@@ -42,7 +42,7 @@ export interface LeaseAuth {
 
 /**
  * Issue a lease for a member, scoped to `capabilities` (the host action types it may propose). The caller
- * has already authenticated the member; the lease's authority is a SUBSET of what the mandate grants, since
+ * has already authenticated the member; the lease's authority is a SUBSET of what the badge grants, since
  * the gate evaluates every op regardless — so a broad capability here simply means those ops still BLOCK.
  *
  * Expiry and the heartbeat deadline are computed by the DATABASE (`now() + interval`), on the same clock that
@@ -224,7 +224,7 @@ export async function listMemberLeases(pool: Pool, memberId: string): Promise<Le
 /**
  * Does a lease's capability scope allow an action type? A capability is an exact type (`shell.exec`), a
  * namespace prefix ending in a dot (`fs.`), or `*` (any host op). Checked at the node-op door BEFORE the
- * gate, so a lease can refuse an op its mandate would otherwise allow — least privilege per session.
+ * gate, so a lease can refuse an op its badge would otherwise allow — least privilege per session.
  */
 export function leaseAllows(capabilities: readonly string[], actionType: string): boolean {
   return capabilities.some(

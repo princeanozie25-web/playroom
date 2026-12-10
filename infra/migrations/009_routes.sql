@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS routes (
    * this is the FOURTH field in this codebase that would otherwise read as authority and
    * turn out to be description:
    *
-   *   `mandate_label`   deleted in M-3 — described authority nothing enforced
+   *   `badge_label`   deleted in M-3 — described authority nothing enforced
    *   `room.post`       deleted in S0.4 — a scope entry nothing dispatched
    *   `counterparties`  unenforced until S1.1b — a restriction with no roster to check
    *   `data_classes`    THIS — no context assembly consults it yet

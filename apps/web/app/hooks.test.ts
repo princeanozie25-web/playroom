@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { HOOK } from './hooks';
 
-// THE HOOK CONTRACT, ASSERTED IN CI.
+// THE HOOK PROMISE, ASSERTED IN CI.
 //
 // The film harness lives outside this repo and cannot run here, so the thing that catches
 // a renamed or deleted hook has to be a test in the repo. This is that test.
@@ -53,7 +53,7 @@ describe('stable selector hooks', () => {
 
   it.each(Object.entries(HOOK))('%s is still used by a component', (key) => {
     // Matched on the KEY (`HOOK.transcript`), not the string value: a component that
-    // hardcodes 'transcript' instead of referencing the constant has left the contract,
+    // hardcodes 'transcript' instead of referencing the constant has broken the promise,
     // and this test should notice that too.
     expect(corpus, `HOOK.${key} is declared but no component uses it`).toContain(`HOOK.${key}`);
   });

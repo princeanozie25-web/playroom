@@ -14,9 +14,9 @@ import {
 
 // The room turns a streamed adapter into started → delta(s) → completed events,
 // in order, with room sequence ids. Uses a fake adapter — no live provider call.
-describe('agent turn contract', () => {
+describe('agent turn interface', () => {
   let server: TestServer;
-  const roomId = uniqueRoomId('agent-contract');
+  const roomId = uniqueRoomId('agent-interface');
 
   beforeAll(async () => {
     const adapter = scriptedAdapter('claude-main', [

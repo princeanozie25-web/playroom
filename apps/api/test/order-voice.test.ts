@@ -23,7 +23,7 @@ import { executeCommand, type CommandDeps } from '../src/commands/index.js';
  * stop-interrupt is charged to its ACTION MEMBER, the same member whose cycles run. A loop at a raised
  * dial could therefore spend its whole voice and keep running with no way to tell anyone anything.
  *
- * THE FIX IS NOT A BIGGER BUDGET. It fails closed, in ADR-001's shape: when the thing that governs is
+ * THE FIX IS NOT A BIGGER BUDGET. It fails closed, in ADR-001's shape: when the thing that does the checking is
  * unavailable, the action does not proceed.
  */
 
@@ -285,11 +285,11 @@ describe('a failed telling is returned, never swallowed', () => {
     expect(gate).toBeLessThan(summon);
   });
 
-  it('the budget was NOT raised to fix this — the mandates still say 6', () => {
+  it('the budget was NOT raised to fix this — the badges still say 6', () => {
     // The anti-goal, asserted: raising the number only moves where the silence starts.
-    const mandates = resolve(import.meta.dirname, '..', '..', '..', 'mandates');
+    const badges = resolve(import.meta.dirname, '..', '..', '..', 'badges');
     for (const m of ['claude-main.json', 'claude-code.json', 'sol.json', 'ada.json', 'bo.json']) {
-      const doc = JSON.parse(readFileSync(resolve(mandates, m), 'utf8')) as {
+      const doc = JSON.parse(readFileSync(resolve(badges, m), 'utf8')) as {
         limits?: { interrupts_per_day?: number };
       };
       expect(doc.limits?.interrupts_per_day, `${m} had its interrupt budget changed`).toBe(6);

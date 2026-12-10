@@ -6,7 +6,7 @@
 -- invariant and should not be silently blessed by it.
 --
 -- WHY COLUMNS AND NOT payload JSONB. §19 makes the unprompted-message count a nightly
--- contract. `payload->>'summon_id'` across every agent.turn row is a query that works
+-- commitment. `payload->>'summon_id'` across every agent.turn row is a query that works
 -- right up until it is the only thing that matters, and it cannot be indexed usefully
 -- without an expression index nobody will remember exists.
 

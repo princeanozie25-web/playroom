@@ -13,10 +13,10 @@ import { ThemeToggle } from '../../ThemeToggle';
 // renders a decision only from a `decision` row that arrived over the socket.
 //
 // In production this route 404s. The guard is the first thing in the component so a
-// deployed build cannot serve a fabricated governance artifact under any URL.
+// deployed build cannot serve a fabricated decision card under any URL.
 export const dynamic = 'force-dynamic';
 
-// Parsed through the real schema, not hand-typed: if the wire contract changes, this
+// Parsed through the real schema, not hand-typed: if the wire format changes, this
 // fixture fails loudly instead of drifting into something the room could never show.
 const FIXTURE = DecisionEvent.parse({
   type: 'event',
@@ -39,15 +39,14 @@ const FIXTURE = DecisionEvent.parse({
     decision: 'CO_SIGN',
     reason_code: 'PROTECTED_ACTION',
     required_signer: 'principal:prince',
-    effective_mandate_hash:
-      'sha256:1111111111111111111111111111111111111111111111111111111111111111',
+    effective_badge_hash: 'sha256:1111111111111111111111111111111111111111111111111111111111111111',
     policy_version: 'playroom-policy/1.0',
   },
 });
 
 // A fixture must be self-contained. Fetching `/rooms/dev-fixture/members` made this development
 // route depend on a real room and deployment credential, so it failed with the same 401 as a stale
-// local setup. These values are presentation inputs only; the governance object above remains parsed
+// local setup. These values are presentation inputs only; the decision object above remains parsed
 // through the real event schema, and the production guard below still makes the route a 404.
 const FIXTURE_ROSTER: RosterMember[] = [
   {
@@ -63,7 +62,7 @@ const FIXTURE_ROSTER: RosterMember[] = [
     limits: null,
     policy_version: null,
     expires: null,
-    mandate_hash: null,
+    badge_hash: null,
   },
   {
     id: 'claude-main',
@@ -78,7 +77,7 @@ const FIXTURE_ROSTER: RosterMember[] = [
     limits: {},
     policy_version: 'playroom-policy/1.0',
     expires: null,
-    mandate_hash: 'sha256:1111111111111111111111111111111111111111111111111111111111111111',
+    badge_hash: 'sha256:1111111111111111111111111111111111111111111111111111111111111111',
   },
 ];
 
