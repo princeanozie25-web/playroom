@@ -5,11 +5,11 @@ import Link from 'next/link';
 
 // Where to go once signed in. Only this app's own room and create pages — a `next` that could name
 // anywhere would make the sign-in screen a way to bounce someone to another site.
-const SAFE_NEXT = /^\/(start|r\/[A-Za-z0-9-]{1,80}(\/loops)?)$/;
+const SAFE_NEXT = /^\/(home|start|r\/[A-Za-z0-9-]{1,80}(\/loops)?)$/;
 
 function destination(): string {
   const next = new URLSearchParams(window.location.search).get('next') ?? '';
-  return SAFE_NEXT.test(next) ? next : '/start';
+  return SAFE_NEXT.test(next) ? next : '/home';
 }
 
 export function SignInForm() {
