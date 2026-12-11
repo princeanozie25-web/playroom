@@ -1,3 +1,4 @@
+import { fullHandle } from '@playroom/shared';
 import type { Pool } from 'pg';
 import { getAdapterConfig } from '@playroom/adapters';
 import { allBadges } from './badges.js';
@@ -28,6 +29,11 @@ export interface MemberRecord {
   principal_ordinal: number;
   /** Null for a human member. Never a provider or a model — §6. */
   adapter_id: string | null;
+  /**
+   * The address others tag, without the `@`: `amara` for a person, `amara/scout` for an agent
+   * (its owner's handle, then its own). Null until the owner has claimed a handle.
+   */
+  handle: string | null;
   /** From the member's badge document, or null if they have none. */
   scope: string[] | null;
   protected_actions: string[] | null;
@@ -100,6 +106,8 @@ interface Row {
   principal_name: string;
   principal_ordinal: number;
   adapter_id: string | null;
+  principal_handle: string | null;
+  member_handle: string | null;
 }
 
 /**
@@ -111,7 +119,8 @@ interface Row {
 export async function listMembers(pool: Pool): Promise<MemberRecord[]> {
   const { rows } = await pool.query<Row>(
     `SELECT m.id, m.kind, m.display_name, m.principal_id, m.adapter_id,
-            p.display_name AS principal_name, p.ordinal AS principal_ordinal
+            p.display_name AS principal_name, p.ordinal AS principal_ordinal,
+            p.handle AS principal_handle, m.handle AS member_handle
        FROM members AS m
        JOIN principals AS p ON p.id = m.principal_id
       ORDER BY p.ordinal, m.id`,
@@ -153,6 +162,12 @@ export async function listMembers(pool: Pool): Promise<MemberRecord[]> {
       principal_name: r.principal_name,
       principal_ordinal: r.principal_ordinal,
       adapter_id: r.adapter_id,
+      // A person's handle is their own; an agent's is its owner's with its own part after the
+      // slash, and exists only when both halves do.
+      handle:
+        r.kind === 'human'
+          ? fullHandle(r.principal_handle)
+          : fullHandle(r.principal_handle, r.member_handle),
       scope: m?.scope ?? null,
       protected_actions: m?.protected_actions ?? null,
       // `?? null` on the badge, NOT on each field: a member with no badge is null across the board

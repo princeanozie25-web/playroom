@@ -5,6 +5,7 @@ import { MemberName } from './MemberChip';
 import { Panel } from './Panel';
 import type { Principal, RosterMember } from './roster';
 import { HOOK, pr } from './hooks';
+import { decisionEffect, inspectionNotes, visibleText } from './decision-view';
 
 // The DECISION card. It takes a `decision` event and renders what the fabric stopped, under
 // whose badge it was evaluated, why it was stopped, and who has to sign.
@@ -54,6 +55,46 @@ const REASONS: Record<string, string> = {
 
 const FALLBACK_REASON = 'This was refused.';
 
+/**
+ * TEXT SOMEONE ELSE WROTE, SHOWN EXACTLY AS SENT.
+ *
+ * The destination, the content and the task on a decision come from whoever asked. They are set
+ * apart from the card's own sentences so a signer can always tell the two voices apart: the card
+ * speaks in prose, the request speaks inside a box. Nothing in the box is interpreted — no links,
+ * no formatting — and characters that would hide or reorder text are shown as their code points
+ * (see `visibleText`). Long content scrolls inside the box; all of it is there, and the count says
+ * how much.
+ */
+function Supplied({
+  part,
+  text,
+}: {
+  part: 'destination' | 'content' | 'task' | 'subject';
+  text: string;
+}) {
+  const shown = visibleText(text);
+  const count = [...text].length;
+  return (
+    <div className="decision-supplied" data-pr-part={part} {...pr(HOOK.decisionSupplied)}>
+      <pre
+        className="decision-supplied__text"
+        // A scrolling region has to be reachable by keyboard, or its lower half is unreadable to
+        // anyone not using a pointer.
+        tabIndex={0}
+        role="group"
+        aria-label={`The ${part}, exactly as sent`}
+      >
+        {shown}
+      </pre>
+      {count > 280 && (
+        <span className="decision-supplied__count">
+          {count.toLocaleString('en-GB')} characters. Scroll to read all of it.
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function DecisionCard({
   event,
   resolution,
@@ -95,6 +136,28 @@ export function DecisionCard({
     viewerMember?.kind === 'human' &&
     viewerMember.principal === p.required_signer;
   const signedByMember = signedBy ? roster.find((m) => m.id === signedBy) : undefined;
+  // WHAT APPROVING WOULD DO, read off the event and nothing else (see decision-view.ts).
+  const effect = decisionEffect(p);
+  const notes = inspectionNotes(p);
+  // Who a held summon would wake, and whose agent that is. Named from the roster; an id the roster
+  // does not know is shown as the id, never dressed up as a member.
+  const woken = effect.kind === 'summon' ? roster.find((m) => m.id === effect.member) : undefined;
+  // The member's own name already carries its owner when the roster knows it ("Sol (Jerry)"); the
+  // owner is spelled out here only when it does not, so the card never says it twice.
+  const wokenOwner =
+    woken && !woken.principal_name ? principals.find((x) => x.id === woken.principal) : undefined;
+  // WHERE THE DECISION STANDS, because the sentence about its effect has to be true at every stage:
+  // still open ("if you approve…"), approved, denied, or never a question at all (an ALLOW or a
+  // BLOCK). An answered card that still said "if you approve" would be describing a choice that
+  // no longer exists.
+  const stage: 'open' | 'approved' | 'denied' | 'ruled' =
+    resolution === 'APPROVED'
+      ? 'approved'
+      : resolution === 'DENIED'
+        ? 'denied'
+        : p.decision === 'CO_SIGN'
+          ? 'open'
+          : 'ruled';
   // Why the inert Approve/Deny are inert: a claim on a specific person. Sourced from the required
   // signer — the same source the visible "Awaiting …" line reads — so the control and the sentence
   // beside it cannot disagree about who the room is waiting on.
@@ -129,6 +192,75 @@ export function DecisionCard({
         <MemberName member={subject} name={p.subject} />
         {"'s badge."}
       </p>
+
+      {/* THE WHOLE ACTION, BEFORE THE REASON AND BEFORE THE BUTTONS.
+          The card showed `x.reply` and two buttons. Where it would go, what it would say and who
+          it would wake were in the event and never on screen. A signature is only worth something
+          if the signer could see what they were signing, so it is all here, in the order a person
+          asks: what happens, where, and what exactly. */}
+      <div className="decision-effect" data-pr-effect={effect.kind} {...pr(HOOK.decisionEffect)}>
+        {effect.kind === 'write' && (
+          <>
+            <p className="decision-line">
+              {stage === 'open' && <>If you approve, Playroom sends this </>}
+              {stage === 'approved' && <>Approved to send as </>}
+              {stage === 'denied' && <>Denied, so nothing was sent. This </>}
+              {stage === 'ruled' && <>This asked to send a </>}
+              <code>{effect.medium}</code>
+              {stage === 'denied' ? ' was going to:' : ' to:'}
+            </p>
+            <Supplied part="destination" text={effect.target} />
+            <p className="decision-line">It says:</p>
+            <Supplied part="content" text={effect.body} />
+          </>
+        )}
+        {effect.kind === 'summon' && (
+          <>
+            <p className="decision-line">
+              {stage === 'open' && <>If you approve, Playroom wakes </>}
+              {stage === 'approved' && <>Approved to wake </>}
+              {stage === 'denied' && <>Denied, so nobody was woken. This asked for </>}
+              {stage === 'ruled' && <>This asked to wake </>}
+              <MemberName member={woken} name={effect.member} />
+              {wokenOwner ? <>, {wokenOwner.display_name}&#8217;s agent,</> : null} to do this:
+            </p>
+            <Supplied part="task" text={effect.intent} />
+          </>
+        )}
+        {effect.kind === 'record' && (
+          <>
+            <p className="decision-line">It is about:</p>
+            <Supplied part="subject" text={p.resource} />
+            {stage === 'open' && (
+              <p className="decision-line decision-quiet">
+                Approving records your signature. Playroom has nothing wired to carry this action
+                out yet, so nothing is sent or run.
+              </p>
+            )}
+            {stage === 'approved' && (
+              <p className="decision-line decision-quiet">
+                The signature is recorded. Playroom has nothing wired to carry this action out yet,
+                so nothing was sent or run.
+              </p>
+            )}
+          </>
+        )}
+      </div>
+
+      {notes.length > 0 && (
+        <ul className="decision-checks" {...pr(HOOK.decisionChecks)}>
+          {notes.map((n) => (
+            <li key={n.text} className="decision-check" data-pr-tone={n.tone}>
+              {n.text}
+            </li>
+          ))}
+          {notes.some((n) => n.tone === 'flag') && (
+            <li className="decision-check decision-check--rule">
+              Playroom flags this and does not block it. The call is yours.
+            </li>
+          )}
+        </ul>
+      )}
 
       <p className="decision-line" {...pr(HOOK.decisionReason)}>
         {REASONS[p.reason_code] ?? FALLBACK_REASON}{' '}
@@ -186,7 +318,7 @@ export function DecisionCard({
               type="button"
               onClick={() => onSign?.(p.decision_id, 'APPROVED')}
             >
-              Approve
+              Approve once
             </button>
             <button
               className="decision-deny"
@@ -211,6 +343,13 @@ export function DecisionCard({
           </span>
         )}
       </div>
+
+      {/* ONE SIGNATURE, ONE ACTION. True of every decision: a resolution is single-use in the
+          database, so there is no standing approval to give by accident. Said only to the person
+          who can sign, and only while the question is open. */}
+      {!resolution && isSigner && (
+        <p className="decision-once">Your signature covers this one action and cannot be reused.</p>
+      )}
 
       {/* THE RECEIPT — the third pillar made visible in the room. "Receipts preserve why" is taught on the
           landing but a resolved decision used to just say "Approved by X" and stop. A resolved decision

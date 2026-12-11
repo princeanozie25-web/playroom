@@ -143,6 +143,7 @@ describe('the sentence the room shows', () => {
       ceiling_usd: 4,
       remaining_usd: 0,
       exceeded: true,
+      scope: 'all',
     });
     expect(msg).toContain('$4');
     expect(msg).toMatch(/midnight UTC/);
