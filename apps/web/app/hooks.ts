@@ -64,6 +64,12 @@ export const HOOK = {
   decisionSigner: 'decision-signer',
   /** The effective badge hash. */
   decisionHash: 'decision-hash',
+  /** What approving would do: the destination, the content, who it wakes. */
+  decisionEffect: 'decision-effect',
+  /** A block of text supplied by the requester, shown exactly as sent. Carries `data-pr-part`. */
+  decisionSupplied: 'decision-supplied',
+  /** The scans recorded on the decision, as sentences. */
+  decisionChecks: 'decision-checks',
   /** The (disabled) co-sign controls. */
   decisionActions: 'decision-actions',
   /** A task chip. Carries `data-pr-state` — working | input-required | held | done. */

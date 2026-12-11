@@ -876,6 +876,91 @@ body {
   font-size: var(--t-xs);
   color: var(--ink-2);
 }
+/* WHAT APPROVING WOULD DO. Two voices, kept visibly apart: the card's own sentences in prose, and
+   the requester's words inside a box. A signer should never have to wonder which is which. */
+.decision-effect {
+  margin: 0 0 var(--s-3);
+}
+.decision-effect .decision-line code {
+  font-family: var(--mono);
+  font-size: var(--t-sm);
+}
+.decision-quiet {
+  color: var(--ink-2);
+  font-size: var(--t-sm);
+}
+.decision-supplied {
+  margin: 0 0 var(--s-3);
+}
+.decision-supplied__text {
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--t-sm);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  /* Long content scrolls INSIDE the box, so the buttons stay on the same screen as the text they
+     are about. Nothing is cut: the count under the box says how much there is. */
+  max-height: 15rem;
+  overflow: auto;
+}
+.decision-supplied__text:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 2px;
+}
+.decision-supplied__count {
+  display: block;
+  margin-top: var(--s-1);
+  font-size: var(--t-xs);
+  color: var(--ink-3);
+}
+/* The scans, as plain lines. A flag is said in words and marked by shape as well as colour. */
+.decision-checks {
+  list-style: none;
+  margin: 0 0 var(--s-3);
+  padding: 0;
+  display: grid;
+  gap: var(--s-1);
+}
+.decision-check {
+  position: relative;
+  padding-left: var(--s-4);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.decision-check::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.55em;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.decision-check[data-pr-tone='flag'] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.decision-check[data-pr-tone='flag']::before {
+  border-radius: 1px;
+  background: var(--warn);
+  transform: rotate(45deg);
+}
+.decision-check--rule::before {
+  display: none;
+}
+.decision-once {
+  margin: var(--s-2) 0 0;
+  font-size: var(--t-xs);
+  color: var(--ink-3);
+}
 .decision-actions {
   display: flex;
   align-items: center;
@@ -3905,6 +3990,9 @@ html[data-landing-theme='dark'] .theme-toggle__sun {
   background: var(--paper);
   border: 1px solid var(--protected-line);
 }
+.decision-supplied__text {
+  border-color: var(--protected-line);
+}
 .decision-actions .decision-approve {
   border-color: var(--ok);
   background: var(--ok);
@@ -4471,6 +4559,9 @@ html[data-landing-theme='dark'] .system-action--primary {
   width: min(100%, 900px);
   margin: 0 auto;
 }
+.dev-fixture__stage > .decision {
+  width: 100%;
+}
 .dev-fixture__intro {
   padding: 58px 0 30px;
 }
@@ -4485,6 +4576,7 @@ html[data-landing-theme='dark'] .system-action--primary {
   min-height: 420px;
   display: grid;
   place-items: center;
+  gap: var(--s-5);
   padding: 50px;
   border: 1px solid var(--line);
   background: var(--paper);
