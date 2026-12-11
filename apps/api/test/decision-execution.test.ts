@@ -361,7 +361,12 @@ describe('RT-005 survives: a pr.merge approval records and executes NOTHING', ()
     expect(await summonsOf(roomId, 'sol')).toHaveLength(0);
     expect(await turnsOf(roomId, 'claude-main')).toBe(0);
     // The room says exactly what happened and no more — it must NOT imply a merge occurred.
-    expect(await systemSays(roomId, 'No executor exists yet, so nothing was performed')).toBe(true);
+    expect(
+      await systemSays(
+        roomId,
+        'Playroom has nothing wired to carry it out yet, so nothing was sent or run',
+      ),
+    ).toBe(true);
     expect(await systemSays(roomId, 'merged')).toBe(false);
   });
 });

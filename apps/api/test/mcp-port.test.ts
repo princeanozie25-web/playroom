@@ -325,7 +325,7 @@ describe('the /mcp route (B1)', () => {
     try {
       await client.connect(transport);
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(8);
+      expect(tools).toHaveLength(9);
       expect(tools.map((t) => t.name)).toContain('post_message');
 
       const res = await client.callTool({

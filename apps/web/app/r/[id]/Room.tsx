@@ -127,6 +127,9 @@ function buildItems(events: ServerEvent[], agentIds: Set<string>): Item[] {
   const turns = new Map<string, AgentItem>();
   const tasks = new Map<string, TaskItemView>();
   const interrupts = new Map<string, InterruptItemView>();
+  // The claims raised about one thing, by that thing's id. A signed decision settles the claims that
+  // asked for the signature, so the row under an approved card stops saying a signature is needed.
+  const claimsAbout = new Map<string, InterruptItemView[]>();
   const decisions = new Map<string, DecisionItemView>();
   const orders = new Map<string, OrderItemView>();
   const order: Item[] = [];
@@ -188,6 +191,9 @@ function buildItems(events: ServerEvent[], agentIds: Set<string>): Item[] {
       if (view) {
         view.resolution = ev.payload.resolution === 'APPROVED' ? 'APPROVED' : 'DENIED';
         view.signedBy = ev.payload.signed_by;
+      }
+      for (const claim of claimsAbout.get(ev.payload.decision_id) ?? []) {
+        claim.answered = ev.payload.resolution === 'APPROVED' ? 'APPROVED' : 'DENIED';
       }
     } else if (ev.event_type === 'task.created') {
       const view: TaskItemView = {
@@ -262,8 +268,10 @@ function buildItems(events: ServerEvent[], agentIds: Set<string>): Item[] {
         summary: ev.payload.summary,
         budget_remaining: ev.payload.budget_remaining,
         downgraded: false,
+        answered: null,
       };
       interrupts.set(ev.payload.interrupt_id, view);
+      claimsAbout.set(ev.payload.about_id, [...(claimsAbout.get(ev.payload.about_id) ?? []), view]);
       order.push({ kind: 'interrupt', key: `i${ev.payload.interrupt_id}`, view });
     } else if (ev.event_type === 'interrupt.downgraded') {
       // THE SAME CHIP, LOWERED — and the budget number drops with it, which is where "visibly"
@@ -443,6 +451,24 @@ export function Room({
     [roster],
   );
   const items = useMemo<Item[]>(() => buildItems(events, agentIdSet), [events, agentIdSet]);
+
+  // LAND ON THE CARD THE ADDRESS NAMES (`#decision-<id>`), once, when it first exists on the page.
+  // History arrives after the page does, so the browser's own jump to a fragment finds nothing; and
+  // the room otherwise follows its newest message, which is rarely the thing waiting for a signature.
+  const landedRef = useRef<boolean>(false);
+  useEffect(() => {
+    if (landedRef.current || typeof window === 'undefined') return;
+    const wanted = window.location.hash.slice(1);
+    if (!wanted.startsWith('decision-')) return;
+    const card = document.getElementById(wanted);
+    if (!card) return;
+    landedRef.current = true;
+    // After the room's own scroll-to-newest for this render, or that would win.
+    requestAnimationFrame(() => {
+      card.scrollIntoView({ block: 'center' });
+      card.focus({ preventScroll: true });
+    });
+  }, [items]);
   // A SINGLE, discrete announcement for a screen reader — "X is responding" when a turn starts,
   // "X responded" when it finishes. The transcript <ul> is NOT a live region: a turn streams token
   // by token (agent.turn.delta concatenates onto `text`), and a polite live region wrapping the whole
@@ -962,7 +988,13 @@ export function Room({
               </div>
             </li>
           ) : it.kind === 'decision' ? (
-            <li key={it.key}>
+            // Addressable, so Home's "Review" can land on this card and not merely in this room.
+            <li
+              key={it.key}
+              id={`decision-${it.view.event.payload.decision_id}`}
+              tabIndex={-1}
+              className="decision-anchor"
+            >
               <DecisionCard
                 event={it.view.event}
                 resolution={it.view.resolution}

@@ -37,7 +37,15 @@ export interface InterruptItemView {
   budget_remaining: number | null;
   /** True once the recipient has lowered it — the tap has happened and cannot happen twice. */
   downgraded: boolean;
+  /** How the decision this claim was about was answered, once it has been. Null until then. */
+  answered: 'APPROVED' | 'DENIED' | null;
 }
+
+/** An answered claim, in the words the card beside it uses. */
+const ANSWER_WORDS: Record<'APPROVED' | 'DENIED', string> = {
+  APPROVED: 'answered · approved',
+  DENIED: 'answered · denied',
+};
 
 export function InterruptChip({
   interrupt,
@@ -51,18 +59,25 @@ export function InterruptChip({
   viewer: string | null;
   onDowngrade: (interruptId: string) => void;
 }) {
+  // An answered claim is no longer a claim on anyone, so there is nothing left to lower.
   const canDowngrade =
-    viewer !== null && viewer === interrupt.addressed_to && interrupt.urgency !== 'FYI';
+    viewer !== null &&
+    viewer === interrupt.addressed_to &&
+    interrupt.urgency !== 'FYI' &&
+    interrupt.answered === null;
 
   return (
     <Chip
       hook={HOOK.interrupt}
       modifier="interrupt-chip"
       kicker="interrupt"
-      data-pr-urgency={interrupt.urgency}
+      data-pr-urgency={interrupt.answered ? 'FYI' : interrupt.urgency}
+      data-pr-answered={interrupt.answered ?? undefined}
     >
       <span className="interrupt-urgency" {...pr(HOOK.interruptUrgency)}>
-        {URGENCY_WORDS[interrupt.urgency] ?? interrupt.urgency}
+        {interrupt.answered
+          ? ANSWER_WORDS[interrupt.answered]
+          : (URGENCY_WORDS[interrupt.urgency] ?? interrupt.urgency)}
       </span>
       <MemberName member={roster.get(interrupt.raised_by)} name={interrupt.raised_by} />
       <span className="interrupt-summary">{interrupt.summary}</span>

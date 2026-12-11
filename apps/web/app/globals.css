@@ -1322,6 +1322,19 @@ html[data-landing-theme='dark'] .public-entry {
 [data-pr-urgency='FYI'].interrupt-chip {
   border-left-color: var(--ink-3);
 }
+/* A claim whose decision was answered: still on the record, no longer asking for anything. */
+[data-pr-answered] .interrupt-summary {
+  text-decoration: line-through;
+  color: var(--ink-3);
+}
+/* A decision card is addressable (#decision-<id>) so Home can land on it. The row takes focus
+   for screen readers; the card inside already draws its own edge, so the row draws none. */
+.decision-anchor {
+  scroll-margin-block: var(--s-6);
+}
+.decision-anchor:focus {
+  outline: none;
+}
 .interrupt-urgency {
   font-weight: 650;
   color: var(--ink);

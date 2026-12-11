@@ -101,7 +101,7 @@ export function HomeView({
                     {relativeTime(item.expires_at, now)}
                   </p>
                 </div>
-                <Link className="hub-open" href={`/r/${item.room_id}`}>
+                <Link className="hub-open" href={`/r/${item.room_id}#decision-${item.decision_id}`}>
                   Review<span className="sr-only"> in {item.room_title}</span>
                 </Link>
               </li>

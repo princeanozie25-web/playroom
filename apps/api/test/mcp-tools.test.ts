@@ -52,9 +52,16 @@ function recordingPort(overrides: Partial<RoomMcpPort> = {}): { port: RoomMcpPor
         title: 'Room',
         created_by: 'prince',
         members: ['claude-main'],
+        roster: [
+          { id: 'claude-main', name: 'Claude', kind: 'agent', owner: 'Prince', handle: null },
+        ],
         recent: [],
         briefing: null,
       });
+    },
+    acknowledgeTags: (i) => {
+      calls.push({ m: 'acknowledgeTags', args: i });
+      return Promise.resolve({ acknowledged: i.seqs.length });
     },
     postMessage: (i) => {
       calls.push({ m: 'postMessage', args: i });
@@ -96,6 +103,7 @@ async function connect(port: RoomMcpPort): Promise<Client> {
 const CHECKED_LOOP = [
   'list_rooms',
   'list_pending_tags',
+  'acknowledge_tags',
   'read_room',
   'post_message',
   'request_action',

@@ -189,8 +189,16 @@ export function DecisionCard({
           request is refused before the evaluator runs. */}
       <p className="decision-line">
         Requested by <MemberName member={requester} name={p.requested_by} /> under{' '}
-        <MemberName member={subject} name={p.subject} />
-        {"'s badge."}
+        {/* An agent asking under its own badge is the ordinary case. Naming it twice in one
+            sentence read as two different members. */}
+        {p.requested_by === p.subject ? (
+          'its own badge.'
+        ) : (
+          <>
+            <MemberName member={subject} name={p.subject} />
+            {"'s badge."}
+          </>
+        )}
       </p>
 
       {/* THE WHOLE ACTION, BEFORE THE REASON AND BEFORE THE BUTTONS.
@@ -269,7 +277,10 @@ export function DecisionCard({
         </span>
       </p>
 
-      {p.required_signer && (
+      {/* ONLY WHILE IT IS STILL A QUESTION. A signed card went on saying "Needs a signature from
+          Sam" directly above "Approved by Sam", which reads as a product that lost track of its
+          own state. Once answered, the outcome line below is the whole statement. */}
+      {p.required_signer && stage === 'open' && (
         <p className="decision-line decision-needs" {...pr(HOOK.decisionSigner)}>
           {/* Unnamed rather than misnamed. If config does not name this principal, the card
               says a signature is needed WITHOUT naming anyone — the first draft fell back to
