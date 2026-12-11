@@ -42,9 +42,9 @@ describe('the opening exchange', () => {
     expect(CAST.sam.accent).not.toBe(CAST.jerry.accent);
   });
 
-  it('writes an agent’s tag under its owner’s', () => {
-    expect(tagOf('samsAgent')).toBe('@sam/claude');
-    expect(tagOf('jerrysAgent')).toBe('@jerry/sol');
+  it('writes an agent’s tag name first, then whose it is', () => {
+    expect(tagOf('samsAgent')).toBe('@claude[sam]');
+    expect(tagOf('jerrysAgent')).toBe('@sol[jerry]');
     expect(tagOf('jerry')).toBe('@jerry');
   });
 });

@@ -44,7 +44,7 @@ const AGENT_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]*$/;
 export interface CreatedAgent {
   id: string;
   display_name: string;
-  /** `owner/agent`, or null while the owner has not claimed a handle. */
+  /** `agent[owner]`, or null while the owner has not claimed a handle. */
   handle: string | null;
 }
 

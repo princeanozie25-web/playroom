@@ -10,6 +10,7 @@ import {
   initials,
   insertTag,
   ownerLine,
+  ownerTag,
   peopleLine,
   tagFor,
   tagMatches,
@@ -46,7 +47,7 @@ const scout = member({
   id: 'ag-1',
   kind: 'agent',
   display_name: 'Scout',
-  handle: 'amara/scout',
+  handle: 'scout[amara]',
   badge_hash: 'sha256:x',
 });
 const claudeA = member({ id: 'claude-main', kind: 'agent', display_name: 'Claude' });
@@ -102,8 +103,17 @@ describe('a face', () => {
 });
 
 describe('who someone is', () => {
-  it('says whose agent, then the handle', () => {
-    expect(ownerLine(scout)).toBe('Amara’s agent · @amara/scout');
+  it('names an agent first and whose it is second: "Scout [amara]"', () => {
+    expect(ownerTag(scout)).toBe('[amara]');
+    // No bracket for a person, or for an agent whose owner has not claimed a handle yet.
+    expect(ownerTag(amara)).toBe('');
+    expect(ownerTag(claudeA)).toBe('');
+    // What is read is what is typed: the name, then the same bracket.
+    expect(`@${scout.display_name.toLowerCase()}${ownerTag(scout)}`).toBe(tagFor(scout));
+  });
+
+  it('says whose agent in words, and a person’s own handle', () => {
+    expect(ownerLine(scout)).toBe('Amara’s agent');
     expect(ownerLine(claudeA)).toBe('Amara’s agent');
     expect(ownerLine(amara)).toBe('@amara');
     expect(ownerLine(jerry)).toBe('');
@@ -123,14 +133,16 @@ describe('who someone is', () => {
     const html = renderToStaticMarkup(createElement(MemberChip, { member: scout, name: 'ag-1' }));
     expect(html).toContain('>Scout<');
     expect(html).not.toContain('Scout (Amara)');
-    expect(html).toContain('Amara’s agent · @amara/scout');
+    expect(html).toContain('[amara]');
+    expect(html).toContain('Amara’s agent');
+    expect(html).not.toContain('amara/scout');
     expect(html).toContain('face--agent');
   });
 });
 
 describe('tagging', () => {
   it('writes an address that means one member: the handle, else the id, never the name', () => {
-    expect(tagFor(scout)).toBe('@amara/scout');
+    expect(tagFor(scout)).toBe('@scout[amara]');
     expect(tagFor(claudeA)).toBe('@claude-main');
     // Two agents share the name "Claude"; their tags differ.
     expect(tagFor(claudeA)).not.toBe(tagFor(claudeB));
@@ -139,7 +151,7 @@ describe('tagging', () => {
   it('knows when the caret is inside a tag being typed', () => {
     expect(tagQueryAt('@', 1)).toEqual({ start: 0, query: '' });
     expect(tagQueryAt('thanks @sc', 10)).toEqual({ start: 7, query: 'sc' });
-    expect(tagQueryAt('see (@amara/sc', 14)).toEqual({ start: 5, query: 'amara/sc' });
+    expect(tagQueryAt('see (@scout[am', 14)).toEqual({ start: 5, query: 'scout[am' });
     expect(tagQueryAt('thanks @Sc', 10)?.query).toBe('sc');
     // Not a tag: an address in the middle of a word, plain text, or a finished tag.
     expect(tagQueryAt('mail me at a@b', 14)).toBeNull();
@@ -163,13 +175,13 @@ describe('tagging', () => {
   });
 
   it('replaces what was typed with the chosen tag and leaves the caret after it', () => {
-    expect(insertTag('thanks @sc', 7, 10, '@amara/scout')).toEqual({
-      text: 'thanks @amara/scout ',
-      caret: 20,
+    expect(insertTag('thanks @sc', 7, 10, '@scout[amara]')).toEqual({
+      text: 'thanks @scout[amara] ',
+      caret: 21,
     });
     // Text after the caret is kept, without doubling the space.
-    expect(insertTag('@sc can you look', 0, 3, '@amara/scout').text).toBe(
-      '@amara/scout can you look',
+    expect(insertTag('@sc can you look', 0, 3, '@scout[amara]').text).toBe(
+      '@scout[amara] can you look',
     );
   });
 });

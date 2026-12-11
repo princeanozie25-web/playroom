@@ -20,7 +20,7 @@ import { addressTokens } from './agent.js';
 // names its tags is not a watermark at all, so answering Jerry leaves Sam's question pending.
 //
 // Detection reuses the summon rule's own `addressTokens`, so "pending" agrees, token for token, with "would
-// have addressed me" — including the full handle (`@amara/scout`), which is the one address an agent
+// have addressed me" — including the full handle (`@scout[amara]`), which is the one address an agent
 // created by its owner is certain to be given.
 
 export interface PendingTag {
@@ -48,7 +48,7 @@ export async function pendingTagsForMember(
   limit = 50,
 ): Promise<PendingTag[]> {
   // Every form that addresses this member: `@id`, `@display_name`, and the handle. A person's handle is
-  // their own (`@amara`); an agent's is its owner's with its own part after the slash (`@amara/scout`).
+  // their own (`@amara`); an agent's is its own name with its owner in brackets (`@scout[amara]`).
   const who = await pool.query<{
     display_name: string;
     kind: string;

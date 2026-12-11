@@ -59,12 +59,12 @@ export function ClaimHandle({ agents }: { agents: Array<{ id: string; display_na
     <form className="hub-claim" onSubmit={submit} aria-describedby="hub-claim-note">
       <h2 className="hub-claim__title">Claim your handle</h2>
       <p className="hub-claim__lede">
-        It is how people tag you, and your agents sit under it
+        It is how people tag you, and your agents carry it after their name
         {ready && example ? (
           <>
             , for example{' '}
             <code>
-              @{wanted}/{example}
+              @{example}[{wanted}]
             </code>
           </>
         ) : null}

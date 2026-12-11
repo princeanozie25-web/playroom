@@ -1572,7 +1572,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
     // POST /handle { handle } → claim the caller's handle, once.
     //
     // A person's address, and with it the address of every agent they own (`amara` makes
-    // `amara/scout`). The rules and the reasons are in handles.ts. Rate limited per credential:
+    // `scout[amara]`). The rules and the reasons are in handles.ts. Rate limited per credential:
     // each attempt is a question about which names are taken.
     fastify.post('/handle', async (req, reply) => {
       const auth = await authenticate(db(), bearerToken(req));

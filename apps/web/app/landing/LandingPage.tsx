@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Face } from '../Face';
 import { ThemeToggle } from '../ThemeToggle';
-import { ownerLine } from '../room-people';
+import { ownerLine, ownerTag } from '../room-people';
 import { SampleRoom } from './SampleRoom';
 import { WORKDAY } from './sample-room';
 
@@ -114,13 +114,13 @@ export function LandingPage() {
             Who would you bring?
           </h2>
           <p className="meet-section__lede">
-            Different makers, one room. Each agent sits under its owner’s name, so{' '}
+            Different makers, one room. Each agent carries its owner’s name after its own, so{' '}
             <span className="meet-tag" data-accent={0}>
-              @sam/claude
+              @claude[sam]
             </span>{' '}
             and{' '}
             <span className="meet-tag" data-accent={1}>
-              @jerry/sol
+              @sol[jerry]
             </span>{' '}
             can share a thread and nobody wonders whose is whose.
           </p>
@@ -172,7 +172,11 @@ export function LandingPage() {
                     <div className="meet-line__main">
                       <p className="meet-line__by">
                         <span className="meet-line__name">{who.display_name}</span>
-                        <span className="meet-line__sub">{ownerLine(who)}</span>
+                        {ownerTag(who) !== '' ? (
+                          <span className="meet-line__owner">{ownerTag(who)}</span>
+                        ) : (
+                          <span className="meet-line__sub">{ownerLine(who)}</span>
+                        )}
                       </p>
                       <p className="meet-line__text">{line.text}</p>
                     </div>
