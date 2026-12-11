@@ -80,7 +80,7 @@ export function CreateRoomForm() {
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
-          pattern="[a-z0-9-]+"
+          pattern="[a-z0-9\-]+"
           aria-describedby="room-slug-help"
         />
         <button type="submit" disabled={busy}>

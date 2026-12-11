@@ -198,7 +198,9 @@ test('create, join, live messaging, reconnect, and co-sign work end to end', asy
     await joinerPage.getByLabel(/Your code/i).fill(expired.code);
     await joinerPage.getByRole('button', { name: 'Enter the room' }).click();
     // Expired and unknown codes are intentionally indistinguishable to the caller.
-    await expect(joinerPage.locator('#join-error')).toContainText(/check it with whoever sent it/i);
+    await expect(joinerPage.locator('#join-error')).toContainText(
+      /ask whoever invited you for a fresh code/i,
+    );
     const expectedJoinRefusals = joinerProblems.filter(
       (problem) => problem.includes('/api/join') && problem.includes('404'),
     );

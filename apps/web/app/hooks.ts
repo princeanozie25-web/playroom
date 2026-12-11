@@ -114,6 +114,13 @@ export const HOOK = {
   interruptDowngrade: 'interrupt-downgrade',
   /** The kind glyph inside a member's marker. Carries `data-pr-kind` — human | agent. */
   memberGlyph: 'member-glyph',
+  face: 'face',
+  roomPeople: 'room-people',
+  byline: 'byline',
+  tagPicker: 'tag-picker',
+  tagOption: 'tag-option',
+  waiting: 'waiting',
+  firstMove: 'first-move',
   /** The one-screen welcome panel, shown once after redeeming a code. */
   welcome: 'welcome',
   /** Its single dismiss control. */
