@@ -12,6 +12,11 @@ import {
   ServerHello,
   ServerErrorFrame,
   ERROR_ROOM_NOT_FOUND,
+  ERROR_ACTION_MALFORMED,
+  ERROR_MESSAGE_TOO_LARGE,
+  ACTION_NAME_MAX_CHARS,
+  ACTION_RESOURCE_MAX_CHARS,
+  MESSAGE_MAX_CHARS,
   ERROR_CREDENTIAL_REQUIRED,
   ERROR_CREDENTIAL_INVALID,
   ERROR_FRAME_MALFORMED,
@@ -65,6 +70,7 @@ import {
   protectedResourceMetadata,
 } from './oauth.js';
 import { warmUp } from './warmup.js';
+import { MessageSizeError } from './commands/postMessage.js';
 import { makeScrubStream } from './scrub.js';
 import {
   authenticate,
@@ -517,7 +523,12 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
     },
   );
 
-  app.register(fastifyWebsocket);
+  // A FRAME HAS A SIZE. The websocket library's own default is 100 MiB per frame, which meant one
+  // socket could ask the server to buffer and parse a hundred megabytes of JSON before any size
+  // rule in this file was consulted. The largest thing a member may legitimately send is a document
+  // of DOCUMENT_MAX_CHARS characters; 256 KiB is several times that in the worst encoding, and a
+  // frame over it closes the socket (1009) before it is read.
+  app.register(fastifyWebsocket, { options: { maxPayload: 256 * 1024 } });
 
   app.addHook('onClose', async () => {
     if (anchor) clearInterval(anchor);
@@ -1781,7 +1792,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
       }
       const b = (req.body ?? {}) as Record<string, unknown>;
       const body = b.body;
-      if (typeof body !== 'string' || body.length < 1 || body.length > 8000) {
+      if (typeof body !== 'string' || body.length < 1 || body.length > MESSAGE_MAX_CHARS) {
         reply.code(400);
         return {
           type: 'error',
@@ -2341,6 +2352,26 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
             // `send` persists room content, `request_action` traverses the badge
             // evaluator. Neither bypasses executeCommand.
             if (msg.type === 'request_action') {
+              // THE SAME BOUNDS THE HTTP ACTION DOOR HAS HELD SINCE S2.1b. The socket had none, and
+              // `resource` is the one field of a decision that is the requester's own free text —
+              // it is printed on the approval card, so its length is the signer's problem.
+              if (
+                msg.action.length > ACTION_NAME_MAX_CHARS ||
+                msg.resource.length > ACTION_RESOURCE_MAX_CHARS ||
+                msg.subject.length > 128
+              ) {
+                socket.send(
+                  JSON.stringify(
+                    ServerErrorFrame.parse({
+                      type: 'error',
+                      code: ERROR_ACTION_MALFORMED,
+                      message: `an action's name may be at most ${ACTION_NAME_MAX_CHARS} characters and what it is about at most ${ACTION_RESOURCE_MAX_CHARS}`,
+                      room_id: roomId,
+                    }),
+                  ),
+                );
+                return;
+              }
               // THE REQUESTER is the authenticated member. `subject` stays a claim from the
               // frame — a host sidecar asks on its member's behalf, which is beat 5 of the
               // film — so the two are different parties and only one of them is proven.
@@ -2639,6 +2670,23 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
                 return;
               }
               bus.publish(roomId, result.event);
+              return;
+            }
+            // A MESSAGE HAS A SIZE, and the sender is told when theirs is over it. The HTTP door held
+            // messages to this cap; the socket — the door every person in a browser uses — held
+            // them to nothing, so one message could fill every agent's context many times over.
+            // Refused whole: a message cut to fit is a different message with the same author.
+            if (msg.body.length === 0 || msg.body.length > MESSAGE_MAX_CHARS) {
+              socket.send(
+                JSON.stringify(
+                  ServerErrorFrame.parse({
+                    type: 'error',
+                    code: ERROR_MESSAGE_TOO_LARGE,
+                    message: new MessageSizeError(msg.body.length).message,
+                    room_id: roomId,
+                  }),
+                ),
+              );
               return;
             }
             // THE STAMPED ACTOR, not a claim from the frame.

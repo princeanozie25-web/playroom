@@ -51,56 +51,84 @@ export function ceilingUsd(): number | null {
   return n;
 }
 
+/**
+ * THE SAME KIND OF LIMIT, PER ROOM.
+ *
+ * One daily ceiling across every room means one busy room, or one room somebody is deliberately
+ * running hot, spends the whole day's allowance and silences every other room with it. This is the
+ * second number: what any single room may spend in a day. Unset means no per-room limit, for the
+ * same reason the overall one is optional; malformed throws, for the same reason too.
+ */
+export function roomCeilingUsd(): number | null {
+  const raw = process.env.PLAYROOM_ROOM_DAILY_USD_CEILING;
+  if (raw === undefined || raw.trim() === '') return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) {
+    throw new Error(
+      `PLAYROOM_ROOM_DAILY_USD_CEILING is not a number: ${JSON.stringify(raw)} — ` +
+        'unset it to run without a per-room ceiling, deliberately',
+    );
+  }
+  return n;
+}
+
 export interface SpendState {
-  /** Today's spend in USD, summed from the log. */
+  /** Today's spend in USD, summed from the log. For a `room` limit, this room's spend today. */
   spent_usd: number;
   /** The ceiling, or null when none is configured. */
   ceiling_usd: number | null;
   /** Null when there is no ceiling — reported as absent rather than as a large number. */
   remaining_usd: number | null;
   exceeded: boolean;
+  /**
+   * WHICH limit these numbers describe. `all` is the deployment's daily ceiling; `room` is this
+   * room's own, and is reported only when it is the one that has been reached.
+   */
+  scope: 'all' | 'room';
 }
 
-/**
- * What has been spent today, across every room and member.
- *
- * UTC day, matching the interrupt budget's `date_trunc('day', now() AT TIME ZONE 'UTC')`. One
- * definition of "today" in the codebase; a second one in local time would make two budgets reset at
- * different moments and nobody would notice until they did.
- */
-export async function spendToday(pool: Pool): Promise<SpendState> {
-  const ceiling = ceilingUsd();
-  // The `cost_usd` COLUMN, not the payload — both agent turns and summaries set it (events.ts), and
-  // the column is the typed number the ceiling is a limit on. Every model call counts: a turn a
-  // member asked for, and a summary the room folded on its behalf.
-  const { rows } = await pool.query<{ spent: string | null }>(
-    `SELECT sum(cost_usd) AS spent
+const TODAY_SPEND = `SELECT sum(cost_usd) AS spent
        FROM events
       WHERE event_type IN ('agent.turn.completed', 'room.summary')
         AND cost_usd IS NOT NULL
-        AND ts >= date_trunc('day', now() AT TIME ZONE 'UTC')`,
-  );
+        AND ts >= date_trunc('day', now() AT TIME ZONE 'UTC')`;
+
+/**
+ * Today's spend against the ceiling that applies.
+ *
+ * With a `roomId`, the room's own ceiling is checked as well, and when THAT is the one reached the
+ * state describes the room (`scope: 'room'`). The overall ceiling is checked first and wins when
+ * both are reached, because it is the one that stops everything.
+ */
+export async function spendToday(pool: Pool, roomId?: string): Promise<SpendState> {
+  const ceiling = ceilingUsd();
+  const { rows } = await pool.query<{ spent: string | null }>(TODAY_SPEND);
   const spent = Number(rows[0]?.spent ?? 0);
-  return {
+  const overall: SpendState = {
     spent_usd: spent,
     ceiling_usd: ceiling,
     remaining_usd: ceiling === null ? null : Math.max(0, ceiling - spent),
     exceeded: ceiling !== null && spent >= ceiling,
+    scope: 'all',
+  };
+  if (overall.exceeded || roomId === undefined) return overall;
+
+  const roomCeiling = roomCeilingUsd();
+  if (roomCeiling === null) return overall;
+  const room = await pool.query<{ spent: string | null }>(`${TODAY_SPEND} AND room_id = $1`, [
+    roomId,
+  ]);
+  const roomSpent = Number(room.rows[0]?.spent ?? 0);
+  if (roomSpent < roomCeiling) return overall;
+  return {
+    spent_usd: roomSpent,
+    ceiling_usd: roomCeiling,
+    remaining_usd: 0,
+    exceeded: true,
+    scope: 'room',
   };
 }
 
-/**
- * WHAT HAS BEEN SPENT IN ONE ROOM, over its whole life — the per-room meter's number (S1.6).
- *
- * A DIFFERENT THING from `spendToday`, and deliberately so (item 13). The ceiling is one number for
- * the whole deployment, resets at midnight, and REFUSES. This is per-room, cumulative over the room's
- * life, and only INFORMS — an ambient count a member can watch accrue. They must not be conflated:
- * a member hitting the daily ceiling and a member watching a room's spend are two distinct moments.
- *
- * The same sum, scoped to one room: every model call the room caused — turns its members asked for,
- * summaries it folded on their behalf — from the `cost_usd` column. Not date-bounded: "what has this
- * room cost" is a fact about the room, not about today.
- */
 export async function roomSpend(pool: Pool, roomId: string): Promise<number> {
   const { rows } = await pool.query<{ spent: string | null }>(
     `SELECT sum(cost_usd) AS spent

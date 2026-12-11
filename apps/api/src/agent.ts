@@ -526,7 +526,7 @@ export async function runAgentTurn(deps: AgentTurnDeps): Promise<void> {
   //
   // OUT LOUD, ALWAYS. A ceiling that stops agents replying and says nothing is indistinguishable from
   // the product being broken, which is the one thing a refusal may never look like.
-  const spend = await spendToday(pool);
+  const spend = await spendToday(pool, roomId);
   if (spend.exceeded) {
     console.warn(
       `[spend] ceiling reached: $${spend.spent_usd.toFixed(4)} of $${spend.ceiling_usd} — ` +
