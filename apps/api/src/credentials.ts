@@ -199,3 +199,53 @@ export async function authenticate(
     },
   };
 }
+
+/** Who a live credential belongs to, in the terms a sign-in screen or an operator route needs. */
+export interface CredentialHolder {
+  member_id: string;
+  display_name: string;
+  kind: 'human' | 'agent';
+  /** True for a guest principal — a seat a room code created, not a standing identity. */
+  guest: boolean;
+  expires_at: string | null;
+  /** The handle of the person this member belongs to, or null if none is claimed yet. */
+  owner_handle: string | null;
+}
+
+/**
+ * Describe the holder of an ALREADY AUTHENTICATED credential, by its id.
+ *
+ * Takes the credential id `authenticate` returned, never a token: there is one place a presented
+ * secret is compared, and this is not a second one.
+ */
+export async function credentialHolder(
+  pool: Pool,
+  credentialId: string,
+): Promise<CredentialHolder | null> {
+  const { rows } = await pool.query<{
+    member_id: string;
+    display_name: string;
+    kind: 'human' | 'agent';
+    guest: boolean;
+    expires_at: Date | null;
+    owner_handle: string | null;
+  }>(
+    `SELECT m.id AS member_id, m.display_name, m.kind, p.guest, c.expires_at,
+            p.handle AS owner_handle
+       FROM member_credentials AS c
+       JOIN members AS m ON m.id = c.member_id
+       JOIN principals AS p ON p.id = m.principal_id
+      WHERE c.id = $1`,
+    [credentialId],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    member_id: row.member_id,
+    display_name: row.display_name,
+    kind: row.kind,
+    guest: row.guest === true,
+    expires_at: row.expires_at ? row.expires_at.toISOString() : null,
+    owner_handle: row.owner_handle,
+  };
+}

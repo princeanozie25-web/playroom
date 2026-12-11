@@ -59,6 +59,7 @@ describe('listMembers', () => {
         principal_name: 'Prince',
         principal_ordinal: 0,
         adapter_id: 'claude-audit',
+        handle: null,
         scope: [],
         protected_actions: [],
         co_sign: { actions: [], by: 'principal' },
@@ -84,6 +85,7 @@ describe('listMembers', () => {
         principal_name: 'Prince',
         principal_ordinal: 0,
         adapter_id: 'claude-code',
+        handle: null,
         scope: ['pr.open', 'pr.review', 'pr.comment', 'pr.merge', 'deploy'],
         protected_actions: ['pr.merge', 'deploy'],
         co_sign: { actions: ['pr.merge', 'deploy'], by: 'principal' },
@@ -100,6 +102,7 @@ describe('listMembers', () => {
         principal_name: 'Prince',
         principal_ordinal: 0,
         adapter_id: 'claude-main',
+        handle: null,
         // `summon.initiate` granted in S1.8 — the one agent that may initiate a summon; the others
         // (sol, ada, bo) are default-closed, which is what makes this enumeration worth pinning.
         scope: ['pr.review', 'pr.comment', 'pr.merge', 'summon.initiate'],
@@ -118,6 +121,7 @@ describe('listMembers', () => {
         principal_name: 'Jerry',
         principal_ordinal: 1,
         adapter_id: 'sol',
+        handle: null,
         scope: ['pr.review', 'pr.comment'],
         protected_actions: ['pr.merge', 'deploy'],
         co_sign: { actions: ['pr.merge', 'deploy'], by: 'principal' },
@@ -147,6 +151,7 @@ describe('listMembers', () => {
         principal_name: expect.any(String),
         principal_ordinal: 2,
         adapter_id: 'ada',
+        handle: null,
         scope: ['pr.review', 'pr.comment', 'pr.merge'],
         protected_actions: ['pr.merge', 'deploy'],
         co_sign: { actions: ['pr.merge', 'deploy'], by: 'principal' },
@@ -163,6 +168,7 @@ describe('listMembers', () => {
         principal_name: expect.any(String),
         principal_ordinal: 3,
         adapter_id: 'bo',
+        handle: null,
         scope: ['pr.review', 'pr.comment', 'pr.merge'],
         protected_actions: ['pr.merge', 'deploy'],
         co_sign: { actions: ['pr.merge', 'deploy'], by: 'principal' },
@@ -460,16 +466,37 @@ describe('the oracle is closed everywhere, not just at the front door (S12-N1)',
     });
     expect(anonymous.status).toBe(401);
 
-    // SECOND: even an authenticated member learns nothing by guessing. `sol` is not in this room;
-    // a collision and a fresh create return the same body, so the response cannot be used to
-    // discover that the room exists or what it is called.
+    // SECOND: an authenticated outsider gets NOTHING OF THE ROOM by guessing its id — not its
+    // title, not its date, not its owner — and, above all, does not get IN.
+    //
+    // This used to assert a 201 with the same body as a fresh create, on the reasoning that the
+    // response should not reveal the collision. It did not reveal it; it did something worse. The
+    // 201 was real: the caller had been enrolled in the room, and the reads asserted above started
+    // answering them. The create route was a way into any room whose id could be guessed.
+    //
+    // So a collision is now refused out loud. That does tell a credential holder the id is in use,
+    // which is unavoidable while callers choose ids from one shared namespace (pretending to
+    // succeed only moves the same answer to the next request). What it must never carry is
+    // anything about the room, and it must change nothing.
     const collide = await fetch(`${server.httpBase}/rooms`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...bearer },
       body: JSON.stringify({ id: roomId, title: 'a title I chose' }),
     });
-    expect(collide.status).toBe(201);
-    expect(await collide.json()).toEqual({ id: roomId });
+    expect(collide.status).toBe(409);
+    const refusal = (await collide.json()) as Record<string, unknown>;
+    expect(Object.keys(refusal).sort()).toEqual(['code', 'message', 'type']);
+    expect(refusal.code).toBe('room_id_taken');
+    expect(JSON.stringify(refusal)).not.toContain(roomId);
+
+    // Still an outsider afterwards: the same silence as before the attempt.
+    const after = await fetch(`${server.httpBase}/rooms/${roomId}`, { headers: bearer });
+    expect(after.status).toBe(404);
+    const stored = await pool.query<{ title: string; created_by: string }>(
+      'SELECT title, created_by FROM rooms WHERE id = $1',
+      [roomId],
+    );
+    expect(stored.rows[0]).toMatchObject({ title: roomId, created_by: 'prince' });
 
     await pool.query("DELETE FROM member_credentials WHERE label = 'roster-outsider'");
     await pool.query('DELETE FROM rooms WHERE id = $1', [roomId]);

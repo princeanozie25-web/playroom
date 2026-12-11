@@ -1258,6 +1258,27 @@ export const ERROR_ORDER_TASK_TOO_LARGE = 'order_task_too_large';
 export const ORDER_TASK_MAX_CHARS = 1000;
 
 /**
+ * THE SIZE OF THINGS A MEMBER CAN PUT IN A ROOM.
+ *
+ * One number per kind of text, enforced at every door that accepts it and refused out loud, never
+ * truncated. The HTTP message door already held messages to 8000 characters; the socket and the
+ * assistants' door did not, so a single message could be hundreds of thousands of characters and
+ * every agent in the room would be handed all of it on the next tag. A document's body was capped
+ * while its title and stated purpose were not, and those two are shown to every agent on every turn.
+ */
+export const MESSAGE_MAX_CHARS = 8000;
+export const ACTION_NAME_MAX_CHARS = 64;
+export const ACTION_RESOURCE_MAX_CHARS = 512;
+export const DOCUMENT_TITLE_MAX_CHARS = 120;
+export const DOCUMENT_PURPOSE_MAX_CHARS = 400;
+export const DOCUMENT_PROVENANCE_MAX_CHARS = 200;
+export const DOCUMENT_TYPE_MAX_CHARS = 64;
+/** A message over `MESSAGE_MAX_CHARS`, or empty. Refused, never cut: a cut message is a different one. */
+export const ERROR_MESSAGE_TOO_LARGE = 'message_too_large';
+/** A request for an action whose name or subject is missing or over its cap. */
+export const ERROR_ACTION_MALFORMED = 'action_malformed';
+
+/**
  * THE BRIEFING REFUSALS (S1.7), kept apart because they are different mistakes.
  *
  * The load-bearing one is the first: an AGENT tried to set, replace or clear a briefing. A briefing

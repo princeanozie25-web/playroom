@@ -876,6 +876,91 @@ body {
   font-size: var(--t-xs);
   color: var(--ink-2);
 }
+/* WHAT APPROVING WOULD DO. Two voices, kept visibly apart: the card's own sentences in prose, and
+   the requester's words inside a box. A signer should never have to wonder which is which. */
+.decision-effect {
+  margin: 0 0 var(--s-3);
+}
+.decision-effect .decision-line code {
+  font-family: var(--mono);
+  font-size: var(--t-sm);
+}
+.decision-quiet {
+  color: var(--ink-2);
+  font-size: var(--t-sm);
+}
+.decision-supplied {
+  margin: 0 0 var(--s-3);
+}
+.decision-supplied__text {
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--t-sm);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  /* Long content scrolls INSIDE the box, so the buttons stay on the same screen as the text they
+     are about. Nothing is cut: the count under the box says how much there is. */
+  max-height: 15rem;
+  overflow: auto;
+}
+.decision-supplied__text:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 2px;
+}
+.decision-supplied__count {
+  display: block;
+  margin-top: var(--s-1);
+  font-size: var(--t-xs);
+  color: var(--ink-3);
+}
+/* The scans, as plain lines. A flag is said in words and marked by shape as well as colour. */
+.decision-checks {
+  list-style: none;
+  margin: 0 0 var(--s-3);
+  padding: 0;
+  display: grid;
+  gap: var(--s-1);
+}
+.decision-check {
+  position: relative;
+  padding-left: var(--s-4);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.decision-check::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.55em;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.decision-check[data-pr-tone='flag'] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.decision-check[data-pr-tone='flag']::before {
+  border-radius: 1px;
+  background: var(--warn);
+  transform: rotate(45deg);
+}
+.decision-check--rule::before {
+  display: none;
+}
+.decision-once {
+  margin: var(--s-2) 0 0;
+  font-size: var(--t-xs);
+  color: var(--ink-3);
+}
 .decision-actions {
   display: flex;
   align-items: center;
@@ -3905,6 +3990,9 @@ html[data-landing-theme='dark'] .theme-toggle__sun {
   background: var(--paper);
   border: 1px solid var(--protected-line);
 }
+.decision-supplied__text {
+  border-color: var(--protected-line);
+}
 .decision-actions .decision-approve {
   border-color: var(--ok);
   background: var(--ok);
@@ -4471,6 +4559,9 @@ html[data-landing-theme='dark'] .system-action--primary {
   width: min(100%, 900px);
   margin: 0 auto;
 }
+.dev-fixture__stage > .decision {
+  width: 100%;
+}
 .dev-fixture__intro {
   padding: 58px 0 30px;
 }
@@ -4485,6 +4576,7 @@ html[data-landing-theme='dark'] .system-action--primary {
   min-height: 420px;
   display: grid;
   place-items: center;
+  gap: var(--s-5);
   padding: 50px;
   border: 1px solid var(--line);
   background: var(--paper);
@@ -4683,4 +4775,501 @@ html[data-landing-theme='dark'] .system-action--primary {
   .loops-back {
     padding-inline: 7px;
   }
+}
+
+/* ── HOME: NEEDS YOU, WORKING, DONE ──────────────────────────────────────
+   One column, in order of urgency, and it ends. Three states, each carried by shape as well as
+   colour so the screen reads without either: a filled diamond needs you, a ring is working, a
+   small dot is done. The only motion is the ring's slow pulse, which fades opacity only and is
+   switched off with every other animation by the one reduced-motion rule this file has. */
+.hub-page {
+  min-height: 100dvh;
+  padding: 0 clamp(16px, 5vw, 72px) 72px;
+  background: var(--paper-2);
+  color: var(--ink);
+}
+.hub-topbar {
+  width: min(100%, 720px);
+  min-height: 66px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.hub {
+  width: min(100%, 720px);
+  margin: 0 auto;
+}
+.hub-head {
+  padding: clamp(28px, 6vw, 52px) 0 var(--s-4);
+}
+.hub-kicker {
+  margin: 0 0 var(--s-2);
+  font-size: var(--t-sm);
+  font-weight: 650;
+  color: var(--ink-2);
+}
+.hub-title {
+  margin: 0;
+  font-size: clamp(30px, 7vw, 46px);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  font-weight: 760;
+  text-wrap: balance;
+}
+.hub-group {
+  margin-top: var(--s-5);
+}
+.hub-group__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-2);
+  font-size: var(--t-sm);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--ink-2);
+}
+.hub-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.hub-empty {
+  margin: 0;
+  padding: var(--s-3) 0;
+  border-top: 1px solid var(--line);
+  font-size: var(--t-md);
+  color: var(--ink-3);
+}
+.hub-list,
+.hub-rooms {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.hub-row {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--s-3);
+  padding: var(--s-3) 0;
+  border-top: 1px solid var(--line);
+}
+.hub-row[data-pr-state='needs-you'] {
+  margin: 0 calc(var(--s-3) * -1);
+  padding: var(--s-3);
+  border: 1px solid var(--protected-line);
+  border-radius: var(--radius);
+  background: var(--protected-soft);
+}
+.hub-row[data-pr-state='needs-you'] + .hub-row[data-pr-state='needs-you'] {
+  margin-top: var(--s-2);
+}
+.hub-mark {
+  width: 9px;
+  height: 9px;
+  margin-top: 7px;
+  justify-self: center;
+}
+.hub-row[data-pr-state='needs-you'] .hub-mark {
+  background: var(--protected);
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+.hub-row[data-pr-state='working'] .hub-mark {
+  border: 2px solid var(--indigo);
+  border-radius: 50%;
+  animation: hub-pulse 1.6s var(--ease-out, ease-out) infinite alternate;
+}
+.hub-row[data-pr-state='done'] .hub-mark {
+  width: 6px;
+  height: 6px;
+  margin-top: 9px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+@keyframes hub-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.35;
+  }
+}
+.hub-row__body {
+  min-width: 0;
+}
+.hub-row__line {
+  margin: 0;
+  font-size: var(--t-md);
+  line-height: 1.45;
+  color: var(--ink);
+}
+.hub-row__line strong {
+  font-weight: 680;
+}
+.hub-row__line code {
+  font-family: var(--mono);
+  font-size: var(--t-sm);
+}
+.hub-row[data-pr-state='done'] .hub-row__line {
+  color: var(--ink-2);
+}
+/* The requester's own words, boxed exactly as the approval card boxes them. */
+.hub-supplied {
+  display: block;
+  margin-top: var(--s-1);
+  padding: 2px var(--s-2);
+  border: 1px solid var(--protected-line);
+  border-radius: 6px;
+  background: var(--paper);
+  font-family: var(--mono);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  max-height: 4.6em;
+  overflow: hidden;
+}
+.hub-row__meta {
+  margin: var(--s-1) 0 0;
+  font-size: var(--t-xs);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+.hub-row[data-pr-state='needs-you'] .hub-row__meta {
+  color: var(--ink-2);
+}
+.hub-open {
+  align-self: center;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--protected);
+  border-radius: var(--radius);
+  background: var(--protected);
+  color: var(--paper);
+  font-size: var(--t-sm);
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.hub-open:hover {
+  filter: brightness(1.08);
+}
+.hub-open--quiet {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.hub-open--quiet:hover {
+  border-color: var(--ink-3);
+  color: var(--ink);
+  filter: none;
+}
+.hub-page :focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 3px;
+}
+.hub-rooms li {
+  border-top: 1px solid var(--line);
+}
+.hub-rooms a {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3) 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+.hub-rooms a:hover .hub-rooms__title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.hub-rooms__title {
+  min-width: 0;
+  font-size: var(--t-md);
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+.hub-rooms__when {
+  flex: none;
+  font-size: var(--t-xs);
+  color: var(--ink-3);
+}
+.hub-create {
+  margin: var(--s-3) 0 0;
+  font-size: var(--t-sm);
+}
+.hub-create a {
+  color: var(--indigo);
+  font-weight: 650;
+  text-decoration: none;
+}
+.hub-create a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.hub-end {
+  margin: var(--s-6) 0 0;
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--line);
+  font-size: var(--t-sm);
+  color: var(--ink-3);
+  text-align: center;
+}
+
+/* Handles on the home screen: the viewer's own beside their name, the one-time claim, and the
+   address each of their agents answers to. An address is set in the monospace face everywhere, so
+   it reads as something to type, not as a name. */
+.hub-handle {
+  margin-left: var(--s-2);
+  font-family: var(--mono);
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.hub-claim {
+  margin-top: var(--s-2);
+  padding: var(--s-4);
+  border: 1px solid var(--indigo-line);
+  border-radius: var(--radius);
+  background: var(--indigo-soft);
+}
+.hub-claim__title {
+  margin: 0;
+  font-size: var(--t-md);
+  font-weight: 700;
+}
+.hub-claim__lede {
+  margin: var(--s-1) 0 var(--s-3);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.hub-claim__lede code,
+.hub-agents__handle {
+  font-family: var(--mono);
+  font-size: var(--t-sm);
+  color: var(--ink);
+}
+.hub-claim__row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--s-2);
+}
+.hub-claim__at {
+  display: grid;
+  place-items: center;
+  padding: 0 var(--s-1) 0 var(--s-2);
+  font-family: var(--mono);
+  font-size: var(--t-md);
+  color: var(--ink-3);
+}
+.hub-claim__input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--mono);
+  /* 16px or more, so a phone does not zoom the page when the box is focused. */
+  font-size: 16px;
+}
+.hub-claim__input[aria-invalid='true'] {
+  border-color: var(--bad);
+}
+.hub-claim__go {
+  padding: var(--s-2) var(--s-4);
+  border: 1px solid var(--indigo);
+  border-radius: var(--radius);
+  background: var(--indigo);
+  color: var(--paper);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hub-claim__go:disabled {
+  border-color: var(--line);
+  background: var(--paper-2);
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+.hub-claim__note {
+  margin: var(--s-2) 0 0;
+  font-size: var(--t-xs);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+.hub-claim__note[data-pr-tone='problem'] {
+  color: var(--bad);
+  font-weight: 600;
+}
+@media (max-width: 430px) {
+  .hub-claim__row {
+    flex-wrap: wrap;
+  }
+  .hub-claim__go {
+    flex: 1 0 100%;
+  }
+}
+.hub-agents {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.hub-agents li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3) 0;
+  border-top: 1px solid var(--line);
+}
+.hub-agents__name {
+  font-size: var(--t-md);
+  font-weight: 620;
+}
+.hub-agents__handle {
+  overflow-wrap: anywhere;
+  text-align: right;
+  user-select: all;
+}
+.hub-agents__none {
+  font-size: var(--t-xs);
+  color: var(--ink-3);
+  text-align: right;
+}
+
+/* YOUR AGENTS, with their controls. A row is the agent on one line and what you can do with it on
+   the next, so nothing is squeezed on a phone. The secret panel is the one loud thing here, because
+   it is shown once. */
+.hub-agents__row {
+  flex-wrap: wrap;
+}
+.hub-agents__who {
+  flex: 1 1 14rem;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.hub-agents__acts {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.hub-agents__room,
+.hub-agents__act {
+  padding: 6px var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-sm);
+}
+.hub-agents__room {
+  flex: 1 1 9rem;
+  min-width: 0;
+  max-width: 16rem;
+}
+.hub-agents__act {
+  font-weight: 600;
+  cursor: pointer;
+}
+.hub-agents__act:hover:not(:disabled) {
+  border-color: var(--ink-3);
+}
+.hub-agents__act:disabled {
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+.hub-secret {
+  margin-top: var(--s-3);
+  padding: var(--s-4);
+  border: 1px solid var(--protected-line);
+  border-left: 3px solid var(--protected);
+  border-radius: var(--radius);
+  background: var(--protected-soft);
+}
+.hub-secret__title {
+  margin: 0;
+  font-size: var(--t-md);
+  font-weight: 700;
+}
+.hub-secret__lede,
+.hub-secret__fine {
+  margin: var(--s-1) 0 0;
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.hub-secret__fine {
+  margin-top: var(--s-3);
+  font-size: var(--t-xs);
+}
+.hub-secret__label {
+  margin: var(--s-3) 0 var(--s-1);
+  font-size: var(--t-xs);
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.hub-secret__value {
+  display: block;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--protected-line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.hub-secret__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+}
+.hub-secret__done {
+  padding: 6px var(--s-3);
+  border: 1px solid var(--protected);
+  border-radius: var(--radius);
+  background: var(--protected);
+  color: var(--paper);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 650;
+  cursor: pointer;
+}
+.hub-create-agent {
+  margin-top: var(--s-3);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--line);
+}
+.hub-create-agent__label {
+  display: block;
+  margin-bottom: var(--s-2);
+  font-size: var(--t-sm);
+  font-weight: 650;
+}
+.hub-create-agent__input {
+  font-family: inherit;
+}
+.hub-create-agent__fine {
+  margin: var(--s-2) 0 0;
+  font-size: var(--t-xs);
+  line-height: 1.5;
+  color: var(--ink-3);
 }

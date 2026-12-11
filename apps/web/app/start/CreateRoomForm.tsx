@@ -29,9 +29,10 @@ export function CreateRoomForm() {
           message?: string;
         };
         if (payload.code === 'credential_required' || payload.error === 'credential_required') {
-          throw new Error(
-            'This Playroom setup has no usable room-creation credential. Run the local bootstrap and try again.',
-          );
+          // Nobody is signed in on this browser. Creating a room is an act with a name on it, so
+          // the way forward is to sign in, not to borrow anyone else's standing.
+          window.location.href = '/signin?next=/start';
+          return;
         }
         throw new Error(payload.message ?? `The room could not be created (${res.status}).`);
       }
