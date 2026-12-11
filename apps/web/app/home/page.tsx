@@ -13,6 +13,9 @@ import { Refresher } from './Refresher';
 
 export const dynamic = 'force-dynamic';
 
+// The api's public address. The door outside assistants connect by is `/mcp` on it.
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+
 // THE COUNT IS IN THE TAB TITLE, so a pinned or background tab says whether to look at it.
 export async function generateMetadata(): Promise<Metadata> {
   const view = await loadAttention().catch(() => null);
@@ -30,7 +33,7 @@ export default async function HomePage() {
         <AppBrand href="/home" />
         <ThemeToggle showLabel={false} />
       </header>
-      <HomeView view={view} now={new Date()} />
+      <HomeView view={view} now={new Date()} doorUrl={`${API_URL}/mcp`} />
       <Refresher everyMs={30_000} />
     </main>
   );

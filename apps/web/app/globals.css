@@ -5146,3 +5146,130 @@ html[data-landing-theme='dark'] .system-action--primary {
   color: var(--ink-3);
   text-align: right;
 }
+
+/* YOUR AGENTS, with their controls. A row is the agent on one line and what you can do with it on
+   the next, so nothing is squeezed on a phone. The secret panel is the one loud thing here, because
+   it is shown once. */
+.hub-agents__row {
+  flex-wrap: wrap;
+}
+.hub-agents__who {
+  flex: 1 1 14rem;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.hub-agents__acts {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.hub-agents__room,
+.hub-agents__act {
+  padding: 6px var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-sm);
+}
+.hub-agents__room {
+  flex: 1 1 9rem;
+  min-width: 0;
+  max-width: 16rem;
+}
+.hub-agents__act {
+  font-weight: 600;
+  cursor: pointer;
+}
+.hub-agents__act:hover:not(:disabled) {
+  border-color: var(--ink-3);
+}
+.hub-agents__act:disabled {
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+.hub-secret {
+  margin-top: var(--s-3);
+  padding: var(--s-4);
+  border: 1px solid var(--protected-line);
+  border-left: 3px solid var(--protected);
+  border-radius: var(--radius);
+  background: var(--protected-soft);
+}
+.hub-secret__title {
+  margin: 0;
+  font-size: var(--t-md);
+  font-weight: 700;
+}
+.hub-secret__lede,
+.hub-secret__fine {
+  margin: var(--s-1) 0 0;
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.hub-secret__fine {
+  margin-top: var(--s-3);
+  font-size: var(--t-xs);
+}
+.hub-secret__label {
+  margin: var(--s-3) 0 var(--s-1);
+  font-size: var(--t-xs);
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.hub-secret__value {
+  display: block;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--protected-line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.hub-secret__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+}
+.hub-secret__done {
+  padding: 6px var(--s-3);
+  border: 1px solid var(--protected);
+  border-radius: var(--radius);
+  background: var(--protected);
+  color: var(--paper);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 650;
+  cursor: pointer;
+}
+.hub-create-agent {
+  margin-top: var(--s-3);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--line);
+}
+.hub-create-agent__label {
+  display: block;
+  margin-bottom: var(--s-2);
+  font-size: var(--t-sm);
+  font-weight: 650;
+}
+.hub-create-agent__input {
+  font-family: inherit;
+}
+.hub-create-agent__fine {
+  margin: var(--s-2) 0 0;
+  font-size: var(--t-xs);
+  line-height: 1.5;
+  color: var(--ink-3);
+}

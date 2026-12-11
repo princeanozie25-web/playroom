@@ -25,6 +25,7 @@ function view(over: Partial<AttentionView> = {}): AttentionView {
     can_claim_handle: false,
     handles: {},
     my_agents: [],
+    can_create_agents: false,
     names: { prince: 'Prince', 'claude-main': 'Claude', sol: 'Sol' },
     needs_you: [],
     working: [],
@@ -35,7 +36,9 @@ function view(over: Partial<AttentionView> = {}): AttentionView {
 }
 
 const render = (v: AttentionView): string =>
-  renderToStaticMarkup(createElement(HomeView, { view: v, now: NOW }));
+  renderToStaticMarkup(
+    createElement(HomeView, { view: v, now: NOW, doorUrl: 'https://api.example.test/mcp' }),
+  );
 
 describe('relativeTime', () => {
   it('speaks about the past and the future in plain words', () => {
@@ -176,7 +179,7 @@ describe('the home screen', () => {
             answered_at: at(130),
           },
         ],
-        rooms: [{ id: 'r', title: 'Room', last_activity: null }],
+        rooms: [{ id: 'r', title: 'Room', last_activity: null, owned: true }],
       }),
     );
     expect(html).toContain('<strong>Sol</strong> is replying');
@@ -203,8 +206,8 @@ describe('handles on the home screen', () => {
       view({
         handle: 'amara',
         my_agents: [
-          { id: 'a1', display_name: 'Scout', handle: 'amara/scout' },
-          { id: 'a2', display_name: 'Nameless', handle: null },
+          { id: 'a1', display_name: 'Scout', handle: 'amara/scout', owner_run: true },
+          { id: 'a2', display_name: 'Nameless', handle: null, owner_run: true },
         ],
       }),
     );
@@ -218,7 +221,8 @@ describe('handles on the home screen', () => {
     const html = render(
       view({
         can_claim_handle: true,
-        my_agents: [{ id: 'a1', display_name: 'Scout', handle: null }],
+        can_create_agents: true,
+        my_agents: [{ id: 'a1', display_name: 'Scout', handle: null, owner_run: true }],
       }),
     );
     expect(html).toContain('Claim your handle');
@@ -230,5 +234,50 @@ describe('handles on the home screen', () => {
     const html = render(view({ can_claim_handle: false, handle: null }));
     expect(html).not.toContain('Claim your handle');
     expect(html).not.toContain('hub-handle');
+  });
+});
+
+describe('your agents on the home screen', () => {
+  const agents = [
+    { id: 'hosted', display_name: 'Claude', handle: 'amara/claude', owner_run: false },
+    { id: 'ag-1', display_name: 'Scout', handle: 'amara/scout', owner_run: true },
+  ];
+
+  it('lets someone who can create agents make one, and says plainly what it can and cannot do', () => {
+    const html = render(view({ can_create_agents: true, handle: 'amara' }));
+    expect(html).toContain('Create an agent');
+    expect(html).toContain('It runs on your own assistant, not on Playroom.');
+    expect(html).toContain('It cannot take actions that need a badge yet.');
+  });
+
+  it('offers "add to room" only for rooms the viewer owns, and a new secret only for owner-run agents', () => {
+    const html = render(
+      view({
+        can_create_agents: true,
+        my_agents: agents,
+        rooms: [
+          { id: 'mine', title: 'My room', last_activity: null, owned: true },
+          { id: 'theirs', title: 'Their room', last_activity: null, owned: false },
+        ],
+      }),
+    );
+    expect(html).toContain('<option value="mine"');
+    expect(html).not.toContain('<option value="theirs"');
+    // Two agents, one "New secret": the hosted one has no secret to replace.
+    expect(html.match(/New secret/g)).toHaveLength(1);
+    expect(html.match(/Add to room/g)).toHaveLength(2);
+  });
+
+  it('shows no secret until one has just been issued, and never in the page it was rendered from', () => {
+    const html = render(view({ can_create_agents: true, my_agents: agents }));
+    expect(html).not.toContain('prm_');
+    expect(html).not.toContain('hub-secret');
+  });
+
+  it('shows someone who cannot create agents their agents, and no controls', () => {
+    const html = render(view({ can_create_agents: false, my_agents: agents }));
+    expect(html).toContain('@amara/scout');
+    expect(html).not.toContain('Create an agent');
+    expect(html).not.toContain('<button');
   });
 });

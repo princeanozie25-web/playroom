@@ -102,7 +102,17 @@ function systemPrompt(): { text: string; hash: string } {
 // activation boundary (§22a) — see `summonRuling`. Note what it rests on: `actor_id`
 // arrives unauthenticated from the wire, so this refuses an HONEST claim to be an
 // agent and nothing more. That is why it is not the only barrier.
+//
+// AND, SINCE PEOPLE CAN CREATE AGENTS, ITS MEMBER RECORD. The adapter-id test alone was sound
+// while every agent's member id WAS an adapter id. An agent a person creates has an id of its
+// own, and by that test its messages would have read as a person's — so a created agent could
+// have written `@someone` and woken them, which is the one thing no agent may do. The set below
+// holds the id of every member whose record says `agent`; it is refilled from the database
+// alongside the summon tokens, which happens before every ruling.
+const agentMemberIds = new Set<string>();
+
 export function isAgentActor(actorId: string): boolean {
+  if (agentMemberIds.has(actorId)) return true;
   try {
     getAdapterConfig(actorId);
     return true;
@@ -166,6 +176,7 @@ export function setRoomTokens(roomId: string, members: SummonableMember[]): void
   const table = new Map<string, string>();
   for (const m of members) {
     if (m.kind !== 'agent') continue;
+    agentMemberIds.add(m.id);
     table.set(`@${m.display_name.toLowerCase()}`, m.id);
     table.set(`@${m.id.toLowerCase()}`, m.id);
     // THE FULL HANDLE IS AN ADDRESS TOO: `@amara/scout`. Unlike a display name it cannot
@@ -203,6 +214,7 @@ export function setKnownMemberTokens(members: SummonableMember[]): void {
   const all = new Set<string>();
   for (const m of members) {
     if (m.kind !== 'agent') continue;
+    agentMemberIds.add(m.id);
     all.add(`@${m.display_name.toLowerCase()}`);
     all.add(`@${m.id.toLowerCase()}`);
     if (m.handle) all.add(`@${m.handle}`);
