@@ -334,7 +334,13 @@ describe('claims a closeout asserted by grep', () => {
       (f) =>
         (f.startsWith('apps/') || f.startsWith('packages/') || f.startsWith('prompts/')) &&
         !f.includes('.test.') &&
-        !f.startsWith('apps/web/app/dev/'),
+        !f.startsWith('apps/web/app/dev/') &&
+        // A FOURTH, for the same reason as the dev fixture: the front page's sample room is a
+        // made-up conversation, and one of its characters is called Sol. It is a script with no
+        // socket and no request, it routes nothing, and its cast is keyed by owner
+        // (`jerrysAgent`), never by a member id. Only this one file is excepted; the component
+        // that plays it is still in scope.
+        f !== 'apps/web/app/landing/sample-room.ts',
     );
     expect(matches(scope, /['"`]@(claude|sol)|['"`](claude-main|sol)['"`]|`@claude`/i)).toEqual([]);
   });

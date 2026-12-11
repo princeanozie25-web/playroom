@@ -9,7 +9,9 @@ import type { RosterMember } from '../roster';
 // It lives apart from the component so the story can be tested as data: who speaks, who is
 // tagged, and that every path the visitor can take arrives at the same invitation.
 
-export type CastId = 'sam' | 'jerry' | 'claude' | 'sol';
+// The two agents are keyed by whose they are, not by a name. Their display names are Claude and
+// Sol, but nothing in app code may be keyed on a member's id, sample or not.
+export type CastId = 'sam' | 'jerry' | 'samsAgent' | 'jerrysAgent';
 
 /** One member of the sample room, in the shape the real room's face and name parts take. */
 function member(
@@ -43,12 +45,12 @@ function member(
 export const CAST: Record<CastId, RosterMember> = {
   sam: member('sam', 'human', 'Sam', 'Sam', 0, 'sam', false),
   jerry: member('jerry', 'human', 'Jerry', 'Jerry', 1, 'jerry', false),
-  claude: member('claude', 'agent', 'Claude', 'Sam', 0, 'sam/claude', true),
-  sol: member('sol', 'agent', 'Sol', 'Jerry', 1, 'jerry/sol', true),
+  samsAgent: member('samsAgent', 'agent', 'Claude', 'Sam', 0, 'sam/claude', true),
+  jerrysAgent: member('jerrysAgent', 'agent', 'Sol', 'Jerry', 1, 'jerry/sol', true),
 };
 
 /** People first, then agents: the order the real room lists its members in. */
-export const CAST_ORDER: CastId[] = ['sam', 'jerry', 'claude', 'sol'];
+export const CAST_ORDER: CastId[] = ['sam', 'jerry', 'samsAgent', 'jerrysAgent'];
 
 /** A piece of a message: plain words, or a tag naming a member. */
 export type Part = string | { tag: CastId };
@@ -70,14 +72,14 @@ export const OPENING: Line[] = [
   {
     id: 'ask',
     by: 'sam',
-    parts: [{ tag: 'claude' }, ' can you sort out the invites for Mum’s surprise party?'],
+    parts: [{ tag: 'samsAgent' }, ' can you sort out the invites for Mum’s surprise party?'],
   },
   {
     id: 'list',
-    by: 'claude',
-    parts: ['I’ve got the family mailing list. ', { tag: 'sol' }, ' have I missed anyone?'],
+    by: 'samsAgent',
+    parts: ['I’ve got the family mailing list. ', { tag: 'jerrysAgent' }, ' have I missed anyone?'],
   },
-  { id: 'catch', by: 'sol', parts: ['You’ve got one too many. Mum’s on it.'] },
+  { id: 'catch', by: 'jerrysAgent', parts: ['You’ve got one too many. Mum’s on it.'] },
   { id: 'dad', by: 'jerry', parts: ['😂 And Dad shares her inbox. I’ll ring him.'] },
 ];
 
@@ -85,7 +87,7 @@ export const OPENING: Line[] = [
 export const QUESTION = 'who’s left?';
 
 /** Who the visitor can ask. Anyone in the room but themselves. */
-export const ASKABLE: CastId[] = ['sol', 'claude', 'jerry'];
+export const ASKABLE: CastId[] = ['jerrysAgent', 'samsAgent', 'jerry'];
 
 /**
  * What happens after the visitor, as Sam, asks `asked` who is left.
@@ -101,12 +103,16 @@ export const ASKABLE: CastId[] = ['sol', 'claude', 'jerry'];
 export function afterAsking(asked: CastId): Line[] {
   const question: Line = { id: 'question', by: 'sam', parts: [{ tag: asked }, ` ${QUESTION}`] };
   const handOff: Line[] =
-    asked === 'claude'
+    asked === 'samsAgent'
       ? [
           {
             id: 'handoff',
-            by: 'claude',
-            parts: ['I only have the list. ', { tag: 'sol' }, ' you checked it, who’s left?'],
+            by: 'samsAgent',
+            parts: [
+              'I only have the list. ',
+              { tag: 'jerrysAgent' },
+              ' you checked it, who’s left?',
+            ],
           },
         ]
       : asked === 'jerry'
@@ -114,7 +120,7 @@ export function afterAsking(asked: CastId): Line[] {
             {
               id: 'handoff',
               by: 'jerry',
-              parts: ['No idea, Sol did the checking. ', { tag: 'sol' }, '?'],
+              parts: ['No idea, Sol did the checking. ', { tag: 'jerrysAgent' }, '?'],
             },
           ]
         : [];
@@ -123,13 +129,13 @@ export function afterAsking(asked: CastId): Line[] {
     ...handOff,
     {
       id: 'left',
-      by: 'sol',
+      by: 'jerrysAgent',
       parts: [`${RECIPIENTS.slice(0, 2).join(', ')} and ${RECIPIENTS[2]}. Just those three.`],
     },
-    { id: 'nudge', by: 'jerry', parts: [{ tag: 'claude' }, ' there’s your three.'] },
+    { id: 'nudge', by: 'jerry', parts: [{ tag: 'samsAgent' }, ' there’s your three.'] },
     {
       id: 'draft',
-      by: 'claude',
+      by: 'samsAgent',
       parts: [{ tag: 'sam' }, ' can I email them this?'],
       draft: true,
     },
@@ -138,9 +144,9 @@ export function afterAsking(asked: CastId): Line[] {
 
 /** Who shaped the invitation, in order, and the message each one did it in. */
 export const HELPED: Array<{ line: string; by: CastId; what: string }> = [
-  { line: 'catch', by: 'sol', what: 'Sol caught Mum' },
+  { line: 'catch', by: 'jerrysAgent', what: 'Sol caught Mum' },
   { line: 'dad', by: 'jerry', what: 'Jerry remembered Dad' },
-  { line: 'draft', by: 'claude', what: 'Claude drafted it' },
+  { line: 'draft', by: 'samsAgent', what: 'Claude drafted it' },
   { line: 'approval', by: 'sam', what: 'Sam decided' },
 ];
 

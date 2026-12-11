@@ -25,33 +25,33 @@ describe('the opening exchange', () => {
   it('has one person’s agent ask another person’s agent, and that agent catch the mistake', () => {
     const [ask, list, caught, dad] = OPENING;
     expect(ask.by).toBe('sam');
-    expect(tagsIn(ask)).toEqual(['claude']);
+    expect(tagsIn(ask)).toEqual(['samsAgent']);
     // Sam's agent tags JERRY's agent: the cross-owner tag is the whole point.
-    expect(list.by).toBe('claude');
-    expect(tagsIn(list)).toEqual(['sol']);
-    expect(CAST.claude.principal_name).toBe('Sam');
-    expect(CAST.sol.principal_name).toBe('Jerry');
-    expect(caught.by).toBe('sol');
+    expect(list.by).toBe('samsAgent');
+    expect(tagsIn(list)).toEqual(['jerrysAgent']);
+    expect(CAST.samsAgent.principal_name).toBe('Sam');
+    expect(CAST.jerrysAgent.principal_name).toBe('Jerry');
+    expect(caught.by).toBe('jerrysAgent');
     expect(caught.parts.join('')).toContain('Mum’s on it');
     expect(dad.by).toBe('jerry');
   });
 
   it('gives a person and their agent one colour, and different owners different colours', () => {
-    expect(CAST.sam.accent).toBe(CAST.claude.accent);
-    expect(CAST.jerry.accent).toBe(CAST.sol.accent);
+    expect(CAST.sam.accent).toBe(CAST.samsAgent.accent);
+    expect(CAST.jerry.accent).toBe(CAST.jerrysAgent.accent);
     expect(CAST.sam.accent).not.toBe(CAST.jerry.accent);
   });
 
   it('writes an agent’s tag under its owner’s', () => {
-    expect(tagOf('claude')).toBe('@sam/claude');
-    expect(tagOf('sol')).toBe('@jerry/sol');
+    expect(tagOf('samsAgent')).toBe('@sam/claude');
+    expect(tagOf('jerrysAgent')).toBe('@jerry/sol');
     expect(tagOf('jerry')).toBe('@jerry');
   });
 });
 
 describe('the visitor’s turn', () => {
   it('lets the visitor ask anyone in the room but themselves', () => {
-    expect([...ASKABLE].sort()).toEqual(['claude', 'jerry', 'sol']);
+    expect([...ASKABLE].sort()).toEqual(['jerry', 'jerrysAgent', 'samsAgent']);
   });
 
   it.each(ASKABLE)('asking %s ends on the same draft, with the answer coming from Sol', (asked) => {
@@ -59,7 +59,7 @@ describe('the visitor’s turn', () => {
     expect(lines[0].by).toBe('sam');
     expect(tagsIn(lines[0])).toEqual([asked]);
     const left = lines.find((l) => l.id === 'left') as Line;
-    expect(left.by).toBe('sol');
+    expect(left.by).toBe('jerrysAgent');
     expect(left.parts.join('')).toContain(
       `${RECIPIENTS[0]}, ${RECIPIENTS[1]} and ${RECIPIENTS[2]}`,
     );
@@ -67,23 +67,23 @@ describe('the visitor’s turn', () => {
     expect(tagsIn(left)).toEqual([]);
     const nudge = lines.find((l) => l.id === 'nudge') as Line;
     expect(CAST[nudge.by].kind).toBe('human');
-    expect(tagsIn(nudge)).toEqual(['claude']);
+    expect(tagsIn(nudge)).toEqual(['samsAgent']);
     const last = lines.at(-1) as Line;
     expect(last.draft).toBe(true);
-    expect(last.by).toBe('claude');
+    expect(last.by).toBe('samsAgent');
     // The request to send is addressed to the person who has to approve it.
     expect(tagsIn(last)).toEqual(['sam']);
   });
 
   it('answers differently depending on who was asked', () => {
-    expect(afterAsking('sol').some((l) => l.id === 'handoff')).toBe(false);
-    const viaClaude = afterAsking('claude').find((l) => l.id === 'handoff') as Line;
+    expect(afterAsking('jerrysAgent').some((l) => l.id === 'handoff')).toBe(false);
+    const viaClaude = afterAsking('samsAgent').find((l) => l.id === 'handoff') as Line;
     const viaJerry = afterAsking('jerry').find((l) => l.id === 'handoff') as Line;
-    expect(viaClaude.by).toBe('claude');
+    expect(viaClaude.by).toBe('samsAgent');
     expect(viaJerry.by).toBe('jerry');
     // Whoever is asked first hands the question to the member who knows.
-    expect(tagsIn(viaClaude)).toEqual(['sol']);
-    expect(tagsIn(viaJerry)).toEqual(['sol']);
+    expect(tagsIn(viaClaude)).toEqual(['jerrysAgent']);
+    expect(tagsIn(viaJerry)).toEqual(['jerrysAgent']);
   });
 
   it('only ever has an agent wake an agent the way the product allows', () => {
@@ -95,12 +95,14 @@ describe('the visitor’s turn', () => {
         if (CAST[line.by].kind !== 'agent') return;
         const wakes = tagsIn(line).filter((t) => CAST[t as keyof typeof CAST].kind === 'agent');
         if (wakes.length === 0) return;
-        expect(line.by, 'only Claude holds a badge that lets it bring an agent in').toBe('claude');
-        expect(wakes).toEqual(['sol']);
+        expect(line.by, 'only Claude holds a badge that lets it bring an agent in').toBe(
+          'samsAgent',
+        );
+        expect(wakes).toEqual(['jerrysAgent']);
         // And the line before it is a person tagging Claude: one step, not a chain.
         const before = all[i - 1];
         expect(CAST[before.by].kind).toBe('human');
-        expect(tagsIn(before)).toContain('claude');
+        expect(tagsIn(before)).toContain('samsAgent');
       });
     }
   });
@@ -108,10 +110,10 @@ describe('the visitor’s turn', () => {
 
 describe('who helped', () => {
   it('credits all four members, each on the message where they did the thing', () => {
-    expect(HELPED.map((h) => h.by)).toEqual(['sol', 'jerry', 'claude', 'sam']);
+    expect(HELPED.map((h) => h.by)).toEqual(['jerrysAgent', 'jerry', 'samsAgent', 'sam']);
     expect(HELPED.map((h) => h.line)).toEqual(['catch', 'dad', 'draft', 'approval']);
     // Claude is credited on the draft, not on an earlier line where nothing had been drafted yet.
-    const story = [...OPENING, ...afterAsking('sol')];
+    const story = [...OPENING, ...afterAsking('jerrysAgent')];
     for (const h of HELPED.slice(0, 3)) {
       expect(story.find((l) => l.id === h.line)?.by).toBe(h.by);
     }
