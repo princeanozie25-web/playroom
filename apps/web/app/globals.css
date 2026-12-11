@@ -5021,3 +5021,128 @@ html[data-landing-theme='dark'] .system-action--primary {
   color: var(--ink-3);
   text-align: center;
 }
+
+/* Handles on the home screen: the viewer's own beside their name, the one-time claim, and the
+   address each of their agents answers to. An address is set in the monospace face everywhere, so
+   it reads as something to type, not as a name. */
+.hub-handle {
+  margin-left: var(--s-2);
+  font-family: var(--mono);
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.hub-claim {
+  margin-top: var(--s-2);
+  padding: var(--s-4);
+  border: 1px solid var(--indigo-line);
+  border-radius: var(--radius);
+  background: var(--indigo-soft);
+}
+.hub-claim__title {
+  margin: 0;
+  font-size: var(--t-md);
+  font-weight: 700;
+}
+.hub-claim__lede {
+  margin: var(--s-1) 0 var(--s-3);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.hub-claim__lede code,
+.hub-agents__handle {
+  font-family: var(--mono);
+  font-size: var(--t-sm);
+  color: var(--ink);
+}
+.hub-claim__row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--s-2);
+}
+.hub-claim__at {
+  display: grid;
+  place-items: center;
+  padding: 0 var(--s-1) 0 var(--s-2);
+  font-family: var(--mono);
+  font-size: var(--t-md);
+  color: var(--ink-3);
+}
+.hub-claim__input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--mono);
+  /* 16px or more, so a phone does not zoom the page when the box is focused. */
+  font-size: 16px;
+}
+.hub-claim__input[aria-invalid='true'] {
+  border-color: var(--bad);
+}
+.hub-claim__go {
+  padding: var(--s-2) var(--s-4);
+  border: 1px solid var(--indigo);
+  border-radius: var(--radius);
+  background: var(--indigo);
+  color: var(--paper);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hub-claim__go:disabled {
+  border-color: var(--line);
+  background: var(--paper-2);
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+.hub-claim__note {
+  margin: var(--s-2) 0 0;
+  font-size: var(--t-xs);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+.hub-claim__note[data-pr-tone='problem'] {
+  color: var(--bad);
+  font-weight: 600;
+}
+@media (max-width: 430px) {
+  .hub-claim__row {
+    flex-wrap: wrap;
+  }
+  .hub-claim__go {
+    flex: 1 0 100%;
+  }
+}
+.hub-agents {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.hub-agents li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3) 0;
+  border-top: 1px solid var(--line);
+}
+.hub-agents__name {
+  font-size: var(--t-md);
+  font-weight: 620;
+}
+.hub-agents__handle {
+  overflow-wrap: anywhere;
+  text-align: right;
+  user-select: all;
+}
+.hub-agents__none {
+  font-size: var(--t-xs);
+  color: var(--ink-3);
+  text-align: right;
+}

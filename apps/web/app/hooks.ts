@@ -74,6 +74,10 @@ export const HOOK = {
   hubWorking: 'hub-working',
   /** The group of decisions answered in the last day. */
   hubDone: 'hub-done',
+  /** The viewer's own handle, beside their name. */
+  hubHandle: 'hub-handle',
+  /** The viewer's agents and the address each answers to. */
+  hubAgents: 'hub-agents',
   /** The viewer's rooms. */
   hubRooms: 'hub-rooms',
   /** The line that says the screen has ended. */

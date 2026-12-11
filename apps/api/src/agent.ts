@@ -151,6 +151,8 @@ export interface SummonableMember {
   id: string;
   display_name: string;
   kind: 'human' | 'agent';
+  /** The agent's full handle (`owner/agent`), when its owner has claimed one. */
+  handle?: string | null;
 }
 
 /**
@@ -166,6 +168,10 @@ export function setRoomTokens(roomId: string, members: SummonableMember[]): void
     if (m.kind !== 'agent') continue;
     table.set(`@${m.display_name.toLowerCase()}`, m.id);
     table.set(`@${m.id.toLowerCase()}`, m.id);
+    // THE FULL HANDLE IS AN ADDRESS TOO: `@amara/scout`. Unlike a display name it cannot
+    // collide with another owner's agent, so it is the one form that means the same agent in
+    // every room.
+    if (m.handle) table.set(`@${m.handle}`, m.id);
   }
   roomTokens.set(roomId, table);
 }
@@ -199,6 +205,7 @@ export function setKnownMemberTokens(members: SummonableMember[]): void {
     if (m.kind !== 'agent') continue;
     all.add(`@${m.display_name.toLowerCase()}`);
     all.add(`@${m.id.toLowerCase()}`);
+    if (m.handle) all.add(`@${m.handle}`);
   }
   knownMemberTokens = all;
 }
@@ -259,10 +266,22 @@ const MODEL_GENERATED_EVENT_TYPES: ReadonlySet<string> = new Set([
  * (a connected/pull member) that it was mentioned — agrees, token for token, with what WOULD have
  * addressed it, rather than maintaining a second tokenizer that could drift from this one.
  */
+/** `@owner/agent`: one address, written in full. */
+const FULL_HANDLE_TAG = /^@[a-z0-9-]+\/[a-z0-9-]+$/;
+
 export function addressTokens(text: string): string[] {
   const out: string[] = [];
-  for (const word of text.toLowerCase().split(/[^a-z0-9@_-]+/)) {
-    if (word.length >= 2 && word.startsWith('@')) out.push(word);
+  // `/` no longer ends a word outright, so `@amara/scout` can arrive as ONE address. A chunk is
+  // kept whole only when it has exactly that shape; anything else is cut at its slashes and
+  // read the way it always was, so `see/@sol` still names `@sol`.
+  for (const chunk of text.toLowerCase().split(/[^a-z0-9@_/-]+/)) {
+    if (FULL_HANDLE_TAG.test(chunk)) {
+      out.push(chunk);
+      continue;
+    }
+    for (const word of chunk.split('/')) {
+      if (word.length >= 2 && word.startsWith('@')) out.push(word);
+    }
   }
   return out;
 }
@@ -353,7 +372,14 @@ export function summonRuling(event: ServerEvent): SummonRuling {
   const members: string[] = [];
   const unknown: string[] = [];
   const elsewhere: string[] = [];
-  for (const word of addressTokens(text)) {
+  for (const written of addressTokens(text)) {
+    // `@claude/sol` used to read as `@claude` followed by a stray word, and it still must when
+    // no agent holds that full handle here: the part before the slash is tried as the plain
+    // tag it always was. A full handle that IS known, here or elsewhere, is never cut down.
+    const word =
+      written.includes('/') && !table.has(written) && !knownMemberTokens.has(written)
+        ? written.slice(0, written.indexOf('/'))
+        : written;
     const id = table.get(word);
     if (id) {
       if (!members.includes(id)) members.push(id);

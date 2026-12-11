@@ -15,6 +15,10 @@ const ago = (minutes: number): string => new Date(NOW.getTime() - minutes * 60_0
 
 const FIXTURE: AttentionView = {
   member_id: 'prince',
+  handle: 'prince',
+  can_claim_handle: false,
+  handles: { prince: 'prince', 'claude-main': 'prince/claude', sol: 'jerry/sol' },
+  my_agents: [{ id: 'claude-main', display_name: 'Claude', handle: 'prince/claude' }],
   names: { prince: 'Prince', 'claude-main': 'Claude', sol: 'Sol', jerry: 'Jerry' },
   needs_you: [
     {
@@ -87,6 +91,10 @@ const FIXTURE: AttentionView = {
 
 const EMPTY: AttentionView = {
   member_id: 'prince',
+  handle: null,
+  can_claim_handle: true,
+  handles: {},
+  my_agents: [{ id: 'claude-main', display_name: 'Claude', handle: null }],
   names: { prince: 'Prince' },
   needs_you: [],
   working: [],

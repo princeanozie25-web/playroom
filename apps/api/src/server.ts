@@ -13,6 +13,9 @@ import {
   ServerErrorFrame,
   ERROR_ROOM_NOT_FOUND,
   ERROR_ACTION_MALFORMED,
+  ERROR_HANDLE_ALREADY_CLAIMED,
+  ERROR_HANDLE_NOT_ALLOWED,
+  ERROR_HANDLE_TAKEN,
   ERROR_MESSAGE_TOO_LARGE,
   ACTION_NAME_MAX_CHARS,
   ACTION_RESOURCE_MAX_CHARS,
@@ -71,6 +74,7 @@ import {
 } from './oauth.js';
 import { warmUp } from './warmup.js';
 import { attentionFor } from './attention.js';
+import { claimHandle } from './handles.js';
 import { MessageSizeError } from './commands/postMessage.js';
 import { makeScrubStream } from './scrub.js';
 import {
@@ -1554,6 +1558,53 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
         return credentialRefusal('credential_invalid', undefined);
       }
       return holder;
+    });
+
+    // POST /handle { handle } → claim the caller's handle, once.
+    //
+    // A person's address, and with it the address of every agent they own (`amara` makes
+    // `amara/scout`). The rules and the reasons are in handles.ts. Rate limited per credential:
+    // each attempt is a question about which names are taken.
+    fastify.post('/handle', async (req, reply) => {
+      const auth = await authenticate(db(), bearerToken(req));
+      if (!auth.ok) {
+        reply.code(401);
+        return credentialRefusal(auth.failure, undefined);
+      }
+      if (actionThrottled(`handle:${auth.auth.credential_id}`)) {
+        reply.code(429);
+        return {
+          type: 'error',
+          code: 'action_throttled',
+          message: 'too many requests — slow down',
+        };
+      }
+      const wanted = ((req.body ?? {}) as { handle?: unknown }).handle;
+      const result = await claimHandle(
+        db(),
+        auth.auth.member_id,
+        typeof wanted === 'string' ? wanted : '',
+      );
+      if (!result.ok) {
+        const code = result.refusal.code;
+        reply.code(
+          code === ERROR_HANDLE_TAKEN || code === ERROR_HANDLE_ALREADY_CLAIMED
+            ? 409
+            : code === ERROR_HANDLE_NOT_ALLOWED
+              ? 403
+              : 400,
+        );
+        return { type: 'error', code, message: result.refusal.message };
+      }
+      // The new addresses are tags from this moment: the cross-room table is rebuilt now, and
+      // each room's own table is rebuilt on its next message, as it always is.
+      setKnownMemberTokens(await listMembers(db()));
+      app.log.info(
+        { member: auth.auth.member_id, handle: result.handle, agents: result.agents.length },
+        'handle claimed',
+      );
+      reply.code(201);
+      return { handle: result.handle, agents: result.agents };
     });
 
     // GET /attention → what needs the caller, what is working and what is done, across their rooms.

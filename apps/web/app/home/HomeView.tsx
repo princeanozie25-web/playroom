@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { headline, relativeTime, type AttentionView, type NeedsYouItem } from '../attention';
 import { visibleText } from '../decision-view';
 import { HOOK, pr } from '../hooks';
+import { ClaimHandle } from './ClaimHandle';
 
 // THE HOME SCREEN: NEEDS YOU, WORKING, DONE.
 //
@@ -55,11 +56,22 @@ export function HomeView({ view, now }: { view: AttentionView; now: Date }) {
   return (
     <div className="hub" {...pr(HOOK.hub)}>
       <header className="hub-head">
-        <p className="hub-kicker">{name(view, view.member_id)}</p>
+        <p className="hub-kicker">
+          {name(view, view.member_id)}
+          {view.handle && (
+            <span className="hub-handle" {...pr(HOOK.hubHandle)}>
+              @{view.handle}
+            </span>
+          )}
+        </p>
         <h1 className="hub-title" {...pr(HOOK.hubHeadline)}>
           {headline(waiting)}
         </h1>
       </header>
+
+      {/* ONE-TIME, AND ONLY FOR SOMEONE WHO CAN: a person with a standing identity and no handle
+          yet. Once claimed it never appears again. */}
+      {view.can_claim_handle && <ClaimHandle agents={view.my_agents} />}
 
       <section className="hub-group" aria-labelledby="hub-needs" {...pr(HOOK.hubNeedsYou)}>
         <h2 id="hub-needs" className="hub-group__title">
@@ -149,6 +161,30 @@ export function HomeView({ view, now }: { view: AttentionView; now: Date }) {
           </ul>
         )}
       </section>
+
+      {view.my_agents.length > 0 && (
+        <section className="hub-group" aria-labelledby="hub-agents" {...pr(HOOK.hubAgents)}>
+          <h2 id="hub-agents" className="hub-group__title">
+            Your agents <span className="hub-count">{view.my_agents.length}</span>
+          </h2>
+          <ul className="hub-agents">
+            {view.my_agents.map((agent) => (
+              <li key={agent.id}>
+                <span className="hub-agents__name">{agent.display_name}</span>
+                {agent.handle ? (
+                  <code className="hub-agents__handle">@{agent.handle}</code>
+                ) : (
+                  <span className="hub-agents__none">
+                    {view.can_claim_handle
+                      ? 'gets an address when you claim your handle'
+                      : 'no address yet'}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="hub-group" aria-labelledby="hub-rooms" {...pr(HOOK.hubRooms)}>
         <h2 id="hub-rooms" className="hub-group__title">

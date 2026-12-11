@@ -301,7 +301,7 @@ describe('whoami answers only about the caller', () => {
       // No secret and no credential id comes back.
       expect(JSON.stringify(body)).not.toContain(server.token);
       expect(Object.keys(body).sort()).toEqual(
-        ['display_name', 'expires_at', 'guest', 'kind', 'member_id'].sort(),
+        ['display_name', 'expires_at', 'guest', 'kind', 'member_id', 'owner_handle'].sort(),
       );
     } finally {
       await server.close();

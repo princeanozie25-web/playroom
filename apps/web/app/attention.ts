@@ -48,6 +48,14 @@ export interface RoomItem {
 
 export interface AttentionView {
   member_id: string;
+  /** The viewer's own handle, or null if they have not claimed one. */
+  handle: string | null;
+  /** Whether the viewer may claim one now. */
+  can_claim_handle: boolean;
+  /** Full handles of the members this view mentions, by member id. */
+  handles: Record<string, string>;
+  /** The viewer's own agents and the address each answers to. */
+  my_agents: Array<{ id: string; display_name: string; handle: string | null }>;
   names: Record<string, string>;
   needs_you: NeedsYouItem[];
   working: WorkingItem[];
