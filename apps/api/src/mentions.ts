@@ -127,6 +127,65 @@ export async function pendingTagsForMember(
   return out;
 }
 
+/**
+ * CLAIM tags before answering them, so one tag gets one answer from one agent.
+ *
+ * A reply used to be posted first and the tag marked afterwards. Two copies of the same assistant,
+ * or one that crashed after posting and tried again, could each post an answer to the same tag.
+ * The claim is the primary-key insert: whoever inserts the row answers, and anyone else gets none
+ * back. Returns the seqs this call claimed. A seq the room has not reached yet is ignored, so a
+ * claim cannot pre-empt a tag that has not been written.
+ */
+export async function claimTags(
+  pool: Pool,
+  memberId: string,
+  roomId: string,
+  seqs: number[],
+): Promise<number[]> {
+  const wanted = [...new Set(seqs)]
+    .filter((n) => Number.isSafeInteger(n) && n > 0)
+    .slice(0, TAG_ACK_MAX);
+  if (wanted.length === 0) return [];
+  const { rows } = await pool.query<{ seq: string }>(
+    `INSERT INTO tag_acks (member_id, room_id, seq, via_seq)
+     SELECT $1, $2, s, NULL FROM unnest($3::bigint[]) AS s
+      WHERE s <= (SELECT COALESCE(MAX(seq), 0) FROM events WHERE room_id = $2)
+     ON CONFLICT (member_id, room_id, seq) DO NOTHING
+     RETURNING seq`,
+    [memberId, roomId, wanted],
+  );
+  return rows.map((r) => Number(r.seq));
+}
+
+/** Record which reply answered the tags a call claimed. */
+export async function settleClaim(
+  pool: Pool,
+  memberId: string,
+  roomId: string,
+  seqs: number[],
+  viaSeq: number,
+): Promise<void> {
+  await pool.query(
+    `UPDATE tag_acks SET via_seq = $4
+      WHERE member_id = $1 AND room_id = $2 AND seq = ANY($3::bigint[]) AND via_seq IS NULL`,
+    [memberId, roomId, seqs, viaSeq],
+  );
+}
+
+/** Give a claim back when the reply it was for could not be posted. */
+export async function releaseClaim(
+  pool: Pool,
+  memberId: string,
+  roomId: string,
+  seqs: number[],
+): Promise<void> {
+  await pool.query(
+    `DELETE FROM tag_acks
+      WHERE member_id = $1 AND room_id = $2 AND seq = ANY($3::bigint[]) AND via_seq IS NULL`,
+    [memberId, roomId, seqs],
+  );
+}
+
 /** The most tags one call may acknowledge. A list longer than this is a mistake, not a backlog. */
 export const TAG_ACK_MAX = 50;
 

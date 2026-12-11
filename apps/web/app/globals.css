@@ -5048,3 +5048,13 @@ html[data-landing-theme='dark'] .meet {
 .tag-option__owner {
   font-size: 0.92em;
 }
+
+/* DARK THEME, THE MESSAGE BOX. A Send button with nothing to send took the dark theme's dark label
+   and drew it on a dark button, so it read as a blank. The field's edge was also too close to the
+   dock behind it to see where to type. */
+html[data-landing-theme='dark'] .composer button:disabled {
+  color: var(--ink-3);
+}
+html[data-landing-theme='dark'] .composer textarea {
+  border-color: var(--indigo-line);
+}
