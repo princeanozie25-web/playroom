@@ -4,18 +4,22 @@
 
 :root {
   /* palette */
-  --indigo: #4338ca;
-  --indigo-soft: #eef2ff;
-  --indigo-line: #c7d2fe;
-  --ink: #0f172a;
-  --ink-2: #475569;
+  /* THE ACTION COLOUR IS INK. These three were an indigo, and the whole product read as white and
+     purple (or black and purple). The interface is now warm neutrals: a button is ink on paper,
+     and colour is left to the people and agents in a room, who each have their own. The names
+     are kept because a hundred rules read them; the values are what changed. */
+  --indigo: #1c1b19;
+  --indigo-soft: #efece5;
+  --indigo-line: #d6d1c6;
+  --ink: #1c1b19;
+  --ink-2: #55524c;
   /* The quietest TEXT ink. Darkened from #94a3b8 in SHELL-B1: at 2.6:1 on white the ambient tier
      (meters, kickers, hashes, budgets) failed design.md's own 4.5:1 floor — quiet must still be
      readable. #64748b is 4.8:1: the density gradient survives, the words stop being decoration. */
-  --ink-3: #64748b;
-  --paper: #ffffff;
-  --paper-2: #f8fafc;
-  --line: #e2e8f0;
+  --ink-3: #6b6862;
+  --paper: #fffdf9;
+  --paper-2: #f6f2ea;
+  --line: #e2ddd2;
 
   /* ── PRINCIPAL ACCENTS ──────────────────────────────────────────────────
      One accent per principal, assigned by the principal's INDEX in adapters.yaml.
@@ -33,17 +37,21 @@
 
      Colour is never the only channel. Shape and fill distinguish human from agent
      (see .chip-marker), so this palette is redundant encoding, not load-bearing. */
-  --p0: #4338ca; /* indigo 245 — also the deck's anchor, so the first principal matches it */
-  --p1: #0e7490; /* cyan 192 */
-  --p2: #a21caf; /* fuchsia 295 */
+  /* RE-CUT WITHOUT PURPLE. The first two are a cool and a warm, so the two owners most often in a
+     room together are told apart at a glance: teal and clay. Clay (22) sits near --warn (28); it
+     is second, never first, and a member accent is a face, a name and a tag while --warn is a
+     tinted block with words in it, so the two do not read as one another. */
+  --p0: #0f766e; /* teal 175 */
+  --p1: #b8450b; /* clay 22 */
+  --p2: #1d5fb8; /* blue 214 */
   --p3: #be185d; /* rose 336 */
-  --p0-soft: #eef2ff;
-  --p1-soft: #ecfeff;
-  --p2-soft: #fdf4ff;
+  --p0-soft: #e6f6f3;
+  --p1-soft: #fdf0e4;
+  --p2-soft: #e9f1fd;
   --p3-soft: #fff1f2;
-  --p0-line: #c7d2fe;
-  --p1-line: #a5f3fc;
-  --p2-line: #f5d0fe;
+  --p0-line: #a7dcd3;
+  --p1-line: #f2c6a2;
+  --p2-line: #b9d2f3;
   --p3-line: #fecdd3;
 
   /* state — connected / reconnecting / refused */
@@ -109,7 +117,7 @@
 /* In dark mode --indigo is a pale blue that can wash out against dark surfaces; brighten the ring so a
    keyboard user never loses their place. Applies to both dark scopes (the app shell and the landing). */
 html[data-landing-theme='dark'] :focus-visible {
-  outline-color: #d5d7ff;
+  outline-color: #f2efe9;
 }
 
 html,
@@ -1052,26 +1060,27 @@ body {
   padding: var(--s-4);
 }
 .public-entry {
-  --entry-blue: #3157d5;
+  --entry-blue: #1c1b19;
   --indigo: var(--entry-blue);
-  --indigo-soft: #e8edff;
+  --indigo-soft: #efece5;
   min-height: 100dvh;
-  background: #f6f4ef;
+  background: #faf7f2;
   color: var(--ink);
 }
 html[data-landing-theme='dark'] .public-entry {
-  --indigo: #9699ff;
-  --indigo-soft: #161735;
-  --ink: #ededed;
-  --ink-2: #b4b4b4;
-  --ink-3: #929292;
-  --paper: #101010;
-  --paper-2: #000;
-  --line: rgba(255, 255, 255, 0.16);
+  --entry-blue: #f2efe9;
+  --indigo: #f2efe9;
+  --indigo-soft: #26241f;
+  --ink: #f2efe9;
+  --ink-2: #bdb9b1;
+  --ink-3: #9a968e;
+  --paper: #1b1a18;
+  --paper-2: #121110;
+  --line: rgba(255, 255, 255, 0.14);
   /* One dark refused/blocked pair, shared with the authenticated shell (was #ff8686 / #210b0b here). */
   --bad: #ff8585;
   --bad-soft: #280d0d;
-  background: #000;
+  background: #121110;
 }
 .entry-shell {
   width: min(100%, 32rem);
@@ -1163,7 +1172,7 @@ html[data-landing-theme='dark'] .public-entry {
   border: 0;
   border-radius: var(--radius);
   background: var(--entry-blue);
-  color: #fff;
+  color: var(--paper);
   cursor: pointer;
   font: inherit;
   font-size: 16px;
@@ -1518,7 +1527,7 @@ html[data-landing-theme='dark'] .public-entry {
   border: 0;
   border-radius: 6px;
   background: var(--entry-blue);
-  color: #fff;
+  color: var(--paper);
   cursor: pointer;
 }
 .join-submit:disabled {
@@ -2104,8 +2113,8 @@ html[data-landing-theme='dark'] .public-entry {
   --protected: #92400e;
   --protected-soft: #fff1df;
   --protected-line: #e3b16f;
-  --receipt: #7652ae;
-  --receipt-soft: #f1eafa;
+  --receipt: #4a4741;
+  --receipt-soft: #f0ede6;
   --app-shadow: 0 18px 50px rgb(37 35 30 / 8%);
 }
 
@@ -2115,15 +2124,15 @@ html[data-landing-theme='light'] {
 
 html[data-landing-theme='dark'] {
   color-scheme: dark;
-  --indigo: #9699ff;
-  --indigo-soft: #181936;
-  --indigo-line: #3b3e72;
-  --ink: #f0f0ee;
-  --ink-2: #b6b7b3;
-  --ink-3: #939590;
-  --paper: #111211;
-  --paper-2: #080908;
-  --line: #2b2d2b;
+  --indigo: #f2efe9;
+  --indigo-soft: #26241f;
+  --indigo-line: #45413a;
+  --ink: #f2efe9;
+  --ink-2: #bdb9b1;
+  --ink-3: #9a968e;
+  --paper: #171614;
+  --paper-2: #0f0e0d;
+  --line: #312e2a;
   --ok: #57ce8f;
   --ok-soft: #0a2115;
   --warn: #f1ad4e;
@@ -2134,19 +2143,19 @@ html[data-landing-theme='dark'] {
   --protected: #f1ad4e;
   --protected-soft: #281b09;
   --protected-line: #6a4a20;
-  --receipt: #cea3f5;
-  --receipt-soft: #24172f;
-  --p0: #a4a7ff;
-  --p1: #62c7dc;
-  --p2: #d99ae5;
+  --receipt: #c9c5bc;
+  --receipt-soft: #26241f;
+  --p0: #5fd4c4;
+  --p1: #ff9d66;
+  --p2: #8ab8ff;
   --p3: #f38eb5;
-  --p0-soft: #191a34;
-  --p1-soft: #0d2428;
-  --p2-soft: #29182d;
+  --p0-soft: #0d2623;
+  --p1-soft: #2b1a0f;
+  --p2-soft: #111f33;
   --p3-soft: #2d151f;
-  --p0-line: #404276;
-  --p1-line: #26545d;
-  --p2-line: #624069;
+  --p0-line: #1f5a52;
+  --p1-line: #6b3d1d;
+  --p2-line: #2c4a75;
   --p3-line: #67374a;
   --app-shadow: 0 18px 50px rgb(0 0 0 / 34%);
 }
@@ -2194,18 +2203,22 @@ body,
   width: 20px;
   height: 20px;
 }
+/* THREE BARS, THREE COLOURS: the mark is three members of a room. Playroom has no brand hue of
+   its own; its colour is whoever is in it. */
 .app-brand__mark i {
   width: 4px;
-  background: var(--indigo);
 }
 .app-brand__mark i:nth-child(1) {
   height: 8px;
+  background: var(--p0);
 }
 .app-brand__mark i:nth-child(2) {
   height: 18px;
+  background: var(--p1);
 }
 .app-brand__mark i:nth-child(3) {
   height: 12px;
+  background: var(--p2);
 }
 .theme-toggle {
   display: inline-flex;
@@ -4297,9 +4310,10 @@ a.first-move--link:hover {
   --meet-ink-2: #55524c;
   --meet-ink-3: #6b6862;
   --meet-line: #e4dfd5;
-  --meet-accent: #5a4bd4;
-  --meet-accent-ink: #ffffff;
-  --meet-accent-soft: #eeebff;
+  --meet-accent: #1c1b19;
+  --meet-accent-ink: #faf7f2;
+  --meet-accent-soft: #efece5;
+  --meet-lit: #fff1b8;
   --meet-amber: #8a4b08;
   --meet-amber-soft: #fff3df;
   --meet-amber-line: #e2a44f;
@@ -4333,9 +4347,10 @@ html[data-landing-theme='dark'] .meet {
   --meet-ink-2: #c3bfb7;
   --meet-ink-3: #a09c95;
   --meet-line: rgb(255 255 255 / 13%);
-  --meet-accent: #aaa5ff;
-  --meet-accent-ink: #14131f;
-  --meet-accent-soft: #25223f;
+  --meet-accent: #f2efe9;
+  --meet-accent-ink: #121110;
+  --meet-accent-soft: #26241f;
+  --meet-lit: #3a3010;
   --meet-amber: #f1ad4e;
   --meet-amber-soft: #2a1d0b;
   --meet-amber-line: #8c5a17;
@@ -4416,16 +4431,18 @@ html[data-landing-theme='dark'] .meet {
 .meet-mark i {
   width: 5px;
   border-radius: 2px;
-  background: var(--meet-accent);
 }
 .meet-mark i:nth-child(1) {
   height: 55%;
+  background: var(--p0);
 }
 .meet-mark i:nth-child(2) {
   height: 100%;
+  background: var(--p1);
 }
 .meet-mark i:nth-child(3) {
   height: 75%;
+  background: var(--p2);
 }
 .meet-nav {
   display: flex;
@@ -4495,9 +4512,12 @@ html[data-landing-theme='dark'] .meet {
   line-height: 1.02;
   text-wrap: balance;
 }
+/* The one word the line turns on is set apart by its letterforms, not by a colour. */
 .meet-title em {
-  color: var(--meet-accent);
-  font-style: normal;
+  font-family: ui-serif, 'New York', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: -0.03em;
 }
 .meet-lede {
   max-width: 34em;
@@ -4528,7 +4548,7 @@ html[data-landing-theme='dark'] .meet {
   background: var(--meet-surface);
   box-shadow:
     0 1px 0 rgb(0 0 0 / 2%),
-    0 24px 60px -30px rgb(40 30 90 / 28%);
+    0 24px 60px -30px rgb(40 32 18 / 26%);
 }
 .meet-room__head {
   display: flex;
@@ -4580,10 +4600,11 @@ html[data-landing-theme='dark'] .meet {
     transform: translateY(6px);
   }
 }
+/* Lit like a line run over with a highlighter, which is what "Who helped?" is doing. */
 .meet-line[data-lit],
 .meet-settled[data-lit] {
-  background: var(--meet-accent-soft);
-  box-shadow: 0 0 0 8px var(--meet-accent-soft);
+  background: var(--meet-lit);
+  box-shadow: 0 0 0 8px var(--meet-lit);
 }
 .meet-line__by {
   display: flex;
