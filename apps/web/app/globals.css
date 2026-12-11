@@ -4776,3 +4776,248 @@ html[data-landing-theme='dark'] .system-action--primary {
     padding-inline: 7px;
   }
 }
+
+/* ── HOME: NEEDS YOU, WORKING, DONE ──────────────────────────────────────
+   One column, in order of urgency, and it ends. Three states, each carried by shape as well as
+   colour so the screen reads without either: a filled diamond needs you, a ring is working, a
+   small dot is done. The only motion is the ring's slow pulse, which fades opacity only and is
+   switched off with every other animation by the one reduced-motion rule this file has. */
+.hub-page {
+  min-height: 100dvh;
+  padding: 0 clamp(16px, 5vw, 72px) 72px;
+  background: var(--paper-2);
+  color: var(--ink);
+}
+.hub-topbar {
+  width: min(100%, 720px);
+  min-height: 66px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.hub {
+  width: min(100%, 720px);
+  margin: 0 auto;
+}
+.hub-head {
+  padding: clamp(28px, 6vw, 52px) 0 var(--s-4);
+}
+.hub-kicker {
+  margin: 0 0 var(--s-2);
+  font-size: var(--t-sm);
+  font-weight: 650;
+  color: var(--ink-2);
+}
+.hub-title {
+  margin: 0;
+  font-size: clamp(30px, 7vw, 46px);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  font-weight: 760;
+  text-wrap: balance;
+}
+.hub-group {
+  margin-top: var(--s-5);
+}
+.hub-group__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-2);
+  font-size: var(--t-sm);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--ink-2);
+}
+.hub-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.hub-empty {
+  margin: 0;
+  padding: var(--s-3) 0;
+  border-top: 1px solid var(--line);
+  font-size: var(--t-md);
+  color: var(--ink-3);
+}
+.hub-list,
+.hub-rooms {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.hub-row {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--s-3);
+  padding: var(--s-3) 0;
+  border-top: 1px solid var(--line);
+}
+.hub-row[data-pr-state='needs-you'] {
+  margin: 0 calc(var(--s-3) * -1);
+  padding: var(--s-3);
+  border: 1px solid var(--protected-line);
+  border-radius: var(--radius);
+  background: var(--protected-soft);
+}
+.hub-row[data-pr-state='needs-you'] + .hub-row[data-pr-state='needs-you'] {
+  margin-top: var(--s-2);
+}
+.hub-mark {
+  width: 9px;
+  height: 9px;
+  margin-top: 7px;
+  justify-self: center;
+}
+.hub-row[data-pr-state='needs-you'] .hub-mark {
+  background: var(--protected);
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+.hub-row[data-pr-state='working'] .hub-mark {
+  border: 2px solid var(--indigo);
+  border-radius: 50%;
+  animation: hub-pulse 1.6s var(--ease-out, ease-out) infinite alternate;
+}
+.hub-row[data-pr-state='done'] .hub-mark {
+  width: 6px;
+  height: 6px;
+  margin-top: 9px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+@keyframes hub-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.35;
+  }
+}
+.hub-row__body {
+  min-width: 0;
+}
+.hub-row__line {
+  margin: 0;
+  font-size: var(--t-md);
+  line-height: 1.45;
+  color: var(--ink);
+}
+.hub-row__line strong {
+  font-weight: 680;
+}
+.hub-row__line code {
+  font-family: var(--mono);
+  font-size: var(--t-sm);
+}
+.hub-row[data-pr-state='done'] .hub-row__line {
+  color: var(--ink-2);
+}
+/* The requester's own words, boxed exactly as the approval card boxes them. */
+.hub-supplied {
+  display: block;
+  margin-top: var(--s-1);
+  padding: 2px var(--s-2);
+  border: 1px solid var(--protected-line);
+  border-radius: 6px;
+  background: var(--paper);
+  font-family: var(--mono);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  max-height: 4.6em;
+  overflow: hidden;
+}
+.hub-row__meta {
+  margin: var(--s-1) 0 0;
+  font-size: var(--t-xs);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+.hub-row[data-pr-state='needs-you'] .hub-row__meta {
+  color: var(--ink-2);
+}
+.hub-open {
+  align-self: center;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--protected);
+  border-radius: var(--radius);
+  background: var(--protected);
+  color: var(--paper);
+  font-size: var(--t-sm);
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.hub-open:hover {
+  filter: brightness(1.08);
+}
+.hub-open--quiet {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.hub-open--quiet:hover {
+  border-color: var(--ink-3);
+  color: var(--ink);
+  filter: none;
+}
+.hub-page :focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 3px;
+}
+.hub-rooms li {
+  border-top: 1px solid var(--line);
+}
+.hub-rooms a {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3) 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+.hub-rooms a:hover .hub-rooms__title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.hub-rooms__title {
+  min-width: 0;
+  font-size: var(--t-md);
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+.hub-rooms__when {
+  flex: none;
+  font-size: var(--t-xs);
+  color: var(--ink-3);
+}
+.hub-create {
+  margin: var(--s-3) 0 0;
+  font-size: var(--t-sm);
+}
+.hub-create a {
+  color: var(--indigo);
+  font-weight: 650;
+  text-decoration: none;
+}
+.hub-create a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.hub-end {
+  margin: var(--s-6) 0 0;
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--line);
+  font-size: var(--t-sm);
+  color: var(--ink-3);
+  text-align: center;
+}

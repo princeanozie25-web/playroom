@@ -70,6 +70,7 @@ import {
   protectedResourceMetadata,
 } from './oauth.js';
 import { warmUp } from './warmup.js';
+import { attentionFor } from './attention.js';
 import { MessageSizeError } from './commands/postMessage.js';
 import { makeScrubStream } from './scrub.js';
 import {
@@ -1553,6 +1554,19 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
         return credentialRefusal('credential_invalid', undefined);
       }
       return holder;
+    });
+
+    // GET /attention → what needs the caller, what is working and what is done, across their rooms.
+    //
+    // The standing answer to "is anything waiting on me?" (attention.ts). About the caller's own
+    // credential and rooms only; a credential that is in no rooms gets four empty lists.
+    fastify.get('/attention', async (req, reply) => {
+      const auth = await authenticate(db(), bearerToken(req));
+      if (!auth.ok) {
+        reply.code(401);
+        return credentialRefusal(auth.failure, undefined);
+      }
+      return attentionFor(db(), auth.auth.member_id);
     });
 
     // POST /rooms { id?, title } → 201 with THE ID ONLY (idempotent on id FOR ITS OWN MEMBERS; a

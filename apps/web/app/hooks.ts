@@ -64,6 +64,20 @@ export const HOOK = {
   decisionSigner: 'decision-signer',
   /** The effective badge hash. */
   decisionHash: 'decision-hash',
+  /** The home screen: needs you, working, done, across every room. */
+  hub: 'hub',
+  /** The home screen's headline: how many things need the viewer. */
+  hubHeadline: 'hub-headline',
+  /** The group of co-signs waiting on the viewer. */
+  hubNeedsYou: 'hub-needs-you',
+  /** The group of agents replying right now. */
+  hubWorking: 'hub-working',
+  /** The group of decisions answered in the last day. */
+  hubDone: 'hub-done',
+  /** The viewer's rooms. */
+  hubRooms: 'hub-rooms',
+  /** The line that says the screen has ended. */
+  hubEnd: 'hub-end',
   /** What approving would do: the destination, the content, who it wakes. */
   decisionEffect: 'decision-effect',
   /** A block of text supplied by the requester, shown exactly as sent. Carries `data-pr-part`. */
