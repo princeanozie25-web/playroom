@@ -5,10 +5,10 @@ import { buildRoomMcpServer, RoomMcpError, type RoomMcpPort } from '@playroom/ho
 
 // ═══ B1 — THE MCP TOOL LAYER, PROVEN AGAINST A FAKE PORT (no DB, no HTTP) ═══
 //
-// buildRoomMcpServer is an adapter over commands: this proves the ADAPTER — the six governed-loop tools
-// exist, each routes to its RoomMcpPort method with the arguments the caller sent, a governed refusal
+// buildRoomMcpServer is an adapter over commands: this proves the ADAPTER — the six checked-loop tools
+// exist, each routes to its RoomMcpPort method with the arguments the caller sent, a checked refusal
 // renders as an MCP error result, and — the load-bearing invariant — NO tool takes an identity argument.
-// The port's own governance (executeCommand, membership) is proven separately in mcp-port.test.ts.
+// The port's own checks (executeCommand, membership) is proven separately in mcp-port.test.ts.
 
 interface Call {
   m: string;
@@ -66,7 +66,7 @@ function recordingPort(overrides: Partial<RoomMcpPort> = {}): { port: RoomMcpPor
         decision: 'CO_SIGN',
         reason_code: 'PROTECTED_ACTION',
         required_signer: 'principal:prince',
-        effective_mandate_hash: 'sha256:x',
+        effective_badge_hash: 'sha256:x',
         decision_id: 'dec_1',
         poll_after_ms: 1500,
       });
@@ -93,7 +93,7 @@ async function connect(port: RoomMcpPort): Promise<Client> {
   return client;
 }
 
-const GOVERNED_LOOP = [
+const CHECKED_LOOP = [
   'list_rooms',
   'list_pending_tags',
   'read_room',
@@ -105,10 +105,10 @@ const GOVERNED_LOOP = [
 ].sort();
 
 describe('the MCP tool surface (B1)', () => {
-  it('exposes exactly the governed-loop tools — no more, no fewer', async () => {
+  it('exposes exactly the checked-loop tools — no more, no fewer', async () => {
     const client = await connect(recordingPort().port);
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(GOVERNED_LOOP);
+    expect(tools.map((t) => t.name).sort()).toEqual(CHECKED_LOOP);
   });
 
   it('NO tool takes an identity argument — the acting member is the credential, never a claim', async () => {
@@ -173,7 +173,7 @@ describe('the MCP tool surface (B1)', () => {
     expect(verdict.required_signer).toBe('principal:prince');
   });
 
-  it('a governed refusal renders as an MCP error RESULT, not a thrown fault', async () => {
+  it('a checked refusal renders as an MCP error RESULT, not a thrown fault', async () => {
     const { port } = recordingPort({
       raiseHand: () =>
         Promise.reject(new RoomMcpError('no_human_addressee', 'no human to raise a hand to')),
@@ -199,7 +199,7 @@ describe('the MCP tool surface (B1)', () => {
   });
 
   it('an UNEXPECTED fault is OPAQUE — the raw error text never crosses the wire (only RoomMcpError is shown)', async () => {
-    // A plain Error (a DB constraint, a TypeError) is NOT a governed refusal. The SDK would otherwise deliver
+    // A plain Error (a DB constraint, a TypeError) is NOT a checked refusal. The SDK would otherwise deliver
     // its `message` verbatim as tool content to the model; run() must return an opaque internal_error and
     // report the real fault to the host instead. This is the trust-boundary leak the B1 review caught.
     const seen: unknown[] = [];

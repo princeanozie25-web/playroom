@@ -12,17 +12,17 @@ import {
 } from './support.js';
 
 // The producer. A member requesting `pr.merge` must produce a CO_SIGN decision event
-// carrying the reason code, the required signer and the mandate hash — and the S-UI
+// carrying the reason code, the required signer and the badge hash — and the S-UI
 // card must be able to render it unmodified, which is asserted by parsing the row
 // through the shared DecisionEvent schema the card is typed against.
 //
 // ASSERT THE MECHANISM, NEVER THE OUTCOME. "No merge happened" is not a test: it
-// passes if the mandate refused, if the handler threw, or if the socket died. Every
+// passes if the badge refused, if the handler threw, or if the socket died. Every
 // assertion below names the decision.
 //
 // EVERY CASE HERE NOW DELEGATES A TASK FIRST, and that is not scaffolding — it is the
 // mechanism S1.3 added. `subject` used to be a free field: these tests named `claude-main` and
-// the server evaluated its mandate on nothing but the caller's word (S12-N2). A governed request
+// the server evaluated its badge on nothing but the caller's word (S12-N2). A checked request
 // now requires a record entitling the requester to act for that subject, so the tests establish
 // one, exactly as a room would.
 
@@ -72,7 +72,7 @@ function capture(): { lines: string[]; stream: Writable } {
   };
 }
 
-describe('mandate v0 — the producer', () => {
+describe('badge v0 — the producer', () => {
   it('pr.merge produces a CO_SIGN decision event naming the required signer', async () => {
     const { lines, stream } = capture();
     const server = await startTestServer({ loggerStream: stream, logLevel: 'info' });
@@ -80,7 +80,7 @@ describe('mandate v0 — the producer', () => {
     try {
       await httpCreateRoom(server.httpBase, roomId, server.token);
       await delegateTask(pool, roomId, 'claude-main'); // standing, per S1.3
-      // The SUBJECT's mandate is roster_only, so it must be in the room or evaluate() BLOCKs with
+      // The SUBJECT's badge is roster_only, so it must be in the room or evaluate() BLOCKs with
       // ROSTER_VIOLATION before the verdict this test is about (ADR-009).
       await admitToRoom(roomId, 'claude-main');
       const c = new Client(`${server.wsBase}/rooms/${roomId}/ws?after=0`, server.token);
@@ -105,7 +105,7 @@ describe('mandate v0 — the producer', () => {
       expect(ev.payload.action).toBe('pr.merge');
       expect(ev.payload.resource).toBe('repo:playroom/playroom#pr-41');
       expect(ev.payload.required_signer).toBe('principal:prince');
-      expect(ev.payload.effective_mandate_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+      expect(ev.payload.effective_badge_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
       expect(ev.payload.policy_version).toBe('playroom-policy/1.0');
       expect(ev.payload.decision_id).toMatch(/^dec_/);
       expect(ev.payload.arguments_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
@@ -125,7 +125,7 @@ describe('mandate v0 — the producer', () => {
     try {
       await httpCreateRoom(server.httpBase, roomId, server.token);
       await delegateTask(pool, roomId, 'claude-main'); // standing, per S1.3
-      // The SUBJECT's mandate is roster_only, so it must be in the room or evaluate() BLOCKs with
+      // The SUBJECT's badge is roster_only, so it must be in the room or evaluate() BLOCKs with
       // ROSTER_VIOLATION before the verdict this test is about (ADR-009).
       await admitToRoom(roomId, 'claude-main');
       const c = new Client(`${server.wsBase}/rooms/${roomId}/ws?after=0`, server.token);
@@ -150,7 +150,7 @@ describe('mandate v0 — the producer', () => {
     }
   });
 
-  it('a member with no mandate is BLOCKed with NO_MANDATE, not allowed through', async () => {
+  it('a member with no badge is BLOCKed with NO_BADGE, not allowed through', async () => {
     // THIS CASE'S SUBJECT CHANGED IN S1.3, and the reason is the finding it exposed. It used to
     // name `nobody-in-particular` — a string that is not a member at all — which passed because
     // `subject` was never checked to BE anyone. That was S12-N2 understated: the hole was not only
@@ -158,12 +158,12 @@ describe('mandate v0 — the producer', () => {
     // decision row about it. No record can entitle anyone to act for a name that refers to nobody,
     // so that request is now refused before the evaluator (asserted in handoff.test.ts).
     //
-    // The NO_MANDATE branch is still reachable, through the honest door: `prince` is a MEMBER and
-    // holds no mandate, because mandates bind agents to the principals who grant them and a human
-    // in their own room acts as a principal. A human asking to take a governed action themselves
-    // needs no standing record — `self` — and is BLOCKed for having no mandate at all.
+    // The NO_BADGE branch is still reachable, through the honest door: `prince` is a MEMBER and
+    // holds no badge, because badges bind agents to the principals who grant them and a human
+    // in their own room acts as a principal. A human asking to take a checked action themselves
+    // needs no standing record — `self` — and is BLOCKed for having no badge at all.
     const server = await startTestServer();
-    const roomId = room('decision-nomandate');
+    const roomId = room('decision-nobadge');
     try {
       await httpCreateRoom(server.httpBase, roomId, server.token);
       const c = new Client(`${server.wsBase}/rooms/${roomId}/ws?after=0`, server.token);
@@ -171,7 +171,7 @@ describe('mandate v0 — the producer', () => {
       c.ws.send(
         JSON.stringify({
           type: 'request_action',
-          client_msg_id: 'm3-nomandate-1',
+          client_msg_id: 'm3-nobadge-1',
           subject: 'prince',
           action: 'pr.review',
           resource: 'repo:x#1',
@@ -180,8 +180,8 @@ describe('mandate v0 — the producer', () => {
       await c.waitForType('decision');
       const ev = DecisionEvent.parse(c.ofType('decision')[0]);
       expect(ev.payload.decision).toBe('BLOCK');
-      expect(ev.payload.reason_code).toBe('NO_MANDATE');
-      expect(ev.payload.effective_mandate_hash).toBeNull();
+      expect(ev.payload.reason_code).toBe('NO_BADGE');
+      expect(ev.payload.effective_badge_hash).toBeNull();
       // And the record says which door it came through.
       expect(ev.payload.subject_basis).toBe('self');
       c.close();
@@ -197,7 +197,7 @@ describe('mandate v0 — the producer', () => {
     try {
       await httpCreateRoom(server.httpBase, roomId, server.token);
       await delegateTask(pool, roomId, 'claude-main'); // standing, per S1.3
-      // The SUBJECT's mandate is roster_only, so it must be in the room or evaluate() BLOCKs with
+      // The SUBJECT's badge is roster_only, so it must be in the room or evaluate() BLOCKs with
       // ROSTER_VIOLATION before the verdict this test is about (ADR-009).
       await admitToRoom(roomId, 'claude-main');
       const c = new Client(`${server.wsBase}/rooms/${roomId}/ws?after=0`, server.token);
@@ -213,10 +213,10 @@ describe('mandate v0 — the producer', () => {
       );
       await new Promise((r) => setTimeout(r, 700));
       expect(await decisionRows(roomId)).toHaveLength(0);
-      // But the evaluation IS audited with its mandate hash (Bible §9.2). Asserting the
+      // But the evaluation IS audited with its badge hash (Bible §9.2). Asserting the
       // log, not the absence — an unlogged ALLOW is A4-F1 wearing a different hat.
       const raw = lines.join('');
-      expect(raw).toContain('mandate evaluated');
+      expect(raw).toContain('badge evaluated');
       expect(raw).toContain('ALLOWED_IN_SCOPE');
       expect(raw).toMatch(/sha256:[0-9a-f]{64}/);
       c.close();
@@ -225,10 +225,10 @@ describe('mandate v0 — the producer', () => {
     }
   });
 
-  it('a chat message is NOT a governed action and produces no decision', async () => {
-    // Room content is not an action: mandates bind members to the principals who grant
+  it('a chat message is NOT a checked action and produces no decision', async () => {
+    // Room content is not an action: badges bind members to the principals who grant
     // them, and a human typing in their own room acts as a principal. If this ever
-    // starts producing decisions, every message in the room becomes a governance event.
+    // starts producing decisions, every message in the room becomes a decision event.
     const server = await startTestServer();
     const roomId = room('decision-chat');
     try {

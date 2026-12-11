@@ -24,7 +24,7 @@
 -- makes it reachable, which is the same discipline that kept the summon-depth cap out of the
 -- codebase until an agent-initiated summon could exist to be capped.
 --
--- NO `mandate_hash` COLUMN, deliberately. The `task.handoff` event carries the mandate the
+-- NO `badge_hash` COLUMN, deliberately. The `task.handoff` event carries the badge the
 -- receiving member will act under (Bible §21.3 requires the reference to travel with the task)
 -- and the chip reads it from there. Nothing in the validation path reads it, and a column
 -- nothing reads is a field that goes stale without anyone noticing.

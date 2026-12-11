@@ -288,7 +288,7 @@ describe('the log is the source of truth', () => {
 
     const c = new Client(`${server.wsBase}/rooms/${id}/ws?after=0`, server.token);
     await c.open();
-    c.send('@claude what governs this room', 'silence-1');
+    c.send('@claude what are the rules of this room', 'silence-1');
     await c.waitForType('agent.turn.completed');
 
     expect(await interruptsInRoom(pool, id)).toHaveLength(0);
@@ -300,7 +300,7 @@ describe('the log is the source of truth', () => {
 
 describe('interrupts_per_day stops being decorative (S1.4)', () => {
   it('REFUSES a raise beyond the budget, with its own reason', async () => {
-    // The fifth field that looked like authority: parsed by the mandate schema since M-3 and read
+    // The fifth field that looked like authority: parsed by the badge schema since M-3 and read
     // by NOTHING. `claude-main` is allowed six interrupts a day; the seventh is refused.
     const id = room('int-budget');
     expect((await httpCreateRoom(server.httpBase, id, server.token)).status).toBe(201);
@@ -308,7 +308,7 @@ describe('interrupts_per_day stops being decorative (S1.4)', () => {
     await clearSpend();
 
     const limit = (await budgetFor(pool, 'claude-main')).limit;
-    expect(limit, 'the mandate must carry a limit or this test proves nothing').toBe(6);
+    expect(limit, 'the badge must carry a limit or this test proves nothing').toBe(6);
 
     for (let i = 0; i < (limit ?? 0); i += 1) {
       const ok = await raiseInterrupt(pool, {
@@ -335,7 +335,7 @@ describe('interrupts_per_day stops being decorative (S1.4)', () => {
     expect(overspent.ok).toBe(false);
     if (overspent.ok) throw new Error('narrowing');
     // ITS OWN REASON. An exhausted budget is not an out-of-scope action: the member MAY do this
-    // and has done it too often, and reporting OUT_OF_SCOPE would send someone to edit a mandate's
+    // and has done it too often, and reporting OUT_OF_SCOPE would send someone to edit a badge's
     // scope when the answer is to wait for tomorrow.
     expect(overspent.failure).toBe('budget_exhausted');
     expect(overspent.budget).toMatchObject({ limit: 6, spent: 6, remaining: 0 });
@@ -379,9 +379,9 @@ describe('interrupts_per_day stops being decorative (S1.4)', () => {
     expect(fyi.ok).toBe(true);
   });
 
-  it('a member with NO mandate has no limit, and that is not a hole', async () => {
-    // Mandates bind AGENTS to the principals who grant them. `prince` is a human member acting as
-    // a principal, so there is no mandate to read a limit from — and pricing a person's claim on
+  it('a member with NO badge has no limit, and that is not a hole', async () => {
+    // Badges bind AGENTS to the principals who grant them. `prince` is a human member acting as
+    // a principal, so there is no badge to read a limit from — and pricing a person's claim on
     // their own attention would be charging someone rent on their own house.
     const budget = await budgetFor(pool, 'prince');
     expect(budget.limit).toBeNull();

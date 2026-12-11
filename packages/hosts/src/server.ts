@@ -24,7 +24,7 @@ function ok(data: unknown) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }] };
 }
 
-/** A governed refusal, rendered as an MCP error result rather than a thrown fault. */
+/** A checked refusal, rendered as an MCP error result rather than a thrown fault. */
 function refusal(e: RoomMcpError) {
   return {
     content: [{ type: 'text' as const, text: `refused (${e.code}): ${e.message}` }],
@@ -43,7 +43,7 @@ function internalError() {
 }
 
 /**
- * Run a port call. A {@link RoomMcpError} is a governed refusal → an error RESULT the caller may read.
+ * Run a port call. A {@link RoomMcpError} is a checked refusal → an error RESULT the caller may read.
  * ANYTHING ELSE is an unexpected fault, and it must NOT be re-thrown: the MCP SDK turns a thrown error into a
  * tool result carrying `error.message` verbatim, which would leak Postgres/TypeScript internals to the model
  * on the other end of an internet-facing surface. So an unexpected fault is reported server-side through
@@ -70,8 +70,8 @@ export function buildRoomMcpServer(
     { name: 'playroom', version: '0.1.0' },
     {
       instructions:
-        `Playroom: a governed multi-agent workspace. You act as member "${port.memberId}". Read rooms ` +
-        `you belong to, post messages, and ask the trust fabric to rule on governed actions (nothing ` +
+        `Playroom: a shared room for people and AI agents, where each agent acts under a badge its owner signed. You act as member "${port.memberId}". Read rooms ` +
+        `you belong to, post messages, and ask Playroom to check an action against your badge (nothing ` +
         `executes — you receive a verdict, and for a co-sign a decision_id to poll with respond_to_decision ` +
         `once a human has signed). You cannot act as anyone else: your identity is fixed by your credential.`,
     },
@@ -129,9 +129,9 @@ export function buildRoomMcpServer(
   server.registerTool(
     'request_action',
     {
-      title: 'Request a governed action',
+      title: 'Ask to take an action',
       description:
-        'Ask the trust fabric to rule on an action (e.g. "pr.merge") under your mandate. NOTHING EXECUTES: ' +
+        'Ask the trust fabric to rule on an action (e.g. "pr.merge") under your badge. NOTHING EXECUTES: ' +
         'you receive the verdict (ALLOW / CO_SIGN / BLOCK), and for a CO_SIGN a decision_id and a ' +
         'poll_after_ms interval to wait before checking whether a human has signed.',
       inputSchema: {

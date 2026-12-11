@@ -228,7 +228,7 @@ console.log(`
 `);
 if (!keys.anthropic || !keys.openai) {
   console.log(`      WITHOUT A PROVIDER KEY THE ROOM STILL WORKS, and most of what is worth
-      seeing does not need one. The roster, both members' mandates, the summon
+      seeing does not need one. The roster, both members' badges, the summon
       refusals and THE BLOCKED MERGE are all produced by Playroom itself. Tagging a
       member whose key is missing gets you a visible failed turn and a held task —
       which is the honest outcome, and it is what the code does on a provider outage.

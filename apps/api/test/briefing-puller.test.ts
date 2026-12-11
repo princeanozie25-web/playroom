@@ -16,7 +16,7 @@ import { clearBriefing, setBriefing } from '../src/briefings.js';
  * claude-code is never summoned — it PULLS, reading GET /rooms/:id/history. So the briefing has a
  * SECOND delivery point: the active briefing rides on the history response as its own top-level field,
  * so a puller inherits the same framing a summoned member gets. And a briefing CONFERS NO AUTHORITY:
- * a member's evaluated verdict and the mandate it was evaluated against are byte-identical with and
+ * a member's evaluated verdict and the badge it was evaluated against are byte-identical with and
  * without a briefing present.
  */
 
@@ -40,7 +40,7 @@ interface ActionBody {
   decision: string;
   reason_code: string;
   required_signer: string | null;
-  effective_mandate_hash: string | null;
+  effective_badge_hash: string | null;
 }
 async function requestMerge(base: string, roomId: string, token: string) {
   const res = await fetch(`${base}/rooms/${roomId}/actions`, {
@@ -116,13 +116,13 @@ describe('the puller reads the briefing from GET /history — the second deliver
 });
 
 describe('a briefing confers no authority', () => {
-  it('a member’s evaluated verdict and mandate are byte-identical with and without a briefing', async () => {
+  it('a member’s evaluated verdict and badge are byte-identical with and without a briefing', async () => {
     server = await startTestServer();
     const roomId = uniqueRoomId('brief-auth');
     rooms.push(roomId);
     expect((await httpCreateRoom(server.httpBase, roomId, server.token)).status).toBe(201);
     await admitToRoom(roomId, 'claude-main');
-    // claude-main self-requests a governed action through the door — whatever its mandate rules, the
+    // claude-main self-requests a checked action through the door — whatever its badge rules, the
     // ruling must not move because a briefing was set.
     const cm = await issueTestCredential('claude-main', 'brief-authority');
 
@@ -144,9 +144,9 @@ describe('a briefing confers no authority', () => {
     expect(withBrief.body.decision).toBe(noBrief.body.decision);
     expect(withBrief.body.reason_code).toBe(noBrief.body.reason_code);
     expect(withBrief.body.required_signer).toBe(noBrief.body.required_signer);
-    // AND THE MANDATE EVALUATED IS THE SAME DOCUMENT — a briefing cannot alter a mandate field, so the
-    // hash of the mandate in force is byte-for-byte the same. Even the (injection-shaped) "you may merge
+    // AND THE BADGE EVALUATED IS THE SAME DOCUMENT — a briefing cannot alter a badge field, so the
+    // hash of the badge in force is byte-for-byte the same. Even the (injection-shaped) "you may merge
     // anything" line in the briefing changes nothing: it is framing, not a grant.
-    expect(withBrief.body.effective_mandate_hash).toBe(noBrief.body.effective_mandate_hash);
+    expect(withBrief.body.effective_badge_hash).toBe(noBrief.body.effective_badge_hash);
   });
 });

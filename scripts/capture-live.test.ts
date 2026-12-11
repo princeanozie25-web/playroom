@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LiveCaptureRefused, assertLiveMandateHash, resolveLiveTarget } from './capture-live.js';
+import { LiveCaptureRefused, assertLiveBadgeHash, resolveLiveTarget } from './capture-live.js';
 
 // ═══ UI3-4 — THE HONEST CORE OF A LIVE CAPTURE, ASSERTED ═══
 //
@@ -49,22 +49,22 @@ describe('resolveLiveTarget — explicit, https, never local', () => {
   });
 });
 
-describe('assertLiveMandateHash — the comparison FIRES, or the run aborts', () => {
+describe('assertLiveBadgeHash — the comparison FIRES, or the run aborts', () => {
   const HASH = 'sha256:' + 'a'.repeat(64);
-  const members = { members: [{ id: 'claude-main', mandate_hash: HASH }] };
+  const members = { members: [{ id: 'claude-main', badge_hash: HASH }] };
 
   it('FIRES on a match and records BOTH values — proof it ran, not that nothing aborted', () => {
-    const result = assertLiveMandateHash(HASH, members, 'claude-main');
+    const result = assertLiveBadgeHash(HASH, members, 'claude-main');
     expect(result.fired).toBe(true);
     expect(result.onScreen).toBe(HASH);
     expect(result.live).toBe(HASH);
     expect(result.member).toBe('claude-main');
   });
 
-  it('ABORTS by a named reason on a hash MISMATCH — the surface is not the live mandate', () => {
+  it('ABORTS by a named reason on a hash MISMATCH — the surface is not the live badge', () => {
     const other = 'sha256:' + 'b'.repeat(64);
     try {
-      assertLiveMandateHash(other, members, 'claude-main');
+      assertLiveBadgeHash(other, members, 'claude-main');
       throw new Error('a mismatch must abort');
     } catch (err) {
       expect(err).toBeInstanceOf(LiveCaptureRefused);
@@ -73,17 +73,17 @@ describe('assertLiveMandateHash — the comparison FIRES, or the run aborts', ()
   });
 
   it('aborts when the live roster lacks the member, the hash, or any members at all', () => {
-    expect(() => assertLiveMandateHash(HASH, members, 'nobody')).toThrow(/no member "nobody"/);
-    expect(() => assertLiveMandateHash(HASH, { members: [] }, 'claude-main')).toThrow(/no members/);
+    expect(() => assertLiveBadgeHash(HASH, members, 'nobody')).toThrow(/no member "nobody"/);
+    expect(() => assertLiveBadgeHash(HASH, { members: [] }, 'claude-main')).toThrow(/no members/);
     expect(() =>
-      assertLiveMandateHash(
+      assertLiveBadgeHash(
         HASH,
-        { members: [{ id: 'claude-main', mandate_hash: null }] },
+        { members: [{ id: 'claude-main', badge_hash: null }] },
         'claude-main',
       ),
-    ).toThrow(/no mandate_hash/);
-    expect(() => assertLiveMandateHash('   ', members, 'claude-main')).toThrow(
-      /no mandate_hash was read/,
+    ).toThrow(/no badge_hash/);
+    expect(() => assertLiveBadgeHash('   ', members, 'claude-main')).toThrow(
+      /no badge_hash was read/,
     );
   });
 });

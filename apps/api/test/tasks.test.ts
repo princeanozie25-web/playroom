@@ -78,7 +78,7 @@ describe('a task is created when a human asks a member for work', () => {
     const c = new Client(`${server.wsBase}/rooms/${id}/ws?after=0`, server.token);
     await c.open();
 
-    c.send('@claude what governs this room', 'w-1');
+    c.send('@claude what are the rules of this room', 'w-1');
     await c.waitForType('agent.turn.completed');
     await c.waitForType('task.state');
 
@@ -90,8 +90,8 @@ describe('a task is created when a human asks a member for work', () => {
       assignee_member_id: 'claude-main',
       state: 'done',
       created_by: 'prince',
-      intent: '@claude what governs this room',
-      // NULL, not a placeholder: answering in a room is not a governed action and no mandate
+      intent: '@claude what are the rules of this room',
+      // NULL, not a placeholder: answering in a room is not a checked action and no badge
       // scope covers it. A handoff is what sets this.
       action: null,
     });

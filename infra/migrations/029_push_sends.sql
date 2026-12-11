@@ -1,7 +1,7 @@
 -- ═══ S-PUSH — THE EGRESS RECORD ═══════════════════════════════════════════════════════
 --
 -- THE RECORD COMES BEFORE THE CAPABILITY, which is the shape RT-005 used at S-CC and the shape
--- every governed act in this system has: the thing that can be audited exists before the thing that
+-- every checked act in this system has: the thing that can be audited exists before the thing that
 -- can act. This table is written by SP-2 and the sender that fills it is written after it.
 --
 -- ── WHY A PUSH NEEDS A RECORD AT ALL ─────────────────────────────────────────────────
@@ -29,7 +29,7 @@
 --   endpoint_origin  TO WHOM, at the vendor. THE ORIGIN ONLY, never the full endpoint: the full URL
 --                    is the address of a person's phone, and an audit trail needs to know which
 --                    company was told, not how to reach the device. It is also the exact thing the
---                    allowlist governs, so the record and the control read the same field.
+--                    allowlist checks, so the record and the control read the same field.
 --   disclosed        WHAT WAS DISCLOSED, as a literal list, written by the sender at send time.
 --                    Denormalised on purpose: a future payload change must not silently rewrite the
 --                    history of what older sends actually carried.

@@ -3,7 +3,7 @@ import type { XMention, XPost, XThread } from './types.js';
 // @playroom/x-read — the read seam.
 //
 // A single interface every backend implements, so the fabric holds a provider-neutral `XReadSource` and
-// never a Twitter client. The seam is READ-ONLY on purpose: posting back to X is a governed WRITE that must
+// never a Twitter client. The seam is READ-ONLY on purpose: posting back to X is a checked WRITE that must
 // travel the Execution Gate (C1) like any other host op — it does not belong on the source that also holds
 // the read credential. And this interface is the ONLY place an X credential is used: a caller passes a
 // handle and a query, never a key or a cookie, so a leak has one location to audit, not many.

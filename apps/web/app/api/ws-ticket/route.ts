@@ -68,7 +68,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   });
 
   // The api's answer is passed through unchanged, including its status. A refusal invented here
-  // would be a second refusal contract for the same failure, and the client already knows how to
+  // would be a second refusal shape for the same failure, and the client already knows how to
   // read the first one.
   const payload: unknown = await res.json().catch(() => ({
     type: 'error',

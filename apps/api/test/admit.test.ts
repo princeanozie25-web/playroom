@@ -22,7 +22,7 @@ import { type AdmitResult } from '../src/commands/admit.js';
 /**
  * ═══ ADR-009 — THE ROOM DOOR: SCOPED ADMISSION ═══
  *
- * Creation now enrols only the creator (events.ts). This is the governed way everyone else gets in: the
+ * Creation now enrols only the creator (events.ts). This is the checked way everyone else gets in: the
  * room OWNER, and only a human, admits a named member. The tests assert the two things that make the door
  * a door — the gate (an agent may never admit; a non-owner may not; a NULL-owner room admits no one; a
  * non-existent member is refused by name) and the effect (an admitted member is in the room, idempotently,

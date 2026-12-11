@@ -10,7 +10,7 @@ import {
 // The managed backend, verified against FIXTURE responses in twitterapi.io's documented shape — no live
 // call, no key in CI. The two things proven here are the two things that break an API client: request
 // SHAPING (right path, right params, key on the header not the URL) and response MAPPING (their camelCase
-// tweet → our XPost, including the two defensively-handled contract points). A green run means the seam
+// tweet → our XPost, including the two defensively-handled API details). A green run means the seam
 // will hold the moment a real key is dropped in.
 
 interface Call {

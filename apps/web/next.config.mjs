@@ -9,6 +9,15 @@ const distDir = process.env.NODE_ENV === 'production' ? '.next-prod' : '.next-de
 const nextConfig = {
   distDir,
 
+  // THE IMAGE RESIZER IS SWITCHED OFF, because nothing here uses it. Next serves a resizing
+  // endpoint at /_next/image whether or not an app has a single `next/image` in it, and that
+  // endpoint decodes whatever picture it is pointed at with native image libraries. Three of the
+  // critical advisories fixed by the December 2026 package update were remote code execution
+  // through exactly that decoder. This app renders no optimised images, so the endpoint was pure
+  // exposure: with `unoptimized` set it answers 404 and the decoder is never reached. If a page
+  // ever needs `next/image`, remove this and accept the endpoint back deliberately.
+  images: { unoptimized: true },
+
   // NO REWRITE FOR /rooms ANY MORE (S1.3c). It proxied the browser's create straight through to
   // the api to avoid a CORS preflight, and a rewrite cannot add a header — so the moment
   // `POST /rooms` required a credential (RT-002), it had to become a route handler that holds one

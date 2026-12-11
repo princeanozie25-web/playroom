@@ -11,7 +11,7 @@ import { XReadError, type XReadCursor, type XReadSource } from './source.js';
 // an `X-API-Key` header; it is never returned, never logged, never placed on an `XPost`. A caller passes a
 // handle and a query, never a secret.
 //
-// Two contract points the docs left unconfirmed are handled DEFENSIVELY, per the API research:
+// Two API details the docs left unconfirmed are handled DEFENSIVELY, per the API research:
 //   1. `createdAt` may be ISO-8601 or the classic `"Tue Dec 10 07:00:30 +0000 2024"` — `toIso` accepts both.
 //   2. `user/last_tweets` may return `{tweets}` flat OR nested `{data:{tweets, pin_tweet}}` — `tweetsOf` reads both.
 // Both are marked below; confirm them on the first live call before trusting them blindly.

@@ -1,5 +1,5 @@
 /**
- * STABLE SELECTOR HOOKS — a contract the app owns, not test ids bolted on.
+ * STABLE SELECTOR HOOKS — a promise the app owns, not test ids bolted on.
  *
  * S06-N1: the capture harness selected on structural CSS classes, and when S-UI rewrote
  * the room those selectors matched NOTHING rather than failing. `ul.messages` became
@@ -10,7 +10,7 @@
  *
  * These names are therefore part of the app's surface. `data-pr` marks them as such —
  * they are read by the film harness and by the hook test below, and renaming one is a
- * change to a contract, not a refactor. A class name is free to change; a hook is not.
+ * change to a promise, not a refactor. A class name is free to change; a hook is not.
  *
  * THE GUARANTEE LIVES IN TWO PLACES, because neither is sufficient alone:
  *   1. `hooks.test.ts` in this repo asserts every hook is still referenced by a
@@ -22,16 +22,16 @@
 export const HOOK = {
   /** The room shell. */
   room: 'room',
-  /** The connection state badge. Its `data-pr-state` carries connected|reconnecting|refused. */
+  /** The connection state indicator. Its `data-pr-state` carries connected|reconnecting|refused. */
   conn: 'conn',
   /** The roster strip at the top of the room. */
   roster: 'roster',
   /** One roster entry. Carries `data-pr-member`. */
   rosterMember: 'roster-member',
-  /** The compact mandate summary inside a roster entry. Also the disclosure trigger. */
-  mandateSummary: 'mandate-summary',
-  /** The full mandate detail, revealed on demand from a roster entry. */
-  mandateDetail: 'mandate-detail',
+  /** The compact badge summary inside a roster entry. Also the disclosure trigger. */
+  badgeSummary: 'badge-summary',
+  /** The full badge detail, revealed on demand from a roster entry. */
+  badgeDetail: 'badge-detail',
   /** The transcript list. */
   transcript: 'transcript',
   /** The "load earlier messages" control at the top of a windowed transcript (S16b). */
@@ -62,8 +62,32 @@ export const HOOK = {
   decisionCode: 'decision-code',
   /** Who must co-sign. */
   decisionSigner: 'decision-signer',
-  /** The effective mandate hash. */
+  /** The effective badge hash. */
   decisionHash: 'decision-hash',
+  /** The home screen: needs you, working, done, across every room. */
+  hub: 'hub',
+  /** The home screen's headline: how many things need the viewer. */
+  hubHeadline: 'hub-headline',
+  /** The group of co-signs waiting on the viewer. */
+  hubNeedsYou: 'hub-needs-you',
+  /** The group of agents replying right now. */
+  hubWorking: 'hub-working',
+  /** The group of decisions answered in the last day. */
+  hubDone: 'hub-done',
+  /** The viewer's own handle, beside their name. */
+  hubHandle: 'hub-handle',
+  /** The viewer's agents and the address each answers to. */
+  hubAgents: 'hub-agents',
+  /** The viewer's rooms. */
+  hubRooms: 'hub-rooms',
+  /** The line that says the screen has ended. */
+  hubEnd: 'hub-end',
+  /** What approving would do: the destination, the content, who it wakes. */
+  decisionEffect: 'decision-effect',
+  /** A block of text supplied by the requester, shown exactly as sent. Carries `data-pr-part`. */
+  decisionSupplied: 'decision-supplied',
+  /** The scans recorded on the decision, as sentences. */
+  decisionChecks: 'decision-checks',
   /** The (disabled) co-sign controls. */
   decisionActions: 'decision-actions',
   /** A task chip. Carries `data-pr-state` — working | input-required | held | done. */
@@ -72,8 +96,8 @@ export const HOOK = {
   taskState: 'task-state',
   /** The action a task names, once a handoff has said what the work is. */
   taskAction: 'task-action',
-  /** The mandate the current assignee acts under, after a handoff. */
-  taskMandate: 'task-mandate',
+  /** The badge the current assignee acts under, after a handoff. */
+  taskBadge: 'task-badge',
   /** A handoff row — the act of moving a task. Carries `data-pr-to`. */
   handoff: 'handoff',
   /** A summon row — one agent summoned another through the channel (S1.8). Carries `data-pr-to`. */
@@ -187,19 +211,19 @@ export const HOOK = {
   loopSubmit: 'loop-submit',
   /** A refusal or error, shown in place — never a silent failure. */
   loopError: 'loop-error',
-  // ── THE MANDATE SURFACE (UI3-3) — read-only, every control disabled in its true position ──
-  /** The mandate surface container, revealed inside a roster entry's detail. */
-  mandateSurface: 'mandate-surface',
+  // ── THE BADGE SURFACE (UI3-3) — read-only, every control disabled in its true position ──
+  /** The badge surface container, revealed inside a roster entry's detail. */
+  badgeSurface: 'badge-surface',
   /** Expiry as a STATE. Carries `data-pr-state` — live | expired | undisclosed. */
-  mandateStatus: 'mandate-status',
+  badgeStatus: 'badge-status',
   /** The co-signature requirement: disabled checkboxes in their true (checked) position, or none/undisclosed. */
-  mandateCoSign: 'mandate-cosign',
+  badgeCoSign: 'badge-cosign',
   /** The declared (not-enforced) limits, or none/undisclosed. */
-  mandateLimits: 'mandate-limits',
-  /** The policy version the mandate was written against. */
-  mandatePolicy: 'mandate-policy',
+  badgeLimits: 'badge-limits',
+  /** The policy version the badge was written against. */
+  badgePolicy: 'badge-policy',
   /** The document hash — truncated for the screen, the full value copyable. */
-  mandateHash: 'mandate-hash',
+  badgeHash: 'badge-hash',
 } as const;
 
 export type HookName = (typeof HOOK)[keyof typeof HOOK];

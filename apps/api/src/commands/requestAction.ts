@@ -5,9 +5,9 @@ import {
   ERROR_SUBJECT_NOT_JUSTIFIED,
   type DecisionInspections,
 } from '@playroom/shared';
-// The process-wide mandate cache, shared with the handoff and the turn stamp (S1.3). It used to
+// The process-wide badge cache, shared with the handoff and the turn stamp (S1.3). It used to
 // live here as a module-local `let`, which meant every new reader grew its own.
-import { mandateFor } from '../mandates.js';
+import { badgeFor } from '../badges.js';
 import { listRoomMembers } from '../members.js';
 import { subjectBasis } from '../tasks.js';
 // The shared co-sign machinery (S2.2): the one decision constructor and the DECISION interrupt, so a
@@ -19,14 +19,14 @@ import type { CommandContext, CommandDeps } from './context.js';
 // ============================================================================
 // THE ONLY PLACE A DECISION EVENT IS CONSTRUCTED.
 //
-// Every governed action traverses evaluate() here, and the decision event is written
+// Every checked action traverses evaluate() here, and the decision event is written
 // from its verdict — nowhere else in apps/api or packages/ builds one. That is the
 // property `grep -rn "decision" apps/api/src packages/` is meant to demonstrate, and
 // it is a property of the layout rather than a convention: `appendDecision` takes a
 // Verdict, so a caller cannot invent a decision without first having evaluated one.
 //
 // Bible §8: no commitment-bearing action reaches an external system without traversing
-// the fabric. Bible §9.2: every outcome is audited with the mandate hash.
+// the fabric. Bible §9.2: every outcome is audited with the badge hash.
 // ============================================================================
 
 /**
@@ -67,7 +67,7 @@ export async function requestActionCommand(
     // verdict; only server-side code that actually ran the scan passes this.
     inspections?: DecisionInspections;
     // ADR-020: the executable OUTBOUND WRITE to hold on the decision, so an approval can fire it. Same trust
-    // boundary as inspections — IN-PROCESS only (a governed cycle that drafted the content), never the wire.
+    // boundary as inspections — IN-PROCESS only (a checked cycle that drafted the content), never the wire.
     pendingAction?: PendingAction;
   },
 ): Promise<RequestActionResult> {
@@ -84,8 +84,8 @@ export async function requestActionCommand(
   // is what S13-1 and S13-2 exist to create, which is why the handoff was built first.
   //
   // CHECKED BEFORE THE EVALUATOR RUNS — standing before the request (RA-007). A caller with no
-  // standing must not learn what another member's mandate contains, and asking whether Sol's
-  // mandate admits an action is meaningless if the caller had no right to ask under it.
+  // standing must not learn what another member's badge contains, and asking whether Sol's
+  // badge admits an action is meaningless if the caller had no right to ask under it.
   const basis = await subjectBasis(deps.pool, input.roomId, ctx.actorId, input.subject);
   if (!basis) {
     deps.log.warn(
@@ -99,13 +99,13 @@ export async function requestActionCommand(
       'request refused: no record entitles this member to act for that subject',
     );
     // NO DECISION EVENT. The fabric evaluated nothing, because the room refused the ATTRIBUTION
-    // — and a BLOCK card reading "requested under Sol's mandate" would repeat the claim being
+    // — and a BLOCK card reading "requested under Sol's badge" would repeat the claim being
     // rejected. The card either says something true or it does not appear.
     return {
       ok: false,
       refusal: {
         code: ERROR_SUBJECT_NOT_JUSTIFIED,
-        message: `no record entitles ${ctx.actorId} to request under ${input.subject}'s mandate — delegate a task or hand one over first`,
+        message: `no record entitles ${ctx.actorId} to request under ${input.subject}'s badge — delegate a task or hand one over first`,
       },
     };
   }
@@ -116,18 +116,18 @@ export async function requestActionCommand(
   const roster = (await listRoomMembers(deps.pool, input.roomId)).map((m) => m.id);
 
   const t0 = performance.now();
-  const mandate = mandateFor(input.subject);
+  const badge = badgeFor(input.subject);
   const verdict = evaluate(
     { type: input.action, resource: input.resource },
     input.subject,
-    mandate,
+    badge,
     undefined,
     roster,
     input.facts,
   );
   const durationMs = Number((performance.now() - t0).toFixed(3));
 
-  // Bible §9.2 — EVERY outcome is audited with the mandate hash, whichever way it went.
+  // Bible §9.2 — EVERY outcome is audited with the badge hash, whichever way it went.
   // A refusal is a warning (someone tried something they could not do); an ALLOW is
   // informational. Both are emitted; neither is optional.
   //
@@ -142,12 +142,12 @@ export async function requestActionCommand(
     subject_basis: basis,
     decision: verdict.decision,
     reason_code: verdict.reason_code,
-    mandate_hash: verdict.effective_mandate_hash,
+    badge_hash: verdict.effective_badge_hash,
     required_signer: verdict.required_signer,
     duration_ms: durationMs,
   };
-  if (verdict.decision === 'ALLOW') deps.log.info(record, 'mandate evaluated');
-  else deps.log.warn(record, 'mandate evaluated');
+  if (verdict.decision === 'ALLOW') deps.log.info(record, 'badge evaluated');
+  else deps.log.warn(record, 'badge evaluated');
 
   // ALLOW is recorded in the log above and nothing else happens: there is no executor.
   // Deliberately NOT written as a decision event — the room log would fill with
@@ -155,7 +155,7 @@ export async function requestActionCommand(
   if (verdict.decision === 'ALLOW') return { ok: true, verdict, decisionId: null };
 
   // THE EVENT'S ACTOR IS THE REQUESTER, NOT THE SUBJECT (the requester CAUSED it; the subject is
-  // whose mandate was evaluated, recorded in the payload). Built through the shared constructor
+  // whose badge was evaluated, recorded in the payload). Built through the shared constructor
   // (commands/coSign.ts) so a decision here and a protected-summon decision are written one way, in
   // one place — `writeCoSignDecision` takes the Verdict, so nothing can invent a decision (M-3).
   const event = await writeCoSignDecision(deps, {
@@ -181,7 +181,7 @@ export async function requestActionCommand(
   // rather than a parallel notification concept. Two records for one fact would drift, and the
   // second one would be the one nobody budgeted.
   //
-  // WHO IS CHARGED: the SUBJECT, whose mandate needs the signature. The work is theirs, so the
+  // WHO IS CHARGED: the SUBJECT, whose badge needs the signature. The work is theirs, so the
   // claim their work makes on a person is theirs to fund — and it is the answer that makes
   // `interrupts_per_day` mean something, since the subject is the member the limit belongs to.
   //

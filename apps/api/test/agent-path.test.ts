@@ -27,8 +27,8 @@ import {
 //   2. a caller cannot MANUFACTURE a Sol TURN  — here
 //
 // Half 2 matters independently, because a turn does not merely carry an actor id: it renders
-// with the agent's accent, a spend line, and a mandate footer. A member reading the room takes
-// `agent.turn.completed` as evidence that a model was actually called under a mandate. If that
+// with the agent's accent, a spend line, and a badge footer. A member reading the room takes
+// `agent.turn.completed` as evidence that a model was actually called under a badge. If that
 // could be forged, the credential would have closed the cheap half of the lie and left the
 // expensive one open.
 
@@ -163,14 +163,14 @@ describe('the gateway is the only path — as a decision, not a shape', () => {
     // assembled context (its own event type, never a `message`), so a briefing that reads like `@sol`
     // summons nobody. Only a HUMAN OWNER may set or clear one (commands/briefing.ts refuses a non-human
     // before ownership, and a non-owner after), and it CONFERS NO AUTHORITY — a member's evaluated
-    // mandate is byte-identical with and without it. So the boundary holds untouched: no agent turn
+    // badge is byte-identical with and without it. So the boundary holds untouched: no agent turn
     // traces to a briefing, and an agent can send neither frame that lands.
     //
     // IT FIRED AGAIN in S-UPLOAD, for `document_upload` and `document_remove` — the briefing's answer
     // one region over. A document PUTS NO AGENT TO WORK: it is inert assembled context with its own
     // event type (`document.added`, never a `message`), so a document that reads like `@sol` summons
     // nobody. Only a HUMAN may give or take one back (commands/document.ts refuses a non-human by KIND
-    // first, before the screen and the caps), and it CONFERS NO AUTHORITY — a member's evaluated mandate
+    // first, before the screen and the caps), and it CONFERS NO AUTHORITY — a member's evaluated badge
     // is byte-identical with and without it (proven in context-isolation.test.ts, SU-3). So the wire
     // grew a region and the boundary did not move: an agent can send neither frame that lands.
     const types = ClientFrame.options.map((o) => o.shape.type.value).sort();
@@ -268,7 +268,7 @@ describe('and it holds against a client that tries', () => {
     c.close();
   });
 
-  it('a turn that DOES exist arrives STAMPED — member, principal, mandate hash', async () => {
+  it('a turn that DOES exist arrives STAMPED — member, principal, badge hash', async () => {
     // The positive half. `agent.turn.started` is the first event anything sees of a turn, and
     // it carries the authority context (Bible §4.1, §8.1) rather than making a reader ask for
     // it. Derived from records in stamp.ts, so there is no field here a client could influence.
@@ -285,11 +285,11 @@ describe('and it holds against a client that tries', () => {
     expect(started.actor_id).toBe('sol');
     // Sol speaks for Jerry, and that is now a row rather than a sentence in a README.
     expect(started.payload.principal_id).toBe('principal:jerry');
-    // A hash, not a mandate: the log records WHICH document was in force without copying it,
-    // so a mandate edited afterwards does not silently rewrite what the turn ran under.
+    // A hash, not a badge: the log records WHICH document was in force without copying it,
+    // so a badge edited afterwards does not silently rewrite what the turn ran under.
     // `sha256:<hex>`, algorithm named. A bare hash would have to be identified by length, and
     // the day a second algorithm appears every stored hash becomes ambiguous.
-    expect(started.payload.mandate_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(started.payload.badge_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
     c.close();
   });
 
@@ -307,12 +307,12 @@ describe('and it holds against a client that tries', () => {
 
     const real = await stampFor(pool, 'sol');
     expect(real).toMatchObject({ member_id: 'sol', principal_id: 'principal:jerry' });
-    expect(real.mandate_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(real.badge_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
 
-    // A member with no mandate stamps NULL, not a placeholder. Omit, never stub: a zeroed hash
-    // would read as a document, and the difference between "no mandate" and "some mandate I
+    // A member with no badge stamps NULL, not a placeholder. Omit, never stub: a zeroed hash
+    // would read as a document, and the difference between "no badge" and "some badge I
     // cannot identify" is exactly what a receipt has to be able to say.
     const human = await stampFor(pool, 'prince');
-    expect(human.mandate_hash).toBeNull();
+    expect(human.badge_hash).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-// The room WebSocket wire contract. Both sides parse with these schemas and never
+// The room WebSocket wire format. Both sides parse with these schemas and never
 // cast raw wire data — an untrusted frame is validated or dropped, never trusted.
 
 // Client → server: a message send. `client_msg_id` is the idempotency key.
@@ -21,16 +21,16 @@ export const ClientSend = z.object({
 });
 export type ClientSend = z.infer<typeof ClientSend>;
 
-// Client → server: a request to perform a governed action on behalf of a member.
+// Client → server: a request to perform a checked action on behalf of a member.
 //
 // This is the transport for the action surface the command layer already dispatches on
 // — not a new product surface. It is the same shape a host sidecar sends (Bible §3.2:
 // "Buzz calls the sidecar before protected actions"), with the Playroom client standing
 // in as the caller until hosts exist.
 //
-// A chat message is NOT one of these. Room content is not a governed action: mandates
+// A chat message is NOT one of these. Room content is not a checked action: badges
 // bind members to the principals who grant them (Bible §9.1), and a human typing in
-// their own room acts as a principal, not under a mandate.
+// their own room acts as a principal, not under a badge.
 //
 // `subject` REMAINS A CLAIM, and deliberately so — it is not the same field as `author` was.
 //
@@ -38,9 +38,9 @@ export type ClientSend = z.infer<typeof ClientSend>;
 // member is who the audit line and the decision event record as having asked. `subject` is the
 // member the action is attributed to, which is a different party: a host sidecar asks on its
 // member's behalf, and beat 5 of the film is exactly that — Prince's client asking under
-// Claude's mandate.
+// Claude's badge.
 //
-// So the narrowing is real but partial: WHO ASKED is now proven, WHOSE MANDATE IT WAS ASKED
+// So the narrowing is real but partial: WHO ASKED is now proven, WHOSE BADGE IT WAS ASKED
 // UNDER is still asserted by the frame. Binding a subject to the authenticated caller needs the
 // host-sidecar identity model, which is P4's connected-member work (ADR-004). Recorded rather
 // than left implicit.
@@ -48,7 +48,7 @@ export const ClientRequestAction = z.object({
   type: z.literal('request_action'),
   client_msg_id: z.string().min(1),
   subject: z.string().min(1), // the member the action is attributed to
-  action: z.string().min(1), // action type, matched against mandate scope
+  action: z.string().min(1), // action type, matched against badge scope
   resource: z.string().min(1), // what it is against
 });
 export type ClientRequestAction = z.infer<typeof ClientRequestAction>;
@@ -57,21 +57,21 @@ export type ClientRequestAction = z.infer<typeof ClientRequestAction>;
  * Client → server: hand a task to another member — Bible §21.3.
  *
  * "@Sol take review" is a TASK TRANSFER, not a mention, and this is the frame that carries it.
- * No UI sends one yet: like `request_action`, this is the wire contract a host sidecar speaks,
+ * No UI sends one yet: like `request_action`, this is the wire format a host sidecar speaks,
  * and the composer only sends chat. The film's harness stands in for the sidecar exactly as it
  * does for beat 5.
  *
  * ── `action` IS REQUIRED, AND THAT IS THE POINT ──
  *
- * A handoff must say WHAT WORK is being handed over, because the receiving member's mandate is
+ * A handoff must say WHAT WORK is being handed over, because the receiving member's badge is
  * checked against it. Optional, it would make that check vacuous for every task created by
- * tagging a member in chat (whose action is null), and the refusal "their mandate does not admit
+ * tagging a member in chat (whose action is null), and the refusal "their badge does not admit
  * this work" would quietly never fire.
  *
  * ── A HANDOFF CONFERS NO AUTHORITY ──
  *
- * The receiving member acts under THEIR OWN mandate. Nothing in this frame can widen it, and
- * there is deliberately no field that could: no scope, no mandate reference, no signer. In most
+ * The receiving member acts under THEIR OWN badge. Nothing in this frame can widen it, and
+ * there is deliberately no field that could: no scope, no badge reference, no signer. In most
  * systems delegation passes permissions along; here it must not, and the absence of a field is
  * the strongest way to say so. See commands/handoff.ts.
  */
@@ -80,7 +80,7 @@ export const ClientHandoff = z.object({
   client_msg_id: z.string().min(1),
   task_id: z.string().min(1),
   to_member: z.string().min(1),
-  /** The work being handed over, as an action type. Checked against the RECEIVER's mandate. */
+  /** The work being handed over, as an action type. Checked against the RECEIVER's badge. */
   action: z.string().min(1),
 });
 export type ClientHandoff = z.infer<typeof ClientHandoff>;
@@ -110,7 +110,7 @@ export type ClientDowngrade = z.infer<typeof ClientDowngrade>;
  * the decision's required principal — an agent can never send a resolution that lands, whatever this
  * frame says, because the check is against who the socket authenticated as, not what the frame claims.
  *
- * Unlike `request_action`/`handoff`, this frame names no subject and no mandate: the decision already
+ * Unlike `request_action`/`handoff`, this frame names no subject and no badge: the decision already
  * carries whose authority it evaluated. All this frame supplies is WHICH decision and WHICH answer.
  */
 export const ClientSignDecision = z.object({
@@ -126,7 +126,7 @@ export type ClientSignDecision = z.infer<typeof ClientSignDecision>;
  *
  * A standing order fires an order-rooted summon of `action_member` each time a turn of
  * `trigger_event_type` by `trigger_member` completes. It confers NO authority: the fired summon is
- * governed exactly as a human's would be. Only a HUMAN may create one — the server checks the
+ * checked exactly as a human's would be. Only a HUMAN may create one — the server checks the
  * socket's authenticated member's kind, never this frame — because minting a standing authorisation
  * is delegated human intent, and an agent doing it would be self-authorisation (the co-sign reasoning).
  */
@@ -171,7 +171,7 @@ export type ClientOrderControl = z.infer<typeof ClientOrderControl>;
  * room, inherited by every summoned member and readable by every puller.
  *
  * A briefing CONFERS NO AUTHORITY, and there is deliberately no field on this frame that could: no
- * scope, no mandate reference, no member. It carries framing (`content`) and why it was set
+ * scope, no badge reference, no member. It carries framing (`content`) and why it was set
  * (`purpose`) and nothing else. Only the room OWNER, and only a HUMAN, may set one — the command
  * checks the socket's authenticated member against `rooms.created_by` and `members.kind`, never this
  * frame. Setting when a briefing already exists REPLACES it, as one evented before/after change.
@@ -200,7 +200,7 @@ export type ClientBriefingClear = z.infer<typeof ClientBriefingClear>;
  * after the briefing and before the conversation.
  *
  * The briefing's frame, one region over, and human-only for the same reason: a member that could put
- * text into every other member's context would have a channel that routes around the mandate. Only a
+ * text into every other member's context would have a channel that routes around the badge. Only a
  * HUMAN may give a room a document — the command checks the socket's AUTHENTICATED member's kind (never
  * this frame) and refuses an agent FIRST, before the screen and the caps. And like `send`, the frame
  * carries the document's fields and NOTHING about who gave it: the uploader is the authenticated
@@ -270,9 +270,9 @@ export const MessageEvent = z.object({
 /**
  * A turn begins, and it arrives STAMPED — Bible §4.1, §8.1.
  *
- * `principal_id` and `mandate_hash` are the stamp: who this member speaks for, and under which
- * mandate document, recorded on the first event anything sees of the turn. All three fields come
- * from records — the member row, its principal binding, the mandate file — so there is nothing
+ * `principal_id` and `badge_hash` are the stamp: who this member speaks for, and under which
+ * badge document, recorded on the first event anything sees of the turn. All three fields come
+ * from records — the member row, its principal binding, the badge file — so there is nothing
  * here a client could influence.
  *
  * The point is not that the gateway needs convincing. It is that nothing downstream has to
@@ -287,8 +287,8 @@ export const AgentTurnStarted = z.object({
     turn_id: z.string(),
     adapter_id: z.string(),
     principal_id: z.string(),
-    /** Null when the member has no mandate. Omitted authority, never a placeholder. */
-    mandate_hash: z.string().nullable(),
+    /** Null when the member has no badge. Omitted authority, never a placeholder. */
+    badge_hash: z.string().nullable(),
   }),
 });
 export const AgentTurnDelta = z.object({
@@ -313,24 +313,24 @@ export const AgentTurnCompleted = z.object({
 
 // A cross-boundary action the fabric stopped, awaiting a co-signature (§4.3 CO_SIGN,
 // §12.1 DECISION). Nothing emits this yet — S2.2 builds the co-sign flow and S2.1 the
-// engine that decides. It lives in the contract now so the DECISION card has exactly
+// engine that decides. It lives in the wire format now so the DECISION card has exactly
 // one possible input: a `decision` row in the event log. There is deliberately no
 // other way to make that card appear, because a demo surface able to display a block
 // the fabric did not produce would make the product a lie.
-// Bible §9.3's decision contract, minus `signature` (mandates are unsigned in v0 —
+// Bible §9.3's decision shape, minus `signature` (badges are unsigned in v0 —
 // omit, never stub) and minus the replay fields `nonce` / `expires_at` / `request_id`
 // (S2.1 owns replay protection and the decisions table they live in). `room_id` is
 // already on the event envelope, so it is not duplicated into the payload.
 //
 // This REPLACED an earlier shape invented in S-UI (`attempted_by`, a human-readable
-// `reason`) which predated the Bible landing in the repository. The canonical contract
+// `reason`) which predated the Bible landing in the repository. The canonical shape
 // wins and the card yields to it: `subject` is the member, and the human sentence is
 // derived from `reason_code` in the UI, because the code is data and the sentence is
 // presentation.
 /**
  * A COMPACT SCREENING ROLL-UP (S2.4 / ADR-017). What inbound screening SAW in a piece of untrusted text —
  * the aggregate risk, the distinct steer shapes present, and how many findings in total. Small enough to
- * ride in an event. It INFORMS a reader; it never blocked anything (governance is the guard).
+ * ride in an event. It INFORMS a reader; it never blocked anything (the badge check is the guard).
  */
 export const ScreeningSummary = z.object({
   risk: z.enum(['none', 'low', 'elevated']),
@@ -356,7 +356,7 @@ export type EgressSummary = z.infer<typeof EgressSummary>;
 
 /**
  * WHAT THE FABRIC INSPECTED FOR A DECISION (ADR-019). The inbound-screening and egress-DLP summaries a
- * governed cycle computed, bound onto the decision (and carried to its resolution) so they ride into the
+ * checked cycle computed, bound onto the decision (and carried to its resolution) so they ride into the
  * tamper-evident audit chain and the detached receipt — a co-signer sees what the input tried and whether
  * the output leaked, and a third party can verify the same record afterwards. Both halves optional: a
  * decision with neither (a plain pr.merge) omits the field entirely, and every decision predating this parses.
@@ -400,13 +400,13 @@ export const DecisionEvent = z.object({
   event_type: z.literal('decision'),
   payload: z.object({
     decision_id: z.string(),
-    subject: z.string(), // the member whose mandate was evaluated
+    subject: z.string(), // the member whose badge was evaluated
     /**
      * THE AUTHENTICATED MEMBER WHO ASKED (S1.3).
      *
      * `actor_id` on the event has carried this since S1.2, and the payload says it too because a
      * projection, a receipt or a host adapter reading the payload alone must not have to infer
-     * the requester from an envelope field. Both halves of §9.3's question — whose mandate was
+     * the requester from an envelope field. Both halves of §9.3's question — whose badge was
      * evaluated, and who asked — are now in the record the card renders from.
      */
     requested_by: z.string(),
@@ -423,7 +423,7 @@ export const DecisionEvent = z.object({
     decision: z.string(), // ALLOW | CO_SIGN | BLOCK — open per the code convention
     reason_code: z.string(), // e.g. PROTECTED_ACTION — open string, see above
     required_signer: z.string().nullable(), // null unless a human must sign
-    effective_mandate_hash: z.string().nullable(),
+    effective_badge_hash: z.string().nullable(),
     policy_version: z.string().nullable(),
     /**
      * THE EXECUTABLE ACTION A PENDING CO-SIGN HOLDS (S2.2).
@@ -439,7 +439,7 @@ export const DecisionEvent = z.object({
      */
     pending_action: PendingAction.optional(),
     /**
-     * WHAT WAS INSPECTED (ADR-019). The inbound-screening / egress-DLP summaries a governed cycle attached
+     * WHAT WAS INSPECTED (ADR-019). The inbound-screening / egress-DLP summaries a checked cycle attached
      * when it constructed this decision — so a co-signer sees what the input tried and whether the output
      * leaked, tamper-evidently (this payload is hashed into the audit chain). Optional: a plain decision
      * omits it, and every decision written before ADR-019 parses. Attached only by a TRUSTED in-process
@@ -555,7 +555,7 @@ export const TaskCreatedEvent = z.object({
     task_id: z.string(),
     state: z.string(), // open string, per the reason-code convention
     assignee: z.string(),
-    /** The governed action this task names, or null when it names none. Never a placeholder. */
+    /** The checked action this task names, or null when it names none. Never a placeholder. */
     action: z.string().nullable(),
     intent: z.string(),
     created_by: z.string(),
@@ -586,19 +586,19 @@ export type TaskStateEvent = z.infer<typeof TaskStateEvent>;
 /**
  * A task moved from one member to another — Bible §21.3's exit criterion, as a record.
  *
- * "moves the task with state and mandate reference, logged" is this event: `from_member` and
- * `to_member` are the move, `state` is where the task now stands, `mandate_hash` is the document
+ * "moves the task with state and badge reference, logged" is this event: `from_member` and
+ * `to_member` are the move, `state` is where the task now stands, `badge_hash` is the document
  * the RECEIVING member acts under, and `actor_id` on the event is the authenticated member who
  * performed the transfer.
  *
- * THE ACTOR IS THE ADDITION THAT CLOSES S12-N2. Bible §21.3 names state, mandate reference and
+ * THE ACTOR IS THE ADDITION THAT CLOSES S12-N2. Bible §21.3 names state, badge reference and
  * logging; it does not name who did it. Without that, a task could move and nothing would record
  * which member decided it should — and the whole reason a handoff exists in this slice is to be
  * the record that makes acting-for-another legitimate. A record of a delegation that cannot say
  * who delegated is not a record of a delegation.
  *
- * `mandate_hash` identifies WHICH document was in force. It does not prove anyone authorised it —
- * the mandate is still an unsigned file (S04-N2), and S2.1 is what changes that.
+ * `badge_hash` identifies WHICH document was in force. It does not prove anyone authorised it —
+ * the badge is still an unsigned file (S04-N2), and S2.1 is what changes that.
  */
 export const TaskHandoffEvent = z.object({
   ...eventBase,
@@ -609,8 +609,8 @@ export const TaskHandoffEvent = z.object({
     to_member: z.string(),
     /** The work handed over. Never null on a handoff — a transfer must say what it transfers. */
     action: z.string(),
-    /** The receiving member's mandate, by hash. Null only if they hold none. */
-    mandate_hash: z.string().nullable(),
+    /** The receiving member's badge, by hash. Null only if they hold none. */
+    badge_hash: z.string().nullable(),
     state: z.string(),
   }),
 });
@@ -645,7 +645,7 @@ export const InterruptRaisedEvent = z.object({
      * moment the claim was made, which is the number that belongs beside the claim. A live
      * remaining-budget would need polling and would make an old row appear to change its mind.
      *
-     * Null when the member holds no mandate and therefore no limit — reported as absent rather
+     * Null when the member holds no badge and therefore no limit — reported as absent rather
      * than as a large number, so a reader can tell "unlimited" from "plenty".
      */
     budget_remaining: z.number().nullable(),
@@ -1113,7 +1113,7 @@ export const ERROR_TICKET_INVALID = 'ticket_invalid';
  *
  * ITS OWN CODE, because an exhausted budget is not an out-of-scope action and must not be reported
  * as one: the member may do this, and has done it too often. Reporting it as OUT_OF_SCOPE would
- * send someone to edit a mandate scope when the answer is to wait for tomorrow or to raise less.
+ * send someone to edit a badge scope when the answer is to wait for tomorrow or to raise less.
  */
 export const ERROR_INTERRUPT_BUDGET = 'interrupt_budget_exhausted';
 /** A downgrade names an interrupt that is not there, is not yours, or is already at the floor. */
@@ -1134,15 +1134,15 @@ export const ERROR_UNKNOWN_TASK = 'unknown_task';
 export const ERROR_NOT_YOUR_TASK = 'not_your_task';
 /** One of the two members is not in this room — the roster rule (§9.2 counterparties). */
 export const ERROR_HANDOFF_ROSTER = 'handoff_roster_violation';
-/** The receiving member's mandate does not admit the work. They would BLOCK on arrival. */
-export const ERROR_HANDOFF_MANDATE = 'handoff_mandate_does_not_admit';
+/** The receiving member's badge does not admit the work. They would BLOCK on arrival. */
+export const ERROR_HANDOFF_BADGE = 'handoff_badge_does_not_admit';
 
 /**
  * The requester named a subject no record entitles them to name — S12-N2, closed.
  *
- * NOT a mandate verdict, and deliberately not written as a `decision` event: the fabric never
+ * NOT a badge verdict, and deliberately not written as a `decision` event: the fabric never
  * evaluated anything, because the room refused the ATTRIBUTION. A BLOCK card reading "requested
- * under Sol's mandate" would repeat the very claim being rejected, which is why this refusal
+ * under Sol's badge" would repeat the very claim being rejected, which is why this refusal
  * travels to the caller and leaves the room's log alone.
  */
 export const ERROR_SUBJECT_NOT_JUSTIFIED = 'subject_not_justified';
@@ -1169,7 +1169,7 @@ export const ERROR_DECISION_ALREADY_RESOLVED = 'decision_already_resolved';
 /** The co-sign window passed. Nothing timed out INTO a verdict; the action must be re-requested. */
 export const ERROR_DECISION_EXPIRED = 'decision_expired';
 /**
- * The mandate evaluated is no longer the member's current mandate (hashes differ). Approving would
+ * The badge evaluated is no longer the member's current badge (hashes differ). Approving would
  * endorse authority that was not the authority evaluated — refused; the action must be re-requested.
  */
 export const ERROR_DECISION_STALE = 'decision_stale';
@@ -1256,6 +1256,27 @@ export const ERROR_ORDER_TASK_TOO_LARGE = 'order_task_too_large';
  * characters, what it needs is a briefing (for the framing) and a shorter task (for the ask).
  */
 export const ORDER_TASK_MAX_CHARS = 1000;
+
+/**
+ * THE SIZE OF THINGS A MEMBER CAN PUT IN A ROOM.
+ *
+ * One number per kind of text, enforced at every door that accepts it and refused out loud, never
+ * truncated. The HTTP message door already held messages to 8000 characters; the socket and the
+ * assistants' door did not, so a single message could be hundreds of thousands of characters and
+ * every agent in the room would be handed all of it on the next tag. A document's body was capped
+ * while its title and stated purpose were not, and those two are shown to every agent on every turn.
+ */
+export const MESSAGE_MAX_CHARS = 8000;
+export const ACTION_NAME_MAX_CHARS = 64;
+export const ACTION_RESOURCE_MAX_CHARS = 512;
+export const DOCUMENT_TITLE_MAX_CHARS = 120;
+export const DOCUMENT_PURPOSE_MAX_CHARS = 400;
+export const DOCUMENT_PROVENANCE_MAX_CHARS = 200;
+export const DOCUMENT_TYPE_MAX_CHARS = 64;
+/** A message over `MESSAGE_MAX_CHARS`, or empty. Refused, never cut: a cut message is a different one. */
+export const ERROR_MESSAGE_TOO_LARGE = 'message_too_large';
+/** A request for an action whose name or subject is missing or over its cap. */
+export const ERROR_ACTION_MALFORMED = 'action_malformed';
 
 /**
  * THE BRIEFING REFUSALS (S1.7), kept apart because they are different mistakes.

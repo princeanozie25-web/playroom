@@ -4,11 +4,11 @@ import type { ComponentType, FormEventHandler, ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { pr, type HookName } from './hooks';
 
-// THE PANEL — the bordered container the decision card, the welcome strip, the mandate-detail
+// THE PANEL — the bordered container the decision card, the welcome strip, the badge-detail
 // popover and the loops screen's row and its two forms each opened by hand (SHELL-A2). It owns the
 // wrapper element and the stable `data-pr` wiring; it deliberately does NOT own the LOOK. Every
 // panel keeps its own class — `.decision`'s left-accent rule, `.welcome`'s fill, `.loop-row`'s
-// bordered card and `.mandate-detail`'s positioned shadow genuinely differ.
+// bordered card and `.badge-detail`'s positioned shadow genuinely differ.
 //
 // MOTION (SHELL-B3): `layout` only, here — a panel whose content grows (a loop row unfolding its
 // edit form, a card swapping buttons for its outcome) eases the reflow CSS cannot. Enter/exit across
@@ -48,7 +48,7 @@ export function Panel({
   as?: PanelTag;
   /** The panel's own look. Passed in, never owned here — the CSS stays exactly where it was. */
   className: string;
-  /** The stable selector hook — passed as `HOOK.x`, so the contract test still sees the reference. */
+  /** The stable selector hook — passed as `HOOK.x`, so the hook test still sees the reference. */
   hook: HookName;
   children: ReactNode;
   role?: string;

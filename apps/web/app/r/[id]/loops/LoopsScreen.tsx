@@ -99,7 +99,7 @@ export function LoopsScreen({
           <p className="loops-sub">
             Recurring work you authorise: when an agent finishes a turn, summon another. Set how
             often it checks in and when it stops. It causes; it does not grant—every turn remains
-            governed.
+            checked.
           </p>
         </div>
       </header>

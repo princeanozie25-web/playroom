@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { ServerEvent } from '@playroom/shared';
 import { appendInterruptEvent } from './events.js';
-import { mandateFor } from './mandates.js';
+import { badgeFor } from './badges.js';
 import { getTask, transitionTask } from './tasks.js';
 import { principalOf } from './members.js';
 import { notifyPrincipal } from './push-send.js';
@@ -63,7 +63,7 @@ export function costOf(urgency: Urgency): number {
 }
 
 export interface Budget {
-  /** From the member's mandate. Null when they hold none — see `budgetFor`. */
+  /** From the member's badge. Null when they hold none — see `budgetFor`. */
   limit: number | null;
   spent: number;
   remaining: number | null;
@@ -80,10 +80,10 @@ export interface Budget {
  * to interrupts this member raised — because a misjudged interrupt costs twice, once to make the
  * claim and once when the person says it was not worth making.
  *
- * ── A MEMBER WITH NO MANDATE HAS NO BUDGET, AND THAT IS NOT A HOLE ──
+ * ── A MEMBER WITH NO BADGE HAS NO BUDGET, AND THAT IS NOT A HOLE ──
  *
- * Mandates bind AGENTS to the principals who grant them; a human in their own room acts as a
- * principal rather than under one, and has no mandate to read a limit from. The budget exists to
+ * Badges bind AGENTS to the principals who grant them; a human in their own room acts as a
+ * principal rather than under one, and has no badge to read a limit from. The budget exists to
  * price an agent's claim on a person's attention — pricing a person's claim on their own
  * attention would be charging someone rent on their own house.
  *
@@ -95,7 +95,7 @@ export interface Budget {
  * in the slice that enforces it.
  */
 export async function budgetFor(pool: Pool, memberId: string): Promise<Budget> {
-  const limit = mandateFor(memberId)?.mandate.limits?.interrupts_per_day ?? null;
+  const limit = badgeFor(memberId)?.badge.limits?.interrupts_per_day ?? null;
 
   const { rows } = await pool.query<{ raised: string; downgraded: string }>(
     `SELECT
@@ -161,7 +161,7 @@ export async function raiseInterrupt(
 > {
   // ── THE BUDGET, CHECKED BEFORE THE ROW EXISTS (S1.4) ────────────────────────────────
   //
-  // `limits.interrupts_per_day` has been parsed by the mandate schema and read by NOTHING since
+  // `limits.interrupts_per_day` has been parsed by the badge schema and read by NOTHING since
   // M-3 — the fifth field that looked like authority. It is enforced here rather than in the
   // evaluator, and that placement is a decision:
   //
@@ -170,10 +170,10 @@ export async function raiseInterrupt(
   //     evaluator would either break that property or make the branch lie about what it checked.
   //     The evaluator's own branch 6 says so — "(S2.7) limits — needs per-day usage counters".
   //   * the two questions are different shapes. Scope asks *may this member do this to that*, and
-  //     is a function of the mandate alone. A budget asks *how much of a person's attention has
+  //     is a function of the badge alone. A budget asks *how much of a person's attention has
   //     this member already taken today*, and is a function of history.
   //
-  // So the mandate stays the source of the NUMBER and this is the site that enforces it. The
+  // So the badge stays the source of the NUMBER and this is the site that enforces it. The
   // refusal has its own reason code: an exhausted budget is not an out-of-scope action and must
   // not be reported as one.
   const budget = await budgetFor(pool, input.raisedBy);
@@ -219,7 +219,7 @@ export async function raiseInterrupt(
     about_kind: interrupt.about_kind,
     about_id: interrupt.about_id,
     summary: input.summary,
-    // AMBIENT, not a badge (design.md principle 4). The number travels with the claim it belongs
+    // AMBIENT, not a counter (design.md principle 4). The number travels with the claim it belongs
     // to, so the room can show what this cost without polling anything.
     budget_remaining: budget.remaining === null ? null : budget.remaining - cost,
   });

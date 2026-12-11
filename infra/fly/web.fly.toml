@@ -7,9 +7,10 @@
 # time, so a deploy without it ships a room that tries to open `ws://localhost:3001` — from the
 # tester's phone, at their own machine. It loads perfectly and never connects.
 #
-# `PLAYROOM_WEB_TOKEN` is a SECRET, set with `fly secrets set`, never here. It authenticates the BFF
-# as `prince` for viewers who have not redeemed a code; a redeemed session takes precedence over it
-# at every call site, which is what keeps a tester's acts attributed to the tester.
+# `PLAYROOM_WEB_TOKEN` MUST NOT BE SET HERE, and is ignored if it is. It was the owner's credential,
+# lent to every visitor who had not redeemed a code — which on a public URL is everyone. A built app
+# no longer reads it; the owner signs in at `/signin` with a credential of their own. If the secret
+# is still set on this app, unset it and revoke the credential it held.
 
 app = "playroom-web"
 primary_region = "lhr"

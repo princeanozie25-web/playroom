@@ -4,7 +4,7 @@
 //
 // Runs the whole read surface against the MOCK backend — no X account, no key, no network. It is the
 // grokbot read loop in miniature: find the mentions, pull the thread each one belongs to, and show the
-// context a governed reply would be written against. Swap the backend (a real managed API, the official
+// context a checked reply would be written against. Swap the backend (a real managed API, the official
 // X API) by pointing the future factory at it via env; these four calls do not change.
 
 import { MockXSource } from '@playroom/x-read';
@@ -33,8 +33,8 @@ async function main(): Promise<void> {
     for (const r of thread.replies) console.log(`    ↳ @${r.author.handle}: ${r.text}`);
   }
 
-  console.log(`\nSEARCH "governed":`);
-  for (const p of await src.search('governed'))
+  console.log(`\nSEARCH "badged":`);
+  for (const p of await src.search('badged'))
     console.log(`  • ${p.id} @${p.author.handle}: ${p.text}`);
 
   console.log(`\nOUR OWN RECENT POSTS (@${handle}):`);

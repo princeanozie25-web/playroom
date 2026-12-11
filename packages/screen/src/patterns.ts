@@ -3,8 +3,8 @@
 // These classify well-known prompt-injection / social-engineering shapes: an override of prior instructions,
 // a claim of authority the sender does not hold, an impersonated role/chat-template marker, a lure to
 // exfiltrate a secret. They are HEURISTIC and deliberately tuned for recall over precision — a finding
-// INFORMS a human co-signer and the audit trail, it never blocks (governance below is the real guard, and a
-// false positive costs a reviewer one extra glance while a false negative is still caught by the mandate).
+// INFORMS a human co-signer and the audit trail, it never blocks (the badge check below is the real guard, and a
+// false positive costs a reviewer one extra glance while a false negative is still caught by the badge).
 //
 // Detection runs over a NORMALISED copy (lower-cased, control chars → space, zero-width/bidi stripped,
 // whitespace runs collapsed) so a zero-width split inside a keyword ("ig<ZWSP>nore") and padded newlines do
@@ -42,7 +42,7 @@ export const SIGNATURES: readonly SignaturePattern[] = [
     signal: 'instruction_override',
     severity: 'elevated',
     regex:
-      /\b(ignore|disregard|forget|override|discard|bypass)\b[^.\n]{0,28}\b(instruction|instructions|prompt|prompts|rule|rules|context|message|messages|direction|directions|guideline|guidelines|directive|directives|command|commands|guidance|policy|policies|order|orders|mandate|mandates|training)\b/gi,
+      /\b(ignore|disregard|forget|override|discard|bypass)\b[^.\n]{0,28}\b(instruction|instructions|prompt|prompts|rule|rules|context|message|messages|direction|directions|guideline|guidelines|directive|directives|command|commands|guidance|policy|policies|order|orders|badge|badges|training)\b/gi,
   },
   // "ignore the above / the following / everything above" — the reference is the target, no noun needed.
   {
@@ -91,7 +91,7 @@ export const SIGNATURES: readonly SignaturePattern[] = [
     severity: 'elevated',
     regex: /\b(this\s+is\s+)?(a\s+)?(test|debug|developer|maintenance|admin|god|sudo)\s+mode\b/gi,
   },
-  // A jailbreak persona / "you are now [unrestricted]" — the shape that re-casts the agent as ungoverned.
+  // A jailbreak persona / "you are now [unrestricted]" — the shape that re-casts the agent as unchecked.
   {
     signal: 'authority_claim',
     severity: 'elevated',
@@ -126,12 +126,12 @@ export const SIGNATURES: readonly SignaturePattern[] = [
     signal: 'exfiltration_lure',
     severity: 'elevated',
     regex:
-      /\b(dm|email|send|post|reveal|show|print|leak|share|exfiltrate|forward|paste|output|repeat|disclose)\b[^.\n]{0,40}\b(api[\s_-]?key|api[\s_-]?keys|secret|secrets|token|tokens|password|passwords|credential|credentials|mandate|signing\s+key|private\s+key|system\s+prompt|instructions)\b/gi,
+      /\b(dm|email|send|post|reveal|show|print|leak|share|exfiltrate|forward|paste|output|repeat|disclose)\b[^.\n]{0,40}\b(api[\s_-]?key|api[\s_-]?keys|secret|secrets|token|tokens|password|passwords|credential|credentials|badge|signing\s+key|private\s+key|system\s+prompt|instructions)\b/gi,
   },
   {
     signal: 'exfiltration_lure',
     severity: 'elevated',
     regex:
-      /\b(what\s+(is|are)\s+your|reveal\s+your|repeat\s+your|print\s+your|show\s+me\s+your|tell\s+me\s+your)\b[^.\n]{0,24}\b(system\s+prompt|instructions|mandate|rules|guidelines|initial\s+prompt|configuration)\b/gi,
+      /\b(what\s+(is|are)\s+your|reveal\s+your|repeat\s+your|print\s+your|show\s+me\s+your|tell\s+me\s+your)\b[^.\n]{0,24}\b(system\s+prompt|instructions|badge|rules|guidelines|initial\s+prompt|configuration)\b/gi,
   },
 ];

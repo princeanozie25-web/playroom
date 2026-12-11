@@ -46,7 +46,7 @@ advice — it is how the repo stays trustworthy from commit one.
 
 ## Citing the documents
 
-Two documents govern this repository and their section numbers collide.
+This repository answers to two documents, and their section numbers collide.
 
 - **[Architecture Bible v1.1](docs/architecture/playroom-architecture-bible-v1.1.md)** is
   canonical. Cite as **`Bible §11`**.
@@ -60,14 +60,17 @@ different document, both were correct, and neither noticed. This applies to brie
 commit messages, closeouts and ADRs as much as to code comments. Precedence is recorded
 in [ADR-006](docs/decisions/ADR-006-terminology-and-document-precedence.md).
 
-**`mandate`, never `permit`** (Bible terminology ruling). Prefix `mnd_`, directory
-`mandates/`, field `effective_mandate_hash`. The superseded term survives only inside
-historical documents, which are not edited.
+**The words are social** ([ADR-023](docs/decisions/ADR-023-the-words-are-social.md)).
+The document that says what a member may do is a **`badge`**: prefix `bdg_`, directory
+`badges/`, field `effective_badge_hash`. An action that goes through it is **checked**. The
+three terms ADR-023 retires, and `permit` before them (ADR-006), survive only inside dated
+documents under `docs/`, which are not edited — `tests/evidence.test.ts` holds the rest of
+the tree to zero hits, comments included, so reword a sentence rather than except it.
 
-**Mandates load once, at boot, and are cached.** Editing a `mandates/*.json` file takes
+**Badges load once, at boot, and are cached.** Editing a `badges/*.json` file takes
 effect on the next server start — there is no file-watcher and no hot-reload, by design.
-Making a live authority change a governed act (rather than a side effect of saving a file)
-is S2.1's work; until then, a mandate change requires a restart.
+Making a live authority change a checked act (rather than a side effect of saving a file)
+is S2.1's work; until then, a badge change requires a restart.
 
 ## Closed unions vs. open strings
 
@@ -75,7 +78,7 @@ Both are house style; which one is correct depends on who controls the values.
 
 - **Closed union** (`z.enum`, discriminated union) for anything you **dispatch on and
   control both ends of**: `event_type` at the point a reducer switches on it,
-  `mandate_decision`, `screen_verdict`. If an unknown value would be a bug, close it.
+  `badge_decision`, `screen_verdict`. If an unknown value would be a bug, close it.
 - **Open string with a visible fallback** for anything that **will grow**: the `code`
   on `ServerErrorFrame`, `reason_code` on a decision, and any future taxonomy a later
   slice extends. Render the unknown value rather than dropping it.

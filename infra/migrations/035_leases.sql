@@ -23,7 +23,7 @@
 --
 -- `capabilities` is the CAPABILITY SCOPE: the host action types this particular lease may propose (least
 -- privilege per session — a lease issued to run the test suite need not carry the member's full host
--- authority). It is bounded by the member's mandate at issue time; the gate still evaluates every op, so the
+-- authority). It is bounded by the member's badge at issue time; the gate still evaluates every op, so the
 -- lease can only NARROW, never widen. `workspace` is a human label for what the node is working on.
 
 CREATE TABLE IF NOT EXISTS leases (

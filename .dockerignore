@@ -47,7 +47,7 @@ docs/demo/assets
 #
 # Nothing in it is a secret — the scan before the first S-LIVE deploy found only pydantic's own
 # docstrings — but a foreign project's virtualenv inside Playroom's shipped image is weight nobody
-# can explain and surface nobody audited. Excluded at the boundary that actually governs the image.
+# can explain and surface nobody audited. Excluded at the boundary that actually decides what is in the image.
 packet-tracer-mcp/
 
 # Local tooling and scratch.

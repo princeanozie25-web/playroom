@@ -143,7 +143,7 @@ describe('a room that does not exist', () => {
       });
       expect(res.status).toBe(404);
 
-      // Same shape as the WebSocket refusal: one refusal contract, two transports.
+      // Same shape as the WebSocket refusal: one refusal shape, two transports.
       const parsed = ServerErrorFrame.safeParse(await res.json());
       expect(parsed.success).toBe(true);
       expect(parsed.data?.code).toBe('room_not_found');

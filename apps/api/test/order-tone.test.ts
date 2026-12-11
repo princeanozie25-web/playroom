@@ -121,7 +121,7 @@ describe('the disclosure widens FORWARD ONLY', () => {
     // colon-only regex silently skipped it, which would have let a fifth field in unnoticed.
     const keys = (body.match(/^\s*(\w+)\s*[,:]/gm) ?? []).map((k) => k.trim().replace(/[,:]$/, ''));
     expect(new Set(keys)).toEqual(new Set(['room', 'urgency', 'tone', 'at']));
-    for (const forbidden of ['summary', 'reason', 'briefing', 'mandate', 'text']) {
+    for (const forbidden of ['summary', 'reason', 'briefing', 'badge', 'text']) {
       expect(body, `the payload gained "${forbidden}"`).not.toContain(forbidden);
     }
   });

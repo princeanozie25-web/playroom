@@ -11,9 +11,9 @@ import { SIGNATURES, type ScreenSignal, type ScreenSeverity } from './patterns.j
 // tamper-evident receipt/decision is a further, separately-reviewed step — see ADR-017's honest limits.)
 //
 // It is defence-in-depth and audit context — NOT an authorisation boundary. It blocks nothing. A finding is
-// heuristic; the mandate + co-signature remain the real guard (RT-005: the fabric decides and executes on the
-// governed action, not on a regex verdict). Coupling screening risk to authorisation is a deliberate,
-// separately-reviewed step (surface it as a governed fact) — this seam only produces the fact.
+// heuristic; the badge + co-signature remain the real guard (RT-005: the fabric decides and executes on the
+// checked action, not on a regex verdict). Coupling screening risk to authorisation is a deliberate,
+// separately-reviewed step (surface it as a checked fact) — this seam only produces the fact.
 
 /** Zero-width and word-joiner code points: invisible, and a classic way to smuggle or split tokens. */
 const INVISIBLE = new Set([0x200b, 0x200c, 0x200d, 0x2060, 0xfeff, 0x00ad]);
@@ -40,7 +40,7 @@ export interface ScreenResult {
   safe: string;
   /** Classified attempts to steer the agent, found in the raw text. Empty when nothing matched. */
   findings: ScreenFinding[];
-  /** The highest severity present — one value a receipt or a governed fact can key on. */
+  /** The highest severity present — one value a receipt or a checked fact can key on. */
   risk: 'none' | 'low' | 'elevated';
   /** What the neutralisation changed, for the audit trail. */
   neutralized: {
@@ -203,7 +203,7 @@ export function screen(text: string, opts: ScreenOptions = {}): ScreenResult {
 
 /**
  * Back-compat: the neutralised text only — a drop-in for the original `screenExternalText(text, maxLen)`.
- * Prefer {@link screen} where the findings and risk matter (a governed cycle, a document ingest).
+ * Prefer {@link screen} where the findings and risk matter (a checked cycle, a document ingest).
  */
 export function neutralize(text: string, maxLen = DEFAULT_MAX_LEN): string {
   return screen(text, { maxLen }).safe;

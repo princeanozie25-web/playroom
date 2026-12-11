@@ -4,18 +4,18 @@ import { generateKeyPairSync } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { AgentAdapter, AgentTurnChunk } from '@playroom/shared';
-import { Mandate, signMandate } from '@playroom/fabric';
+import { Badge, signBadge } from '@playroom/fabric';
 import { admitToRoom, testPool, uniqueRoomId } from './support.js';
 import { RoomBus } from '../src/bus.js';
 import { appendDecision, createRoom, type DecisionPayload } from '../src/events.js';
 import { executeCommand, type CommandDeps } from '../src/commands/index.js';
-import { resetMandateCache, mandateFor } from '../src/mandates.js';
+import { resetBadgeCache, badgeFor } from '../src/badges.js';
 
 /**
  * ═══ S2.2 — AN APPROVED CO-SIGN RELEASES ITS ACTION EXACTLY ONCE ═══
  *
  * The whole cycle on the one internal protected action there is — a summon. A DESIGNATED member's
- * summon.initiate is marked protected (a temp mandate dir; the shipped mandates are unchanged, so the
+ * summon.initiate is marked protected (a temp badge dir; the shipped badges are unchanged, so the
  * routine summon path and every S18 test are untouched). Then: the agent emits → CO_SIGN → PAUSE →
  * DECISION interrupt → a human approves → the summon FIRES → exactly one attributed turn. The
  * mechanism is asserted at every step: the pause writes no summon, the approval writes exactly one.
@@ -24,7 +24,7 @@ import { resetMandateCache, mandateFor } from '../src/mandates.js';
  * RT-005 holds: no ALLOW, and now no APPROVAL, causes any external side effect.
  */
 
-const MANDATES_DIR = resolve(import.meta.dirname, '../../../mandates');
+const BADGES_DIR = resolve(import.meta.dirname, '../../../badges');
 const pool = testPool();
 const rooms: string[] = [];
 
@@ -63,44 +63,44 @@ afterEach(async () => {
 });
 
 /**
- * Run `fn` with claude-main's summon.initiate DESIGNATED protected — a temp mandate dir with just that
- * one edit. Models "an action a principal has marked protected" without shipping the change; a mandate
- * change is a restart (S2.2), which resetMandateCache stands in for.
+ * Run `fn` with claude-main's summon.initiate DESIGNATED protected — a temp badge dir with just that
+ * one edit. Models "an action a principal has marked protected" without shipping the change; a badge
+ * change is a restart (S2.2), which resetBadgeCache stands in for.
  *
- * Post-S2.1 an authority change is a RE-SIGNING, not a text edit: the modified mandate is signed with a
- * throwaway keypair whose public half is pointed to via `PLAYROOM_MANDATE_PUBKEY` for the duration. So
- * the mandate the evaluator sees is authentic (it would otherwise be refused at §0 as a tampered
+ * Post-S2.1 an authority change is a RE-SIGNING, not a text edit: the modified badge is signed with a
+ * throwaway keypair whose public half is pointed to via `PLAYROOM_BADGE_PUBKEY` for the duration. So
+ * the badge the evaluator sees is authentic (it would otherwise be refused at §0 as a tampered
  * document), which is exactly the production shape of "a principal re-issued an authority" — not a
- * forgery. The other mandates are re-signed unchanged with the same key so they too verify.
+ * forgery. The other badges are re-signed unchanged with the same key so they too verify.
  */
 async function withProtectedSummon<T>(fn: () => Promise<T>): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'playroom-cosign-'));
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
   const pub = publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
   const priv = privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64');
-  for (const f of readdirSync(MANDATES_DIR).filter((f) => f.endsWith('.json'))) {
-    const raw = JSON.parse(readFileSync(join(MANDATES_DIR, f), 'utf8'));
+  for (const f of readdirSync(BADGES_DIR).filter((f) => f.endsWith('.json'))) {
+    const raw = JSON.parse(readFileSync(join(BADGES_DIR, f), 'utf8'));
     delete raw.sig; // drop the shipped signature; this edit is re-signed below with the test key
     if (raw.member === 'claude-main') {
       raw.protected_actions = [...raw.protected_actions, 'summon.initiate'];
       raw.co_sign.actions = [...raw.co_sign.actions, 'summon.initiate'];
     }
-    const sig = signMandate(Mandate.parse(raw), priv);
+    const sig = signBadge(Badge.parse(raw), priv);
     writeFileSync(join(dir, f), JSON.stringify({ ...raw, sig }));
   }
-  const previousDir = process.env.PLAYROOM_MANDATES_DIR;
-  const previousPub = process.env.PLAYROOM_MANDATE_PUBKEY;
-  process.env.PLAYROOM_MANDATES_DIR = dir;
-  process.env.PLAYROOM_MANDATE_PUBKEY = pub;
-  resetMandateCache();
+  const previousDir = process.env.PLAYROOM_BADGES_DIR;
+  const previousPub = process.env.PLAYROOM_BADGE_PUBKEY;
+  process.env.PLAYROOM_BADGES_DIR = dir;
+  process.env.PLAYROOM_BADGE_PUBKEY = pub;
+  resetBadgeCache();
   try {
     return await fn();
   } finally {
-    if (previousDir === undefined) delete process.env.PLAYROOM_MANDATES_DIR;
-    else process.env.PLAYROOM_MANDATES_DIR = previousDir;
-    if (previousPub === undefined) delete process.env.PLAYROOM_MANDATE_PUBKEY;
-    else process.env.PLAYROOM_MANDATE_PUBKEY = previousPub;
-    resetMandateCache();
+    if (previousDir === undefined) delete process.env.PLAYROOM_BADGES_DIR;
+    else process.env.PLAYROOM_BADGES_DIR = previousDir;
+    if (previousPub === undefined) delete process.env.PLAYROOM_BADGE_PUBKEY;
+    else process.env.PLAYROOM_BADGE_PUBKEY = previousPub;
+    resetBadgeCache();
     rmSync(dir, { recursive: true, force: true });
   }
 }
@@ -218,7 +218,7 @@ describe('the pause: a protected summon writes a decision and NO summon', () => 
       await admitToRoom(roomId, 'claude-main', 'sol');
 
       const dec = await emitProtectedSummon(d, roomId);
-      // The decision is a CO_SIGN of summon.initiate, under claude-main's mandate, needing prince.
+      // The decision is a CO_SIGN of summon.initiate, under claude-main's badge, needing prince.
       expect(dec.decision).toBe('CO_SIGN');
       expect(dec.subject).toBe('claude-main');
       expect(dec.action).toBe('summon.initiate');
@@ -323,8 +323,8 @@ describe('RT-005 survives: a pr.merge approval records and executes NOTHING', ()
     rooms.push(roomId);
     await createRoom(pool, roomId, roomId, 'prince');
     // A pr.merge CO_SIGN carries NO pending_action — there is no executor. Written with claude-main's
-    // real, current mandate hash so the stale check passes.
-    const hash = mandateFor('claude-main')?.hash ?? 'sha256:x';
+    // real, current badge hash so the stale check passes.
+    const hash = badgeFor('claude-main')?.hash ?? 'sha256:x';
     const payload: DecisionPayload = {
       decision_id: 'dec_merge_1',
       subject: 'claude-main',
@@ -337,7 +337,7 @@ describe('RT-005 survives: a pr.merge approval records and executes NOTHING', ()
       decision: 'CO_SIGN',
       reason_code: 'PROTECTED_ACTION',
       required_signer: 'principal:prince',
-      effective_mandate_hash: hash,
+      effective_badge_hash: hash,
       policy_version: 'playroom-policy/1.0',
     };
     await appendDecision(pool, roomId, 'prince', payload);

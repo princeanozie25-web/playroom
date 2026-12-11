@@ -8,7 +8,9 @@ import {
   type RoomSummary,
   type RoomView,
 } from '@playroom/hosts';
+import { MESSAGE_MAX_CHARS } from '@playroom/shared';
 import { executeCommand, type CommandDeps } from './commands/index.js';
+import { MessageSizeError } from './commands/postMessage.js';
 import { getRoom, eventsAfter, roomWindowFloor, listRoomsForMember } from './events.js';
 import { pendingTagsForMember } from './mentions.js';
 import { receiptForDecision } from './audit.js';
@@ -119,6 +121,10 @@ export function roomMcpPortFor(identity: McpIdentity, deps: CommandDeps): RoomMc
 
     async postMessage({ roomId, body, clientMsgId }) {
       await requireMember(roomId);
+      // The same cap as the socket and the HTTP door, said in a sentence an assistant can act on.
+      if (body.length === 0 || body.length > MESSAGE_MAX_CHARS) {
+        throw new Error(new MessageSizeError(body.length).message);
+      }
       const ev = await executeCommand(
         ctx,
         { kind: 'postMessage', roomId, clientMsgId: clientMsg(clientMsgId), body },
@@ -147,7 +153,7 @@ export function roomMcpPortFor(identity: McpIdentity, deps: CommandDeps): RoomMc
         decision: decided.verdict.decision,
         reason_code: decided.verdict.reason_code,
         required_signer: decided.verdict.required_signer,
-        effective_mandate_hash: decided.verdict.effective_mandate_hash,
+        effective_badge_hash: decided.verdict.effective_badge_hash,
         decision_id: decided.decisionId,
         // A fresh decision is never expired, so the poll hint applies whenever there is one to poll.
         poll_after_ms: decided.decisionId ? DECISION_POLL_HINT_MS : null,
@@ -222,7 +228,7 @@ export async function handleMcpRequest(
 ): Promise<void> {
   const server = buildRoomMcpServer(roomMcpPortFor(identity, deps), {
     // An unexpected tool fault is logged HERE (the host has the logger) and returned to the caller opaque —
-    // its raw message never crosses the wire to the model. Governed refusals (RoomMcpError) are unaffected.
+    // its raw message never crosses the wire to the model. Checked refusals (RoomMcpError) are unaffected.
     onError: (e) =>
       deps.log.error(
         { err: e instanceof Error ? { message: e.message, stack: e.stack } : String(e) },

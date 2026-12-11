@@ -117,7 +117,8 @@ export function JoinForm() {
       )}
 
       <p className="entry-alternative">
-        Need a new room? <Link href="/start">Create one</Link>.
+        Need a new room? <Link href="/start">Create one</Link>. Have your own credential?{' '}
+        <Link href="/signin">Sign in</Link>.
       </p>
     </form>
   );

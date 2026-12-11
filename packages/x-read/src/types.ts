@@ -1,7 +1,7 @@
 // @playroom/x-read — the normalized model.
 //
 // One provider-agnostic shape for a post, whatever backend produced it (a managed read API, the official
-// X API v2, or a scraper). Every backend maps its own JSON into these types, so the room, the governance
+// X API v2, or a scraper). Every backend maps its own JSON into these types, so the room, the checking
 // layer and the receipts downstream never learn which source was used — the same provider-neutrality the
 // model adapters hold (ADR-011). Normalising HERE is what keeps a backend swap a one-file change.
 
@@ -43,7 +43,7 @@ export interface XPost {
   url: string;
   metrics?: XMetrics;
   /**
-   * WHICH BACKEND produced this post — provenance carried on every record. The governance layer stamps it
+   * WHICH BACKEND produced this post — provenance carried on every record. The checking layer stamps it
    * onto a receipt so an answer traces to the source that fed it, and a backend swap is auditable.
    */
   backend: string;
@@ -51,7 +51,7 @@ export interface XPost {
 
 /**
  * A post that @-mentions the watched account — the grokbot trigger. Structurally an `XPost`; the distinct
- * name marks intent at the call site (a mention wakes a governed cycle; a search hit does not).
+ * name marks intent at the call site (a mention wakes a checked cycle; a search hit does not).
  */
 export type XMention = XPost;
 

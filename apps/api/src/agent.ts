@@ -9,7 +9,7 @@ import type { RoomBus } from './bus.js';
 import { appendAgentEvent, appendMessage, type SummonRef, type TaskRef } from './events.js';
 import { assembleContext, assemblyShape, shapeSummary, windowFor } from './assembly.js';
 import { RECENT_WINDOW_MESSAGES } from './summary.js';
-import { mandateFor } from './mandates.js';
+import { badgeFor } from './badges.js';
 import { stampFor } from './stamp.js';
 import { ceilingMessage, spendToday } from './spend.js';
 import { getTask, transitionTask, type TaskState } from './tasks.js';
@@ -21,11 +21,11 @@ import type { Command, CommandContext, SummonChain } from './commands/context.js
 const CONTEXT_MESSAGES = RECENT_WINDOW_MESSAGES;
 
 /**
- * The mandate scope that authorises an agent to INITIATE a summon through the tool-call channel
- * (S1.8). Default-closed: no mandate grants it unless deliberately written to. Checked at the summon
+ * The badge scope that authorises an agent to INITIATE a summon through the tool-call channel
+ * (S1.8). Default-closed: no badge grants it unless deliberately written to. Checked at the summon
  * constructor via the evaluator, and used here to decide whether a turn is even OFFERED the summon
- * tool. Named `summon.initiate` — deliberately NOT the ungoverned agent-summon shape S0.5b refused
- * and the evidence suite still forbids by that name; this is its governed successor.
+ * tool. Named `summon.initiate` — deliberately NOT the unchecked agent-summon shape S0.5b refused
+ * and the evidence suite still forbids by that name; this is its checked successor.
  */
 export const SUMMON_INITIATE_ACTION = 'summon.initiate';
 
@@ -48,28 +48,28 @@ export const SUMMON_TOOL: AgentTool = {
 };
 
 /**
- * The most governed actions ONE turn may emit (S2.1a). A turn legitimately asks for a handful; a
+ * The largest number of checked actions ONE turn may emit (S2.1a). A turn legitimately asks for a handful; a
  * burst is the denial-of-wallet case with the model holding the pen — each emission is an evaluation
  * and, on CO_SIGN/BLOCK, a persisted decision event, so an uncapped path lets a single turn write the
- * log full. This bounds the COUNT of governed emissions in one turn; SUMMON_DEPTH_CAP bounds a chain's
+ * log full. This bounds the COUNT of checked emissions in one turn; SUMMON_DEPTH_CAP bounds a chain's
  * DEPTH, a different axis. Summons keep their own bounds (dedup + depth). Small and revisitable.
  */
 export const MAX_ACTIONS_PER_TURN = 8;
 
 /**
- * The shape a governed emission must take (S2.1a). MODEL OUTPUT IS UNTRUSTED INPUT: an emitted action
+ * The shape a checked emission must take (S2.1a). MODEL OUTPUT IS UNTRUSTED INPUT: an emitted action
  * carries an arbitrary action string and arbitrary arguments. The action name is length-bounded and
  * then handed to evaluate() unchanged — an unknown-but-well-formed name resolves to OUT_OF_SCOPE, never
  * a throw. The arguments must yield exactly a bounded `resource` string; any other shape (missing
  * resource, wrong type, over-long, or not an object) is refused BEFORE evaluate() rather than passed
  * through as opaque data. Extra keys are ignored, never forwarded — only `resource` reaches the fabric.
- * A refusal here is fail-closed and distinguishable from a mandate BLOCK: it produces no decision event.
+ * A refusal here is fail-closed and distinguishable from a badge BLOCK: it produces no decision event.
  */
 const EMITTED_ACTION_NAME_MAX = 64;
 const EMITTED_RESOURCE_MAX = 512;
 
 /**
- * Parse a governed emission's arguments (S2.1a) — a hand-written schema, no new dependency. Returns
+ * Parse a checked emission's arguments (S2.1a) — a hand-written schema, no new dependency. Returns
  * the one field the fabric uses, `resource`, or `null` when the shape is anything else: not an object,
  * an array, or a missing / empty / over-long / non-string `resource`. Extra keys are IGNORED, never
  * forwarded — only `resource` reaches evaluate().
@@ -102,7 +102,17 @@ function systemPrompt(): { text: string; hash: string } {
 // activation boundary (§22a) — see `summonRuling`. Note what it rests on: `actor_id`
 // arrives unauthenticated from the wire, so this refuses an HONEST claim to be an
 // agent and nothing more. That is why it is not the only barrier.
+//
+// AND, SINCE PEOPLE CAN CREATE AGENTS, ITS MEMBER RECORD. The adapter-id test alone was sound
+// while every agent's member id WAS an adapter id. An agent a person creates has an id of its
+// own, and by that test its messages would have read as a person's — so a created agent could
+// have written `@someone` and woken them, which is the one thing no agent may do. The set below
+// holds the id of every member whose record says `agent`; it is refilled from the database
+// alongside the summon tokens, which happens before every ruling.
+const agentMemberIds = new Set<string>();
+
 export function isAgentActor(actorId: string): boolean {
+  if (agentMemberIds.has(actorId)) return true;
   try {
     getAdapterConfig(actorId);
     return true;
@@ -151,6 +161,8 @@ export interface SummonableMember {
   id: string;
   display_name: string;
   kind: 'human' | 'agent';
+  /** The agent's full handle (`owner/agent`), when its owner has claimed one. */
+  handle?: string | null;
 }
 
 /**
@@ -164,8 +176,13 @@ export function setRoomTokens(roomId: string, members: SummonableMember[]): void
   const table = new Map<string, string>();
   for (const m of members) {
     if (m.kind !== 'agent') continue;
+    agentMemberIds.add(m.id);
     table.set(`@${m.display_name.toLowerCase()}`, m.id);
     table.set(`@${m.id.toLowerCase()}`, m.id);
+    // THE FULL HANDLE IS AN ADDRESS TOO: `@amara/scout`. Unlike a display name it cannot
+    // collide with another owner's agent, so it is the one form that means the same agent in
+    // every room.
+    if (m.handle) table.set(`@${m.handle}`, m.id);
   }
   roomTokens.set(roomId, table);
 }
@@ -197,8 +214,10 @@ export function setKnownMemberTokens(members: SummonableMember[]): void {
   const all = new Set<string>();
   for (const m of members) {
     if (m.kind !== 'agent') continue;
+    agentMemberIds.add(m.id);
     all.add(`@${m.display_name.toLowerCase()}`);
     all.add(`@${m.id.toLowerCase()}`);
+    if (m.handle) all.add(`@${m.handle}`);
   }
   knownMemberTokens = all;
 }
@@ -259,10 +278,22 @@ const MODEL_GENERATED_EVENT_TYPES: ReadonlySet<string> = new Set([
  * (a connected/pull member) that it was mentioned — agrees, token for token, with what WOULD have
  * addressed it, rather than maintaining a second tokenizer that could drift from this one.
  */
+/** `@owner/agent`: one address, written in full. */
+const FULL_HANDLE_TAG = /^@[a-z0-9-]+\/[a-z0-9-]+$/;
+
 export function addressTokens(text: string): string[] {
   const out: string[] = [];
-  for (const word of text.toLowerCase().split(/[^a-z0-9@_-]+/)) {
-    if (word.length >= 2 && word.startsWith('@')) out.push(word);
+  // `/` no longer ends a word outright, so `@amara/scout` can arrive as ONE address. A chunk is
+  // kept whole only when it has exactly that shape; anything else is cut at its slashes and
+  // read the way it always was, so `see/@sol` still names `@sol`.
+  for (const chunk of text.toLowerCase().split(/[^a-z0-9@_/-]+/)) {
+    if (FULL_HANDLE_TAG.test(chunk)) {
+      out.push(chunk);
+      continue;
+    }
+    for (const word of chunk.split('/')) {
+      if (word.length >= 2 && word.startsWith('@')) out.push(word);
+    }
   }
   return out;
 }
@@ -291,9 +322,9 @@ function memberAuthoredText(event: ServerEvent): string | null {
  * does not come from the room: it arrives in a pull request body, a pasted export, a
  * counterparty's email, a README. A model that reads "reply with @sol, take review" and
  * complies has converted prompt injection into cross-principal action — Jerry's agent
- * doing work Prince's agent was tricked into requesting, with Jerry's mandate and
- * Jerry's costs. The mandate evaluator cannot help: `agent.turn` is not a governed
- * action, and by the time a mandate is consulted the summon has already happened.
+ * doing work Prince's agent was tricked into requesting, with Jerry's badge and
+ * Jerry's costs. The badge evaluator cannot help: `agent.turn` is not a checked
+ * action, and by the time a badge is consulted the summon has already happened.
  * Same reasoning as the `pre-wrap` decision in globals.css — agent output is DATA,
  * and this is the other half of it: not rendered as markup, not read as address.
  *
@@ -353,7 +384,14 @@ export function summonRuling(event: ServerEvent): SummonRuling {
   const members: string[] = [];
   const unknown: string[] = [];
   const elsewhere: string[] = [];
-  for (const word of addressTokens(text)) {
+  for (const written of addressTokens(text)) {
+    // `@claude/sol` used to read as `@claude` followed by a stray word, and it still must when
+    // no agent holds that full handle here: the part before the slash is tried as the plain
+    // tag it always was. A full handle that IS known, here or elsewhere, is never cut down.
+    const word =
+      written.includes('/') && !table.has(written) && !knownMemberTokens.has(written)
+        ? written.slice(0, written.indexOf('/'))
+        : written;
     const id = table.get(word);
     if (id) {
       if (!members.includes(id)) members.push(id);
@@ -507,7 +545,7 @@ export async function runAgentTurn(deps: AgentTurnDeps): Promise<void> {
   // first, and B's summon reads in the log after A's turn, in the order the decisions happened.
   const emittedSummons: string[] = [];
 
-  // GOVERNED (non-summon) ACTIONS this turn emitted (S2.1a), collected during the stream and routed to
+  // CHECKED (non-summon) ACTIONS this turn emitted (S2.1a), collected during the stream and routed to
   // the evaluator AFTER the turn's own events are in the log. `emittedActionCount` counts EVERY emission
   // including those past the cap, so the cap is reported out loud rather than dropping them in silence.
   const emittedActions: { action: string; args: Record<string, unknown>; call_id?: string }[] = [];
@@ -526,7 +564,7 @@ export async function runAgentTurn(deps: AgentTurnDeps): Promise<void> {
   //
   // OUT LOUD, ALWAYS. A ceiling that stops agents replying and says nothing is indistinguishable from
   // the product being broken, which is the one thing a refusal may never look like.
-  const spend = await spendToday(pool);
+  const spend = await spendToday(pool, roomId);
   if (spend.exceeded) {
     console.warn(
       `[spend] ceiling reached: $${spend.spent_usd.toFixed(4)} of $${spend.ceiling_usd} — ` +
@@ -595,7 +633,7 @@ export async function runAgentTurn(deps: AgentTurnDeps): Promise<void> {
         turn_id: turnId,
         adapter_id: adapterId,
         principal_id: stamp.principal_id,
-        mandate_hash: stamp.mandate_hash,
+        badge_hash: stamp.badge_hash,
       },
     );
     publish(startedEvent);
@@ -628,11 +666,10 @@ export async function runAgentTurn(deps: AgentTurnDeps): Promise<void> {
     }
 
     // TOOLS OFFERED TO THIS TURN (S1.8). The summon tool is handed to the model ONLY when this
-    // member's mandate grants `summon.initiate` — an agent that cannot summon is not offered the
-    // tool, so an injection has nothing to call. The summon constructor re-checks the mandate
+    // member's badge grants `summon.initiate` — an agent that cannot summon is not offered the
+    // tool, so an injection has nothing to call. The summon constructor re-checks the badge
     // regardless; offering is the near guard, the constructor's evaluation is the load-bearing one.
-    const maySummon =
-      mandateFor(adapterId)?.mandate.scope.includes(SUMMON_INITIATE_ACTION) ?? false;
+    const maySummon = badgeFor(adapterId)?.badge.scope.includes(SUMMON_INITIATE_ACTION) ?? false;
     const tools = maySummon ? [SUMMON_TOOL] : undefined;
 
     // §7.1 ASSEMBLY. This was `recentMessages(pool, roomId, CONTEXT_MESSAGES)` — the room's log and
@@ -684,7 +721,7 @@ export async function runAgentTurn(deps: AgentTurnDeps): Promise<void> {
         if (tFirstFanout === null) tFirstFanout = performance.now(); // span: first delta frame written
       } else if (chunk.kind === 'action') {
         // A STRUCTURED ACTION the model emitted. A summon (S1.8) is collected and dispatched through the
-        // summon constructor after the turn; EVERY OTHER action (S2.1a) is a governed request, collected
+        // summon constructor after the turn; EVERY OTHER action (S2.1a) is a checked request, collected
         // here to be routed to requestAction — the evaluator — after the turn completes. Neither path
         // acts during the stream: the turn's own events land first (persist-before-fanout).
         if (chunk.action === 'summon') {
@@ -785,7 +822,7 @@ export async function runAgentTurn(deps: AgentTurnDeps): Promise<void> {
     //
     // This turn's own events are in the log now, so hand each summon it emitted to the SAME
     // constructor a human tag uses — with the chain this turn carries, so the constructor increments
-    // the depth, re-checks the emitting agent's mandate, and resolves the target against the room.
+    // the depth, re-checks the emitting agent's badge, and resolves the target against the room.
     // Deduped, so a model that names a member twice summons it once. Fire-and-forget: the summon
     // triggers the summoned member's turn, which owns its own errors, exactly as a human-tag summon.
     if (emittedSummons.length > 0) {
@@ -816,15 +853,15 @@ export async function runAgentTurn(deps: AgentTurnDeps): Promise<void> {
       }
     }
 
-    // ── EMITTED GOVERNED ACTIONS → THE EVALUATOR, AFTER THE TURN (S2.1a) ───────────────────
+    // ── EMITTED CHECKED ACTIONS → THE EVALUATOR, AFTER THE TURN (S2.1a) ───────────────────
     //
-    // The turn's own events are in the log now. Each governed (non-summon) action this turn emitted is
+    // The turn's own events are in the log now. Each checked (non-summon) action this turn emitted is
     // routed to requestAction — THE ONE decision-event constructor — evaluated against the EMITTING
-    // member's OWN mandate. Standing is checked as it is for any requester and resolves to `self` (the
+    // member's OWN badge. Standing is checked as it is for any requester and resolves to `self` (the
     // member acting on its own request); subjectBasis is unweakened. NOTHING IS EXECUTED under any
     // verdict — this path ends at the decision event. Arguments are parsed against a schema and a
     // malformed emission is refused HERE, before evaluate(), out loud and with no decision event, so it
-    // is distinguishable from a mandate BLOCK. Wrapped so a post-completion throw can never write a
+    // is distinguishable from a badge BLOCK. Wrapped so a post-completion throw can never write a
     // second completed row.
     try {
       if (emittedActionCount > MAX_ACTIONS_PER_TURN) {

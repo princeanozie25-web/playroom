@@ -52,7 +52,7 @@ export type Command =
       intent: string;
       spans?: TurnSpans;
       // Present ONLY when an agent emitted this summon (S1.8). Its presence is what admits an agent
-      // root; the constructor checks the emitting agent's mandate and the depth cap when it is set.
+      // root; the constructor checks the emitting agent's badge and the depth cap when it is set.
       chain?: SummonChain;
     }
   | {
@@ -79,7 +79,7 @@ export type Command =
   // Hand a task to another member (S1.3). Returns a refusal rather than throwing: four
   // preconditions, four reasons, and the caller turns them into typed frames.
   | { kind: 'handoff'; roomId: string; taskId: string; toMember: string; action: string }
-  // A governed action request. Traverses the mandate evaluator; nothing executes.
+  // A checked action request. Traverses the badge evaluator; nothing executes.
   | {
       kind: 'requestAction';
       roomId: string;

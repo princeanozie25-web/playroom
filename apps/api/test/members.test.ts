@@ -14,7 +14,7 @@ import {
 // command would write — and the reads then follow the membership the way the product does.
 const NON_CREATOR_MEMBERS = ['claude-audit', 'claude-code', 'claude-main', 'jerry', 'sol'];
 import { listMembers, listRoomMembers, loadRoomTokens } from '../src/members.js';
-import { mandateFor } from '../src/mandates.js';
+import { badgeFor } from '../src/badges.js';
 
 // THE ROSTER, AS RECORDS AND AS THE ROOM SEES IT.
 //
@@ -49,7 +49,7 @@ describe('listMembers', () => {
       // the room goes silent on a budget it did not spend.
       //
       // ITS AUTHORITY IS PINNED EMPTY HERE, deliberately, for the same reason claude-code's was
-      // pinned before SCC-2 widened it: a member that writes briefs needs no governed action, and a
+      // pinned before SCC-2 widened it: a member that writes briefs needs no checked action, and a
       // later widening should have to delete this expectation rather than slip past it.
       {
         id: 'claude-audit',
@@ -59,13 +59,14 @@ describe('listMembers', () => {
         principal_name: 'Prince',
         principal_ordinal: 0,
         adapter_id: 'claude-audit',
+        handle: null,
         scope: [],
         protected_actions: [],
         co_sign: { actions: [], by: 'principal' },
         limits: { interrupts_per_day: 6 },
         policy_version: 'playroom-policy/1.0',
-        expires: '2026-11-30T00:00:00Z',
-        mandate_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+        expires: '2027-06-30T00:00:00Z',
+        badge_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
       },
       // ── THE CONNECTED MEMBER (SCC-2) ───────────────────────────────────────────────
       //
@@ -73,7 +74,7 @@ describe('listMembers', () => {
       // within a principal is the member id and 'claude-code' < 'claude-main'. Its scope was EMPTY until
       // SCC-2, which transcribed Prince's ruling: it may open/review/comment, and pr.merge/deploy are in
       // scope AND protected — co-signed by its principal. Its real WORK still happens outside the fabric
-      // (RT-005); the mandate governs its REQUESTS through the door, never its workspace. These values are
+      // (RT-005); the badge covers its REQUESTS through the door, never its workspace. These values are
       // pinned so a later NON-owner change to CC's authority fails here — the same reason the empty scope
       // was pinned before it.
       {
@@ -84,13 +85,14 @@ describe('listMembers', () => {
         principal_name: 'Prince',
         principal_ordinal: 0,
         adapter_id: 'claude-code',
+        handle: null,
         scope: ['pr.open', 'pr.review', 'pr.comment', 'pr.merge', 'deploy'],
         protected_actions: ['pr.merge', 'deploy'],
         co_sign: { actions: ['pr.merge', 'deploy'], by: 'principal' },
         limits: { interrupts_per_day: 6 },
         policy_version: 'playroom-policy/1.0',
-        expires: '2026-11-30T00:00:00Z',
-        mandate_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+        expires: '2027-06-30T00:00:00Z',
+        badge_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
       },
       {
         id: 'claude-main',
@@ -100,6 +102,7 @@ describe('listMembers', () => {
         principal_name: 'Prince',
         principal_ordinal: 0,
         adapter_id: 'claude-main',
+        handle: null,
         // `summon.initiate` granted in S1.8 — the one agent that may initiate a summon; the others
         // (sol, ada, bo) are default-closed, which is what makes this enumeration worth pinning.
         scope: ['pr.review', 'pr.comment', 'pr.merge', 'summon.initiate'],
@@ -107,8 +110,8 @@ describe('listMembers', () => {
         co_sign: { actions: ['pr.merge', 'deploy'], by: 'principal' },
         limits: { interrupts_per_day: 6, postage_per_day: 200 },
         policy_version: 'playroom-policy/1.0',
-        expires: '2026-11-30T00:00:00Z',
-        mandate_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+        expires: '2027-06-30T00:00:00Z',
+        badge_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
       },
       {
         id: 'sol',
@@ -118,13 +121,14 @@ describe('listMembers', () => {
         principal_name: 'Jerry',
         principal_ordinal: 1,
         adapter_id: 'sol',
+        handle: null,
         scope: ['pr.review', 'pr.comment'],
         protected_actions: ['pr.merge', 'deploy'],
         co_sign: { actions: ['pr.merge', 'deploy'], by: 'principal' },
         limits: { interrupts_per_day: 6, postage_per_day: 200 },
         policy_version: 'playroom-policy/1.0',
-        expires: '2026-11-30T00:00:00Z',
-        mandate_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+        expires: '2027-06-30T00:00:00Z',
+        badge_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
       },
       // ── THE TWO GUEST AGENTS, ADDED ON PURPOSE IN S-LIVE ────────────────────────────
       //
@@ -147,13 +151,14 @@ describe('listMembers', () => {
         principal_name: expect.any(String),
         principal_ordinal: 2,
         adapter_id: 'ada',
+        handle: null,
         scope: ['pr.review', 'pr.comment', 'pr.merge'],
         protected_actions: ['pr.merge', 'deploy'],
         co_sign: { actions: ['pr.merge', 'deploy'], by: 'principal' },
         limits: { interrupts_per_day: 6, postage_per_day: 200 },
         policy_version: 'playroom-policy/1.0',
-        expires: '2026-11-30T00:00:00Z',
-        mandate_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+        expires: '2027-06-30T00:00:00Z',
+        badge_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
       },
       {
         id: 'bo',
@@ -163,13 +168,14 @@ describe('listMembers', () => {
         principal_name: expect.any(String),
         principal_ordinal: 3,
         adapter_id: 'bo',
+        handle: null,
         scope: ['pr.review', 'pr.comment', 'pr.merge'],
         protected_actions: ['pr.merge', 'deploy'],
         co_sign: { actions: ['pr.merge', 'deploy'], by: 'principal' },
         limits: { interrupts_per_day: 6, postage_per_day: 200 },
         policy_version: 'playroom-policy/1.0',
-        expires: '2026-11-30T00:00:00Z',
-        mandate_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+        expires: '2027-06-30T00:00:00Z',
+        badge_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
       },
     ]);
   });
@@ -200,42 +206,42 @@ describe('listMembers', () => {
     });
   });
 
-  it('projects the six mandate fields FROM the document, with mandate_hash from the WRAPPER', async () => {
-    // The mechanism, not the values: every field the surface renders is read from the mandate the
-    // fabric loaded, and mandate_hash is the wrapper's hash — not a re-hash of `.mandate`, and not the
-    // mandate_id. The named trap: a hash of the wrong object is a real-looking id that identifies nothing.
+  it('projects the six badge fields FROM the document, with badge_hash from the WRAPPER', async () => {
+    // The mechanism, not the values: every field the surface renders is read from the badge the
+    // fabric loaded, and badge_hash is the wrapper's hash — not a re-hash of `.badge`, and not the
+    // badge_id. The named trap: a hash of the wrong object is a real-looking id that identifies nothing.
     const claude = (await listMembers(pool)).find((m) => m.id === 'claude-main');
-    const loaded = mandateFor('claude-main');
-    expect(loaded, 'fixture: claude-main must have a mandate').toBeDefined();
-    const doc = loaded!.mandate;
+    const loaded = badgeFor('claude-main');
+    expect(loaded, 'fixture: claude-main must have a badge').toBeDefined();
+    const doc = loaded!.badge;
     expect(claude?.co_sign).toEqual(doc.co_sign);
     expect(claude?.limits).toEqual(doc.limits);
     expect(claude?.policy_version).toBe(doc.policy_version);
     expect(claude?.expires).toBe(doc.expires);
-    expect(claude?.mandate_hash).toBe(loaded!.hash); // the wrapper's hash, verbatim
-    expect(claude?.mandate_hash).not.toBe(doc.mandate_id); // not the id — a sha256 of the document
-    expect(claude?.mandate_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(claude?.badge_hash).toBe(loaded!.hash); // the wrapper's hash, verbatim
+    expect(claude?.badge_hash).not.toBe(doc.badge_id); // not the id — a sha256 of the document
+    expect(claude?.badge_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
   });
 
-  it('keeps ABSENT (no mandate → null) distinct from PRESENT (mandate → real values) on the wire', async () => {
+  it('keeps ABSENT (no badge → null) distinct from PRESENT (badge → real values) on the wire', async () => {
     const members = await listMembers(pool);
-    const prince = members.find((m) => m.id === 'prince'); // human, no mandate at all
-    const code = members.find((m) => m.id === 'claude-code'); // a real mandate
+    const prince = members.find((m) => m.id === 'prince'); // human, no badge at all
+    const code = members.find((m) => m.id === 'claude-code'); // a real badge
 
-    // ABSENT: a member with no mandate is null across every mandate field — never [] or {}, which
-    // would read as "a mandate that grants/gates nothing" rather than "no mandate exists".
+    // ABSENT: a member with no badge is null across every badge field — never [] or {}, which
+    // would read as "a badge that grants/gates nothing" rather than "no badge exists".
     expect(prince?.co_sign).toBeNull();
     expect(prince?.limits).toBeNull();
     expect(prince?.policy_version).toBeNull();
     expect(prince?.expires).toBeNull();
-    expect(prince?.mandate_hash).toBeNull();
+    expect(prince?.badge_hash).toBeNull();
 
-    // PRESENT: claude-code HAS a mandate, so its fields serialise as VALUES, never null. SCC-2 populated
+    // PRESENT: claude-code HAS a badge, so its fields serialise as VALUES, never null. SCC-2 populated
     // its co_sign (it gates pr.merge/deploy now — it gated nothing before); the wire distinction this
-    // test guards is unchanged: a present mandate is real values where an absent one (prince) is null.
+    // test guards is unchanged: a present badge is real values where an absent one (prince) is null.
     expect(code?.co_sign).toEqual({ actions: ['pr.merge', 'deploy'], by: 'principal' });
     expect(code?.co_sign).not.toBeNull();
-    expect(code?.mandate_hash).toMatch(/^sha256:/); // it has a document; the hash identifies it
+    expect(code?.badge_hash).toMatch(/^sha256:/); // it has a document; the hash identifies it
   });
 });
 
@@ -460,16 +466,37 @@ describe('the oracle is closed everywhere, not just at the front door (S12-N1)',
     });
     expect(anonymous.status).toBe(401);
 
-    // SECOND: even an authenticated member learns nothing by guessing. `sol` is not in this room;
-    // a collision and a fresh create return the same body, so the response cannot be used to
-    // discover that the room exists or what it is called.
+    // SECOND: an authenticated outsider gets NOTHING OF THE ROOM by guessing its id — not its
+    // title, not its date, not its owner — and, above all, does not get IN.
+    //
+    // This used to assert a 201 with the same body as a fresh create, on the reasoning that the
+    // response should not reveal the collision. It did not reveal it; it did something worse. The
+    // 201 was real: the caller had been enrolled in the room, and the reads asserted above started
+    // answering them. The create route was a way into any room whose id could be guessed.
+    //
+    // So a collision is now refused out loud. That does tell a credential holder the id is in use,
+    // which is unavoidable while callers choose ids from one shared namespace (pretending to
+    // succeed only moves the same answer to the next request). What it must never carry is
+    // anything about the room, and it must change nothing.
     const collide = await fetch(`${server.httpBase}/rooms`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...bearer },
       body: JSON.stringify({ id: roomId, title: 'a title I chose' }),
     });
-    expect(collide.status).toBe(201);
-    expect(await collide.json()).toEqual({ id: roomId });
+    expect(collide.status).toBe(409);
+    const refusal = (await collide.json()) as Record<string, unknown>;
+    expect(Object.keys(refusal).sort()).toEqual(['code', 'message', 'type']);
+    expect(refusal.code).toBe('room_id_taken');
+    expect(JSON.stringify(refusal)).not.toContain(roomId);
+
+    // Still an outsider afterwards: the same silence as before the attempt.
+    const after = await fetch(`${server.httpBase}/rooms/${roomId}`, { headers: bearer });
+    expect(after.status).toBe(404);
+    const stored = await pool.query<{ title: string; created_by: string }>(
+      'SELECT title, created_by FROM rooms WHERE id = $1',
+      [roomId],
+    );
+    expect(stored.rows[0]).toMatchObject({ title: roomId, created_by: 'prince' });
 
     await pool.query("DELETE FROM member_credentials WHERE label = 'roster-outsider'");
     await pool.query('DELETE FROM rooms WHERE id = $1', [roomId]);

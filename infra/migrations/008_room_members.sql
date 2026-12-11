@@ -12,7 +12,7 @@
 -- INVITES ARE NOT HERE, DELIBERATELY. Adding a member to a room is a permission-bearing
 -- act — who may invite whom is authority — and there is no authenticated inviter until
 -- S1.2. An invite surface now would be the shell of an authority mechanism enforcing
--- nothing, which is the `room.post` and `mandate_label` pattern for the third time.
+-- nothing, which is the `room.post` and `badge_label` pattern for the third time.
 
 CREATE TABLE IF NOT EXISTS room_members (
   room_id   TEXT NOT NULL REFERENCES rooms (id) ON DELETE CASCADE,

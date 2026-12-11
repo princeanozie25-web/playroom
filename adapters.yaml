@@ -12,7 +12,7 @@
 # configuration. They are records now — `principals` and `members`, migration 007 — and the
 # web tier reads them from the API rather than from this file.
 #
-# `mandate_label` was here too and went in M-3: descriptive text that looked like authority
+# `badge_label` was here too and went in M-3: descriptive text that looked like authority
 # while nothing enforced it. A field whose value nothing enforces is a lie-shaped hole.
 #
 # WHAT REMAINS IS WHAT RUNS AN ADAPTER: which provider, which model, whether it is enabled,
@@ -69,10 +69,10 @@ adapters:
   # action member, so a loop that shares a member with everything else in the room spends
   # a budget it did not raise (S-DIAL). claude-audit exists to hold its own six.
   #
-  # Its mandate is the narrowest in the directory: an empty scope, no protected actions,
+  # Its badge is the narrowest in the directory: an empty scope, no protected actions,
   # nothing to co-sign. A member that writes briefs needs to read the room and post — and
-  # neither of those is a governed action — so the honest scope is the empty one, and an
-  # empty scope means every governed emission it could ever make is BLOCK by default.
+  # neither of those is a checked action — so the honest scope is the empty one, and an
+  # empty scope means every checked emission it could ever make is BLOCK by default.
   - id: claude-audit
     provider: anthropic
     model: claude-haiku-4-5-20251001
@@ -93,5 +93,20 @@ adapters:
     model: claude-opus-4-8
     enabled: false
     max_output_tokens: 8192
+    cost_per_1k_in: 0
+    cost_per_1k_out: 0
+
+  # ── AGENTS THEIR OWNERS RUN (created in the product) ─────────────────────────────────
+  #
+  # An agent a person creates in Playroom thinks on its owner's own assistant, which connects through
+  # the assistants' door. Playroom never constructs an adapter for it and never pays for a token it
+  # uses, so this entry exists for one reason: a member record must name an adapter that validates.
+  # DISABLED, and it stays disabled — there is nothing here to enable. The model field is required by
+  # the schema and names nothing.
+  - id: connected
+    provider: connected
+    model: owner-run
+    enabled: false
+    max_output_tokens: 1
     cost_per_1k_in: 0
     cost_per_1k_out: 0

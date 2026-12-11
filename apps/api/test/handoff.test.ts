@@ -13,16 +13,16 @@ import {
 import { eventsForTask } from '../src/events.js';
 import { getTask, rebuild, tasksInRoom } from '../src/tasks.js';
 
-// "@SOL TAKE REVIEW" — THE TASK MOVES, WITH STATE AND MANDATE REFERENCE, LOGGED (Bible §21.3).
+// "@SOL TAKE REVIEW" — THE TASK MOVES, WITH STATE AND BADGE REFERENCE, LOGGED (Bible §21.3).
 //
 // And one field the Bible does not name: THE AUTHENTICATED ACTOR who performed the transfer.
 // That is what makes this a record of a delegation rather than a state change nobody is
 // accountable for, and it is what S13-3 reads to close S12-N2 — a member may name another as the
-// subject of a governed request only where a record establishes it.
+// subject of a checked request only where a record establishes it.
 //
 // The property that matters most here is the one a later slice is most likely to break:
 // A HANDOFF CONFERS NO AUTHORITY. Delegation in most systems passes permissions along. Here the
-// receiving member acts under their own mandate, and a handoff can only narrow or refuse.
+// receiving member acts under their own badge, and a handoff can only narrow or refuse.
 
 const pool = testPool();
 let server: TestServer;
@@ -88,7 +88,7 @@ afterAll(async () => {
 });
 
 describe('the handoff moves the task', () => {
-  it('carries the task, both members, the action, the RECEIVER mandate and the actor', async () => {
+  it('carries the task, both members, the action, the RECEIVER badge and the actor', async () => {
     const { id, c, taskId } = await roomWithTask('ho-move');
 
     c.handoff(taskId, 'sol', 'pr.review');
@@ -103,8 +103,8 @@ describe('the handoff moves the task', () => {
       action: 'pr.review',
       state: 'submitted',
     });
-    // THE MANDATE REFERENCE IS SOL'S — the member who will act — not claude-main's.
-    expect(ev.payload.mandate_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+    // THE BADGE REFERENCE IS SOL'S — the member who will act — not claude-main's.
+    expect(ev.payload.badge_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
     const { rows } = await pool.query<{ n: string }>(
       "SELECT count(*) AS n FROM events WHERE room_id = $1 AND event_type = 'task.handoff'",
       [id],
@@ -126,12 +126,12 @@ describe('the handoff moves the task', () => {
     c.close();
   });
 
-  it('the mandate reference is the RECEIVER’s, and differs from the sender’s', async () => {
+  it('the badge reference is the RECEIVER’s, and differs from the sender’s', async () => {
     // The strongest available form of "confers no authority": the two members hold different
-    // mandate documents, so the hash on the handoff event identifies WHICH one travels with the
+    // badge documents, so the hash on the handoff event identifies WHICH one travels with the
     // task. If a later slice ever passes the sender's authority along, this assertion is what
     // catches it — the hashes would match.
-    const { c, taskId } = await roomWithTask('ho-mandate');
+    const { c, taskId } = await roomWithTask('ho-badge');
     c.handoff(taskId, 'sol', 'pr.review');
     await c.waitForType('task.handoff');
     const ev = c.ofType('task.handoff')[0];
@@ -139,21 +139,21 @@ describe('the handoff moves the task', () => {
 
     const claudeHash = c.ofType('agent.turn.started').find(() => true);
     if (claudeHash?.event_type !== 'agent.turn.started') throw new Error('narrowing');
-    // claude-main stamped its own turn with its own mandate; the handoff carries sol's.
-    expect(claudeHash.payload.mandate_hash).not.toBe(ev.payload.mandate_hash);
+    // claude-main stamped its own turn with its own badge; the handoff carries sol's.
+    expect(claudeHash.payload.badge_hash).not.toBe(ev.payload.badge_hash);
     c.close();
   });
 });
 
 describe('a handoff confers no authority', () => {
-  it('REFUSES work the receiver’s mandate does not admit, and names the reason', async () => {
-    // claude-main's mandate admits `pr.merge` (as CO_SIGN). sol's does not admit it at all. So
+  it('REFUSES work the receiver’s badge does not admit, and names the reason', async () => {
+    // claude-main's badge admits `pr.merge` (as CO_SIGN). sol's does not admit it at all. So
     // this is exactly the escalation a delegation model would allow and this one must not: the
     // work cannot arrive at sol carrying claude's authority to do it.
     const { c, taskId } = await roomWithTask('ho-noauth');
     c.handoff(taskId, 'sol', 'pr.merge');
-    const refusal = await c.waitForError((e) => e.code === 'handoff_mandate_does_not_admit');
-    expect(refusal.message).toMatch(/sol's mandate does not admit pr\.merge \(OUT_OF_SCOPE\)/);
+    const refusal = await c.waitForError((e) => e.code === 'handoff_badge_does_not_admit');
+    expect(refusal.message).toMatch(/sol's badge does not admit pr\.merge \(OUT_OF_SCOPE\)/);
 
     // NOTHING MOVED. The task is still claude-main's, in the state it was in.
     const task = await getTask(pool, taskId);
@@ -162,8 +162,8 @@ describe('a handoff confers no authority', () => {
     c.close();
   });
 
-  it('ALLOWS work the receiver’s mandate admits with a co-signature', async () => {
-    // CO_SIGN is not a wall. Handing `pr.merge` to claude-main — whose mandate lists it as
+  it('ALLOWS work the receiver’s badge admits with a co-signature', async () => {
+    // CO_SIGN is not a wall. Handing `pr.merge` to claude-main — whose badge lists it as
     // protected — must succeed, because the member CAN do the work with a human signature.
     // Refusing it would make every protected action untransferable and misread co-signing.
     const { c, taskId } = await roomWithTask('ho-cosign', '@sol please look at this');
@@ -174,9 +174,9 @@ describe('a handoff confers no authority', () => {
     c.close();
   });
 
-  it('and the receiver is still refused the action their own mandate blocks, AFTER the handoff', async () => {
+  it('and the receiver is still refused the action their own badge blocks, AFTER the handoff', async () => {
     // The end-to-end statement of it. Hand `pr.review` to sol, then request `pr.merge` with sol as
-    // the subject: the evaluator answers from SOL's mandate and BLOCKs, exactly as it would have
+    // the subject: the evaluator answers from SOL's badge and BLOCKs, exactly as it would have
     // before the handoff. Holding a task is not authority to act.
     const { id, c, taskId } = await roomWithTask('ho-after');
     c.handoff(taskId, 'sol', 'pr.review');
@@ -195,7 +195,7 @@ describe('a handoff confers no authority', () => {
     const decision = c.ofType('decision')[0];
     if (decision.event_type !== 'decision') throw new Error('narrowing');
     // BLOCK, not CO_SIGN. claude-main would have been CO_SIGN for the same action — which is the
-    // difference between the two mandates, and it survived the handoff untouched.
+    // difference between the two badges, and it survived the handoff untouched.
     expect(decision.payload).toMatchObject({
       subject: 'sol',
       decision: 'BLOCK',
@@ -240,10 +240,10 @@ describe('the four refusals, each naming its own constraint', () => {
     c.handoff(taskId, 'sol', 'pr.review');
     const refusal = await c.waitForError((e) => e.code === 'handoff_roster_violation');
     expect(refusal.message).toBe('sol is not in this room');
-    // A DIFFERENT REFUSAL FROM THE MANDATE ONE, and that is the point of having four codes: this
-    // is fixed by enrolling sol, the other by changing a mandate. Collapsing them would send
+    // A DIFFERENT REFUSAL FROM THE BADGE ONE, and that is the point of having four codes: this
+    // is fixed by enrolling sol, the other by changing a badge. Collapsing them would send
     // someone to edit the wrong file.
-    expect(refusal.code).not.toBe('handoff_mandate_does_not_admit');
+    expect(refusal.code).not.toBe('handoff_badge_does_not_admit');
     c.close();
   });
 
@@ -263,9 +263,9 @@ describe('the four refusals, each naming its own constraint', () => {
 describe('S12-N2 is closed: the subject must be justified by a record', () => {
   it('REFUSES a subject the requester has no record for, and writes NOTHING to the room', async () => {
     // THE HOLE, AS IT WAS. Any authenticated member could name any other as the subject of a
-    // governed request — or any string at all, which is worse than the finding recorded:
+    // checked request — or any string at all, which is worse than the finding recorded:
     // `decision.test.ts` still has a passing case with `nobody-in-particular`. The verdict was
-    // sound for the subject it was given, and the card said "requested under Claude's mandate"
+    // sound for the subject it was given, and the card said "requested under Claude's badge"
     // for a request Claude never made.
     const id = room('subj-unjustified');
     expect((await httpCreateRoom(server.httpBase, id, server.token)).status).toBe(201);
@@ -283,10 +283,10 @@ describe('S12-N2 is closed: the subject must be justified by a record', () => {
       }),
     );
     const refusal = await c.waitForError((e) => e.code === 'subject_not_justified');
-    expect(refusal.message).toMatch(/no record entitles prince to request under sol's mandate/);
+    expect(refusal.message).toMatch(/no record entitles prince to request under sol's badge/);
 
     // AND NO DECISION EVENT. The fabric evaluated nothing, because the room refused the
-    // attribution — a BLOCK card reading "requested under Sol's mandate" would render the very
+    // attribution — a BLOCK card reading "requested under Sol's badge" would render the very
     // claim being rejected.
     await new Promise((r) => setTimeout(r, 600));
     const { rows } = await pool.query<{ n: string }>(
@@ -299,7 +299,7 @@ describe('S12-N2 is closed: the subject must be justified by a record', () => {
 
   it('ACCEPTS the subject once a task delegates the work, and records BOTH parties', async () => {
     // The film's beat 5 shape: prince tags @claude, which creates a task claude-main holds, and
-    // prince then requests pr.merge under claude's mandate. The record that makes that legitimate
+    // prince then requests pr.merge under claude's badge. The record that makes that legitimate
     // is the task itself — delegation, in the only form the product has.
     const { c } = await roomWithTask('subj-delegated');
     c.ws.send(
@@ -378,7 +378,7 @@ describe('S12-N2 is closed: the subject must be justified by a record', () => {
       subject: 'sol',
       requested_by: 'sol',
       subject_basis: 'self',
-      // sol's own mandate does not admit pr.merge, so the verdict is still BLOCK. Standing to ask
+      // sol's own badge does not admit pr.merge, so the verdict is still BLOCK. Standing to ask
       // is not authority to act — the two questions stay separate.
       decision: 'BLOCK',
     });
@@ -387,7 +387,7 @@ describe('S12-N2 is closed: the subject must be justified by a record', () => {
 
   it('REFUSES a subject that is not a member at all', async () => {
     // The case the finding understated. `subject` was never checked to be a member: a caller could
-    // name any string, and `decision.test.ts` proves it by asserting a NO_MANDATE verdict for
+    // name any string, and `decision.test.ts` proves it by asserting a NO_BADGE verdict for
     // `nobody-in-particular`. No record can name a non-member, so this now refuses before the
     // evaluator — and the room stops accepting decision rows about names that refer to nobody.
     const id = room('subj-ghost');

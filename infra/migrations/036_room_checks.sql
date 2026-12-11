@@ -7,7 +7,7 @@
 -- A node, under its lease, REPORTS a check result for a room: `{ name, passed }`. Reports are append-only
 -- (every report is a record, with the reporting member and lease as provenance), and the FACT is the LATEST
 -- report per check name — so re-running the tests flips the fact, and a stale pass does not linger. A check
--- named `tests` that passed yields the fact `tests_passed`, which a mandate's `requires` names.
+-- named `tests` that passed yields the fact `tests_passed`, which a badge's `requires` names.
 --
 -- HONEST LIMIT (recorded here and in ADR-014): the check is a SELF-REPORT by the leased node. It is
 -- attributable (member + lease) and auditable, but it is only as trustworthy as that node — a node that

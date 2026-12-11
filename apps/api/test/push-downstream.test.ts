@@ -54,7 +54,7 @@ beforeEach(async () => {
     priv: process.env.PLAYROOM_VAPID_PRIVATE_KEY,
     origins: process.env.PLAYROOM_PUSH_ALLOWED_ORIGINS,
   };
-  // The mandate budget is member-wide and daily rather than room-scoped. The integration suite
+  // The badge budget is member-wide and daily rather than room-scoped. The integration suite
   // deliberately shares one test database, so this file must establish the same pristine budget
   // precondition as the other interrupt suites instead of depending on their execution order.
   await clearAgentSpend();
@@ -258,7 +258,7 @@ describe('the send is downstream, structurally and not just in wall-clock', () =
       await raiseInterrupt(pool, {
         roomId,
         urgency: 'DECISION',
-        raisedBy: 'prince', // a human raiser has no mandate and therefore no budget to exhaust
+        raisedBy: 'prince', // a human raiser has no badge and therefore no budget to exhaust
         addressedTo: 'prince',
         aboutKind: 'hand',
         aboutId: `sp3-latency-${i}-${Date.now()}`,

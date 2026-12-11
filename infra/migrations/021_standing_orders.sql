@@ -7,8 +7,8 @@
 -- ── AN ORDER CAUSES; IT DOES NOT GRANT ────────────────────────────────────────────────
 --
 -- An order confers NO authority. Its fired summons travel the existing constructor, the existing
--- boundary, the existing mandate evaluation, and are refused exactly as a human's would be if the
--- summoned member's mandate lacks the scope — a mandate is what grants; an order only recurs. This
+-- boundary, the existing badge evaluation, and are refused exactly as a human's would be if the
+-- summoned member's badge lacks the scope — a badge is what grants; an order only recurs. This
 -- table records WHAT recurs and WHO authorised it; it grants nothing. `creator_member_id` is a HUMAN member (an agent may never create one — enforced
 -- in the command, not here, because a CHECK cannot read `members.kind`), and it is the human at the
 -- head of every order-rooted summon's chain: the summon is human-rooted through this row.

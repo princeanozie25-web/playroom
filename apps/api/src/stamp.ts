@@ -1,10 +1,10 @@
 import type { Pool } from 'pg';
-import { mandateFor } from './mandates.js';
+import { badgeFor } from './badges.js';
 
 /**
  * THE STAMP A TURN CARRIES — Bible §4.1, §8.1.
  *
- * Member id, the principal binding, and the hash of the mandate in force, applied to the first
+ * Member id, the principal binding, and the hash of the badge in force, applied to the first
  * event anything sees of a turn. §8.1's rule is that an unstamped cross-boundary message is
  * dropped at the room service; with one gateway path there is nothing to drop yet, so what this
  * buys today is the other half — nothing downstream has to TRUST an unstamped turn. A
@@ -17,7 +17,7 @@ import { mandateFor } from './mandates.js';
  * `stampFor` reads records. It is deliberately NOT a parameter threaded down from the command
  * layer, because a stamp a caller supplies is a CLAIM — the precise thing this slice deletes
  * from the wire. Every field here comes from a row: the member record, its principal binding
- * (migration 007's foreign key), and the mandate document on disk.
+ * (migration 007's foreign key), and the badge document on disk.
  *
  * One indexed read per turn, against a path whose measured overhead is 30–120ms of provider
  * latency (ADR-008). The cost does not register; the property does.
@@ -29,8 +29,8 @@ import { mandateFor } from './mandates.js';
 export interface MemberStamp {
   member_id: string;
   principal_id: string;
-  /** Null when the member has no mandate. Omitted authority, never a placeholder. */
-  mandate_hash: string | null;
+  /** Null when the member has no badge. Omitted authority, never a placeholder. */
+  badge_hash: string | null;
 }
 
 export class UnstampableMemberError extends Error {
@@ -58,9 +58,9 @@ export async function stampFor(pool: Pool, memberId: string): Promise<MemberStam
   return {
     member_id: memberId,
     principal_id: row.principal_id,
-    // Through the shared cache. This called `loadMandates()` directly until S1.3, re-reading the
-    // mandate directory from disk on EVERY TURN — invisible next to provider latency, and wrong
+    // Through the shared cache. This called `loadBadges()` directly until S1.3, re-reading the
+    // badge directory from disk on EVERY TURN — invisible next to provider latency, and wrong
     // for the same reason a per-request `readFileSync` is always wrong.
-    mandate_hash: mandateFor(memberId)?.hash ?? null,
+    badge_hash: badgeFor(memberId)?.hash ?? null,
   };
 }

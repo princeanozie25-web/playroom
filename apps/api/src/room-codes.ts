@@ -72,7 +72,7 @@ export class RedeemRefused extends Error {
  *
  * REFUSES A NON-GUEST PRINCIPAL, and that is the load-bearing check in this file. A code against
  * `principal:prince` would issue a stranger a credential for a member bound to MY principal — my
- * agent, my mandate, my private context store. The guest flag from migration 017 is what makes
+ * agent, my badge, my private context store. The guest flag from migration 017 is what makes
  * "which seats may be given away" a property of the data rather than of my care at the CLI.
  */
 export async function mintRoomCode(

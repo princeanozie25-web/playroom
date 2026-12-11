@@ -88,7 +88,7 @@ describe('every agent member can actually be reached', () => {
           )`,
     );
     // ONE DELIBERATE EXCEPTION, and only for this commit: `claude-code` (S-CC) arrives here with the
-    // ledger and its mandate — "the ledger leads" — but its bridged route is genuinely NOT reachable
+    // ledger and its badge — "the ledger leads" — but its bridged route is genuinely NOT reachable
     // yet, because its adapter is implemented and enabled in SCC-2. This is the OPPOSITE of the gap
     // the invariant guards: not an agent silently left unrouted by a snapshot migration, but one
     // staged on purpose, named here so the staging is visible rather than hidden. SCC-2 seeds the
@@ -99,15 +99,15 @@ describe('every agent member can actually be reached', () => {
     ).toEqual(['claude-code']);
   });
 
-  it('and every agent has a mandate, so a refusal can name a signer', async () => {
-    // The other half of the same class of gap. An agent with no mandate gets `limit: null` and no
+  it('and every agent has a badge, so a refusal can name a signer', async () => {
+    // The other half of the same class of gap. An agent with no badge gets `limit: null` and no
     // co-sign rule, so asking it to merge would produce a refusal that names nobody — which is
     // precisely the thing the script asks a tester to look at.
     const { rows } = await pool.query<{ id: string }>(
       "SELECT id FROM members WHERE kind = 'agent' ORDER BY id",
     );
-    const { mandateFor } = await import('../src/mandates.js');
-    const missing = rows.map((r) => r.id).filter((id) => mandateFor(id) === undefined);
-    expect(missing, 'agent members with no mandate document').toEqual([]);
+    const { badgeFor } = await import('../src/badges.js');
+    const missing = rows.map((r) => r.id).filter((id) => badgeFor(id) === undefined);
+    expect(missing, 'agent members with no badge document').toEqual([]);
   });
 });

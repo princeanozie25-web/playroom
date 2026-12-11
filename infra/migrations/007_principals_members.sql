@@ -4,7 +4,7 @@
 --
 -- Until now a member was a line in adapters.yaml and a principal was a string inside it.
 -- That was right while the roster was configuration. Four things were waiting on records:
--- mandates key to member ids nothing validated, the web tier read the roster off the
+-- badges key to member ids nothing validated, the web tier read the roster off the
 -- filesystem (UI2-N2), principal display names were invented in config, and every identity
 -- finding from M-N1 onward needs something to authenticate AGAINST.
 --

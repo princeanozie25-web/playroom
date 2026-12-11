@@ -6,7 +6,7 @@ import type { AgentAdapter, AgentTurnChunk } from '@playroom/shared';
 //
 // Written against the adapter that already existed, BEFORE a second one was built. A
 // suite shaped to fit the thing it is meant to test proves nothing, so the order
-// mattered: these assertions describe the AgentTurn contract, not either provider.
+// mattered: these assertions describe the AgentTurn interface, not either provider.
 //
 // Each adapter supplies FIXTURES — its own provider's wire format — and the suite
 // supplies the ASSERTIONS. That split is the point. A stubbed transport means CI needs
@@ -110,7 +110,7 @@ export function runAdapterConformance(name: string, makeCase: () => ConformanceC
 
     it('honours the shared system prompt and max output tokens without inspecting them', async () => {
       const c = makeCase();
-      // Passing options must not change the contract shape. Both adapters read the same
+      // Passing options must not change the interface shape. Both adapters read the same
       // prompt file; the suite only asserts that supplying it does not break the stream.
       const chunks = await collect(c.makeAdapter(), [{ author: 'prince', body: 'hello' }], {
         systemPrompt: 'be brief',
@@ -132,7 +132,7 @@ export function runAdapterConformance(name: string, makeCase: () => ConformanceC
     for (const status of [400, 401, 429, 500, 503]) {
       it(`a provider ${status} surfaces as a typed failure, not an unhandled rejection`, async () => {
         const c = makeCase();
-        // The contract accepts either an `error` chunk or a thrown error — runAgentTurn
+        // The interface accepts either an `error` chunk or a thrown error — runAgentTurn
         // handles both and writes completed{success:false}. What is NOT accepted is a
         // rejection nobody awaits, or a stream that ends with `done` as though it worked.
         let terminal: AgentTurnChunk | undefined;

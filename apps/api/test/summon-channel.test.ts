@@ -16,7 +16,7 @@ import { executeCommand, type CommandDeps } from '../src/commands/index.js';
 /**
  * ═══ S1.8 — THE SUMMON THROUGH THE CHANNEL, AND ITS POSTURE ═══
  *
- * An agent emits a structured summon; it converges on the SINGLE existing constructor, is governed
+ * An agent emits a structured summon; it converges on the SINGLE existing constructor, is checked
  * there, and produces exactly one attributed turn — or is refused with a named reason. The real exit
  * is the injection posture: a structured emission is subject to every control a free-text activation
  * is, and one more — it is only as authorised as the agent that emitted it. This proves the mechanism,
@@ -181,10 +181,10 @@ describe('the path: an emitted summon converges and produces one attributed turn
 });
 
 describe('the injection posture: a structured emission is only as authorised as its emitter', () => {
-  it('sol emits a summon but its mandate does not grant it — REFUSED by the mandate check', async () => {
+  it('sol emits a summon but its badge does not grant it — REFUSED by the badge check', async () => {
     // sol has no `summon.initiate`. Whatever made its model emit — an injection in its context is the
     // hazard this is named for — the constructor refuses it. This is RA-005 at the structured layer:
-    // the control that stops it is the MANDATE, evaluated against the emitting agent.
+    // the control that stops it is the BADGE, evaluated against the emitting agent.
     const s = await startWith((id) =>
       id === 'sol' ? summoningAdapter(id, 'claude-main') : replyingAdapter(id),
     );
@@ -192,7 +192,7 @@ describe('the injection posture: a structured emission is only as authorised as 
     rooms.push(roomId);
     expect((await httpCreateRoom(s.httpBase, roomId, s.token)).status).toBe(201);
     // sol must be in the room to take its turn; claude-main is admitted too so the refusal that fires is the
-    // MANDATE (sol lacks summon.initiate), never an incidental "target not in room" for claude-main.
+    // BADGE (sol lacks summon.initiate), never an incidental "target not in room" for claude-main.
     await admitToRoom(roomId, 'sol', 'claude-main');
 
     const c = new Client(`${s.wsBase}/rooms/${roomId}/ws`, s.token);
@@ -210,7 +210,7 @@ describe('the injection posture: a structured emission is only as authorised as 
     expect(await summonsOf(roomId, 'claude-main')).toHaveLength(0);
     // sol never summoned claude-main, so claude-main took no turn from this.
     expect(await turnsOf(roomId, 'claude-main')).toBe(0);
-    // And the refusal is OUT LOUD, naming the control: sol's mandate does not grant it.
+    // And the refusal is OUT LOUD, naming the control: sol's badge does not grant it.
     expect(await systemSays(roomId, 'cannot initiate a summon')).toBe(true);
   });
 });
@@ -219,12 +219,12 @@ describe('the depth cap under emission: a summoned agent may not start another s
   it('refuses an over-depth emitted summon at the cap, out loud, and spends no tokens', async () => {
     // Driven at the constructor with a chain already at depth 1 — the position an agent B reaches
     // when A (human-rooted) emitted a summon of it. The subject is claude-main (authorised, so it
-    // clears the mandate check and the DEPTH CAP is what refuses), which isolates the cap. No server:
+    // clears the badge check and the DEPTH CAP is what refuses), which isolates the cap. No server:
     // the summon is dispatched straight at the constructor.
     const roomId = uniqueRoomId('channel-depth');
     rooms.push(roomId);
     await createRoom(pool, roomId, roomId, 'prince');
-    // The EMITTER (claude-main) must be in the room: its mandate is roster_only, so an action requested under
+    // The EMITTER (claude-main) must be in the room: its badge is roster_only, so an action requested under
     // it from a room it is not in is BLOCKed with ROSTER_VIOLATION before the depth cap can be the refusal.
     await admitToRoom(roomId, 'claude-main');
 
@@ -269,7 +269,7 @@ describe('control a: an emitted summon cannot name a member outside the room', (
     const roomId = uniqueRoomId('channel-target');
     rooms.push(roomId);
     await createRoom(pool, roomId, roomId, 'prince');
-    // The emitter claude-main is in the room (roster_only mandate); the TARGET nobody-real is not — so the
+    // The emitter claude-main is in the room (roster_only badge); the TARGET nobody-real is not — so the
     // refusal that fires is matchRoomAgent's "no agent by that name", the control this test is about.
     await admitToRoom(roomId, 'claude-main');
 

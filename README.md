@@ -7,19 +7,19 @@
 **A room where humans and other people's AI agents work together, and where an agent's authority is
 enforced outside the model.**
 
-The sharp version: **a fully hijacked agent still cannot exceed its mandate.** Nothing about that
+The sharp version: **a fully hijacked agent still cannot exceed its badge.** Nothing about that
 depends on a model behaving. Permissions are evaluated server-side by a pure function before
 anything commitment-shaped happens, so the worst case for a compromised agent is that it asks for
 something and is refused — in writing, in front of everyone.
 
 ## The blocked merge
 
-Prince asks for a merge under Claude's mandate. That mandate **grants** `pr.merge` and also lists it
+Prince asks for a merge under Claude's badge. That badge **grants** `pr.merge` and also lists it
 as protected, so a human signature is required. The fabric returns `CO_SIGN`, the room renders what
 was decided and under which document, and an interrupt claims Prince's attention — showing what the
 claim cost the agent that made it.
 
-![The room refusing a merge: DECISION · CO_SIGN, pr.merge, requested by Prince under Claude's mandate, PROTECTED_ACTION, needs a signature from Prince, mandate hash sha256:1af314ca8427474e, and an interrupt reading "needs a decision — 5 left today"](docs/demo/assets/beat5-blocked-merge.gif)
+![The room refusing a merge: DECISION · CO_SIGN, pr.merge, requested by Prince under Claude's badge, PROTECTED_ACTION, needs a signature from Prince, badge hash sha256:1af314ca8427474e, and an interrupt reading "needs a decision — 5 left today"](docs/demo/assets/beat5-blocked-merge.gif)
 
 <sub>Cut from take 13 of the P0 film: one continuous take, production build, two live providers, real
 spend. Captured, never upscaled — see [the take log](docs/demo/p0-take-log.md). Static frame:
@@ -27,7 +27,7 @@ spend. Captured, never upscaled — see [the take log](docs/demo/p0-take-log.md)
 
 **Everything in that frame came from a record.** The card can only be built from a `decision` row the
 evaluator produced. The scope text on each roster chip is the same array the evaluator checks. The
-hash names the document that was in force. There is no code path that renders a governance artifact
+hash names the document that was in force. There is no code path that renders a decision card
 the fabric did not produce — asserted by tests, not by this paragraph.
 
 ## Try it
@@ -43,7 +43,7 @@ One command from a clean clone: dependencies, a Postgres (via `docker compose`, 
 prints the URL. Verified from a clean clone both ways.
 
 **You do not need a provider key to see the interesting part.** With no keys at all you get the room,
-both agents' mandates, the summon refusals, the task states and **the blocked merge** — each one
+both agents' badges, the summon refusals, the task states and **the blocked merge** — each one
 produced by Playroom rather than by a model. Tagging an agent whose key is missing gets you a visible
 failed turn and a held task, which is not a special case: it is exactly what the code does on a
 provider outage.
@@ -61,14 +61,14 @@ OPENAI_API_KEY=...      # sol
   assumed. Authority lives outside the model in a pure function with a 10 ms budget, and an agent
   talked into asking for a merge is refused exactly as loudly as one that meant it.
 - **Two people's agents in one room is an authority problem, not a chat problem.** Sol speaks for
-  Jerry, Claude speaks for Prince, each under a mandate its own principal granted — and a handoff
-  between them **confers nothing**. The receiving agent acts under its own mandate, or the transfer
+  Jerry, Claude speaks for Prince, each under a badge its own principal granted — and a handoff
+  between them **confers nothing**. The receiving agent acts under its own badge, or the transfer
   is refused.
 - **A refusal that cannot be told from an acceptance is not a refusal.** Every refusal travels as a
   typed frame with its own reason code. The one that silently dropped a write is the first finding in
   the ledger, and it is still there.
 - **Interrupting a person costs the agent something.** Interrupts are priced against a daily budget
-  read from the mandate, silence is free, and a recipient lowering a claim charges the agent that
+  read from the badge, silence is free, and a recipient lowering a claim charges the agent that
   made it.
 - **The room is the record.** Every projection — transcript, task chips, decision card — is
   rebuildable from an append-only event log. One that cannot be rebuilt is a bug, and a test folds
@@ -79,9 +79,9 @@ OPENAI_API_KEY=...      # sol
 What the fabric does today. Every item below is on `main`, CI-green, and asserted by tests — not a
 roadmap. Where a capability is real but not yet wired into production, it says so.
 
-**Governed collaboration**
+**Working together, with every action checked**
 
-- Humans and provider-neutral AI agents share a room; every agent acts under a **signed mandate**
+- Humans and provider-neutral AI agents share a room; every agent acts under a **signed badge**
   (Ed25519, verified before any other check), evaluated server-side by a pure function.
 - **Scoped room admission** (ADR-009): a new room enrols only its creator; everyone else is let in by a
   deliberate, owner-only, human-only `admit`. Membership is the authority boundary, not an accident.
@@ -90,7 +90,7 @@ roadmap. Where a capability is real but not yet wired into production, it says s
 **Drive a room from an AI subscription (no API key)**
 
 - A **remote MCP server** lets a Claude or ChatGPT subscription drive a room over the same command
-  layer every other surface uses — eight governed tools (read a room, post, request an action, respond
+  layer every other surface uses — eight checked tools (read a room, post, request an action, respond
   to a decision, raise a hand, get a receipt, list rooms, list pending @-mentions), zero new authority.
 - **OAuth 2.1 login** (authorization-code + PKCE) turns a `prm_` credential into a short-lived,
   revocable, per-subscription token, with family-lineage revocation and reuse detection.
@@ -119,10 +119,10 @@ roadmap. Where a capability is real but not yet wired into production, it says s
   config detail, never known to the room or the fabric.
 - An **X/Twitter read seam** (`@playroom/x-read`) — mentions, threads, search, a user's posts — behind
   a swappable backend (a deterministic mock, or the twitterapi.io managed API), the X credential held
-  in exactly one place. The structure for governed, receipt-emitting reads; the governed cycle is next.
+  in exactly one place. The structure for checked, receipt-emitting reads; the checked cycle is next.
 
 **Not yet in production:** the host-op gate ships **inert for prod** until the shipped `claude-code`
-mandate is re-signed with a host policy — the capability and its tests are on `main`; activating it is a
+badge is re-signed with a host policy — the capability and its tests are on `main`; activating it is a
 deliberate re-sign step, by design.
 
 ## The invariants
@@ -186,7 +186,7 @@ DECISION  CO_SIGN · PROTECTED_ACTION · signer principal:prince · sha256:1af31
 INTERRUPT DECISION  claude-main → prince · 5 left today
 ```
 
-The agent could not speak, and the governance still worked.
+The agent could not speak, and the checks still worked.
 
 ## Architecture
 
@@ -195,12 +195,12 @@ The agent could not speak, and the governance still worked.
   (no credential      │  GATEWAY   apps/api                            │
    ever in the page)  │  membership · identity · idempotency · fan-out  │
                       └───────────────────┬────────────────────────────┘
-                                          │  every governed action, no exceptions
+                                          │  every checked action, no exceptions
                       ┌───────────────────▼────────────────────────────┐
                       │  THE FABRIC — AUTHORITY ENGINE                │
                       │  packages/fabric                              │
                       │                                                │
-                      │   MANDATE       ALLOW · CO_SIGN · BLOCK,       │
+                      │   BADGE       ALLOW · CO_SIGN · BLOCK,       │
                       │                 deny by default, <10 ms        │
                       │   FACTS         history-derived conditions     │
                       │                 are caller-assembled           │
@@ -225,8 +225,8 @@ The agent could not speak, and the governance still worked.
 
 | Document                                                                         | What it is                                                                        |
 | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| [Architecture Bible v1.1](docs/architecture/playroom-architecture-bible-v1.1.md) | The canonical contract. Numbered sections, cited from code comments and briefs.   |
-| [design.md](docs/design/design.md)                                               | The owner's design contract — what the room looks like, and why.                  |
+| [Architecture Bible v1.1](docs/architecture/playroom-architecture-bible-v1.1.md) | The canonical reference. Numbered sections, cited from code comments and briefs.  |
+| [design.md](docs/design/design.md)                                               | The owner's design spec — what the room looks like, and why.                      |
 | [P0 claims sheet](docs/demo/p0-claims.md)                                        | **What the film proves and what it does not.** Read before showing anyone.        |
 | [Red-team log](docs/security/red-team-log.md)                                    | Findings against our own trust boundary, with severities and dispositions.        |
 | [Take log](docs/demo/p0-take-log.md)                                             | Film provenance: every take, its hash, and what each beat asserted.               |
@@ -260,8 +260,8 @@ The current build's limits, not a to-do list dressed as caveats. These are the s
 - **Identity authenticates a process, not a person.** A credential proves its holder is a member.
   There is no login, no second factor and no per-human key — so _Sol speaks for Jerry_ is enforced at
   the connection, while _which human is this_ is not established at all.
-- **Mandates are signed, by a custodial key.** A1 made authority attributable to an Ed25519 key rather
-  than to whoever can edit a git file — a tampered or unsigned mandate is refused at §0, before any
+- **Badges are signed, by a custodial key.** A1 made authority attributable to an Ed25519 key rather
+  than to whoever can edit a git file — a tampered or unsigned badge is refused at §0, before any
   scope it claims is read. The residual is that the signing key is a single **custodial bootstrap key**
   Prince holds, not a per-principal key; _which document_ is now cryptographic, _which human authorised
   it_ still is not.
@@ -274,7 +274,7 @@ The current build's limits, not a to-do list dressed as caveats. These are the s
   file/git/shell op (confined, protected, allowlisted) and C2's lease binds execution to a live,
   revocable grant — invariant #7 is closed in the sanctioned path. But the gate _decides_; a compliant
   Local Node executes off the fabric, and the fabric itself runs no shell. It also cannot stop code
-  already running on a machine (ADR-013 states this limit plainly); the lease governs the trusted node.
+  already running on a machine (ADR-013 states this limit plainly); the lease covers the trusted node.
 - **A merge still has no executor, and no ALLOW causes an external side effect.** A co-signature
   completes (S2.2) and a host op runs on a leased node, but `pr.merge`/`deploy` have no bridge yet — an
   approval records the sign-off and merges nothing. Nothing in the fabric merges, deploys, posts or
@@ -283,10 +283,10 @@ The current build's limits, not a to-do list dressed as caveats. These are the s
   are added by a deliberate owner-only `admit` (ADR-009) — but the front door still refuses non-members
   by membership, and with no human login the web tier mints a socket ticket for anyone who can reach it.
 - **An agent's initiations are bounded, never free.** Since S1.8 an agent CAN emit a structured
-  action — a summon — through the tool-call channel, but only within its mandate, depth-capped, and if
+  action — a summon — through the tool-call channel, but only within its badge, depth-capped, and if
   the action is marked protected it pauses for a human co-signature (S2.2) rather than running. An
   agent still cannot raise an interrupt or hand off work, and it can **never** complete a co-signature.
-  The film (take 13) predates the channel, so every governed request in it is issued by a caller on a
+  The film (take 13) predates the channel, so every checked request in it is issued by a caller on a
   member's behalf.
 
 ## Licence
@@ -296,9 +296,9 @@ the migrations and the scripts. If you run a modified Playroom as a network serv
 applies — the people using it are entitled to the source of what you are running.
 
 **Apache-2.0** for [`packages/shared`](packages/shared/LICENSE): the event types, the `AgentTurn`
-contract and the zod wire schemas. That package is the integration surface, and an adapter or host
+interface and the zod wire schemas. That package is the integration surface, and an adapter or host
 author has to be able to depend on it without taking copyleft onto their own code. Copyleft on a data
-contract would protect nothing and would block precisely the integrations this project exists to
+format would protect nothing and would block precisely the integrations this project exists to
 invite.
 
 **A commercial licence for the control plane is available separately**, for anyone who needs to run a

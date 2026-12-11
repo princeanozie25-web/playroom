@@ -1,6 +1,7 @@
+import { fullHandle } from '@playroom/shared';
 import type { Pool } from 'pg';
 import { getAdapterConfig } from '@playroom/adapters';
-import { allMandates } from './mandates.js';
+import { allBadges } from './badges.js';
 import { setRoomTokens } from './agent.js';
 
 /**
@@ -28,67 +29,72 @@ export interface MemberRecord {
   principal_ordinal: number;
   /** Null for a human member. Never a provider or a model — §6. */
   adapter_id: string | null;
-  /** From the member's mandate document, or null if they have none. */
+  /**
+   * The address others tag, without the `@`: `amara` for a person, `amara/scout` for an agent
+   * (its owner's handle, then its own). Null until the owner has claimed a handle.
+   */
+  handle: string | null;
+  /** From the member's badge document, or null if they have none. */
   scope: string[] | null;
   protected_actions: string[] | null;
   /**
    * The co-sign requirement: which actions need a second signature, and whose. Null when the member
-   * has NO mandate — a different fact from a mandate whose `actions` list is empty (nothing gated),
+   * has NO badge — a different fact from a badge whose `actions` list is empty (nothing gated),
    * and the two must stay distinguishable on the wire.
    */
   co_sign: { actions: string[]; by: string } | null;
   /**
-   * Declared per-action limits (e.g. `interrupts_per_day`). Null = no mandate. NOT enforced yet (S2.7):
-   * this is what the mandate DECLARES, not a usage counter — the surface must not imply otherwise.
+   * Declared per-action limits (e.g. `interrupts_per_day`). Null = no badge. NOT enforced yet (S2.7):
+   * this is what the badge DECLARES, not a usage counter — the surface must not imply otherwise.
    */
   limits: Record<string, number> | null;
-  /** The policy version the mandate was written against. Null when there is no mandate. */
+  /** The policy version the badge was written against. Null when there is no badge. */
   policy_version: string | null;
   /**
-   * When the mandate expires (ISO 8601), or null when there is no mandate. A value in the PAST means
+   * When the badge expires (ISO 8601), or null when there is no badge. A value in the PAST means
    * expired — the surface derives that state; this field carries the raw instant, not the verdict.
    */
   expires: string | null;
   /**
-   * sha256 of the mandate DOCUMENT — identifies WHICH document is in force. Taken from the loaded
-   * wrapper (`LoadedMandate.hash`), never by hashing `.mandate` here: the wrapper already hashed the
+   * sha256 of the badge DOCUMENT — identifies WHICH document is in force. Taken from the loaded
+   * wrapper (`LoadedBadge.hash`), never by hashing `.badge` here: the wrapper already hashed the
    * canonical document, and a hash of the wrong object is a real-looking id that identifies nothing.
-   * Null when there is no mandate.
+   * Null when there is no badge.
    */
-  mandate_hash: string | null;
+  badge_hash: string | null;
 }
 
 /**
- * A mandate naming a member that does not exist is a CONFIGURATION ERROR, and it now says so.
+ * A badge naming a member that does not exist is a CONFIGURATION ERROR, and it now says so.
  *
- * Before S1.1a nothing cross-checked the two: `loadMandates()` keyed a map by whatever the
+ * Before S1.1a nothing cross-checked the two: `loadBadges()` keyed a map by whatever the
  * `member` field said, an entry for a member that never existed sat in that map unread, and
- * the member it was MEANT for was left with no mandate at all — which evaluates to
- * BLOCK/NO_MANDATE. So a typo in a filename or a member id produced a silently powerless
+ * the member it was MEANT for was left with no badge at all — which evaluates to
+ * BLOCK/NO_BADGE. So a typo in a filename or a member id produced a silently powerless
  * agent, and the only symptom was a member that had stopped being able to do anything.
  *
  * Deny-by-default is correct and is not the issue. The issue is that it made a broken
  * configuration indistinguishable from a deliberate one — the A4-F1 shape at the authority
  * layer. This throws instead, at load, naming the member.
  */
-export class UnknownMandateMemberError extends Error {
+export class UnknownBadgeMemberError extends Error {
   constructor(memberId: string, known: string[]) {
     super(
-      `mandate names member "${memberId}", which is not a member record ` +
+      `badge names member "${memberId}", which is not a member record ` +
         `(known members: ${known.join(', ') || 'none'})`,
     );
-    this.name = 'UnknownMandateMemberError';
+    this.name = 'UnknownBadgeMemberError';
   }
 }
 
-/** A mandate whose `principal` disagrees with the member's binding. */
-export class MandatePrincipalMismatchError extends Error {
-  constructor(memberId: string, onMandate: string, onRecord: string) {
+/** A badge whose `principal` disagrees with the member's binding. */
+export class BadgePrincipalMismatchError extends Error {
+  constructor(memberId: string, onBadge: string, onRecord: string) {
     super(
-      `mandate for member "${memberId}" names principal "${onMandate}", ` +
+      `badge for member "${memberId}" names principal "${onBadge}", ` +
         `but the member record binds to "${onRecord}"`,
     );
-    this.name = 'MandatePrincipalMismatchError';
+    this.name = 'BadgePrincipalMismatchError';
   }
 }
 
@@ -100,10 +106,12 @@ interface Row {
   principal_name: string;
   principal_ordinal: number;
   adapter_id: string | null;
+  principal_handle: string | null;
+  member_handle: string | null;
 }
 
 /**
- * Every member, with their principal and their mandate's granted scope.
+ * Every member, with their principal and their badge's granted scope.
  *
  * Ordered by the principal's ordinal then the member id, so the roster strip renders in a
  * stable order rather than whatever the planner returns.
@@ -111,29 +119,26 @@ interface Row {
 export async function listMembers(pool: Pool): Promise<MemberRecord[]> {
   const { rows } = await pool.query<Row>(
     `SELECT m.id, m.kind, m.display_name, m.principal_id, m.adapter_id,
-            p.display_name AS principal_name, p.ordinal AS principal_ordinal
+            p.display_name AS principal_name, p.ordinal AS principal_ordinal,
+            p.handle AS principal_handle, m.handle AS member_handle
        FROM members AS m
        JOIN principals AS p ON p.id = m.principal_id
       ORDER BY p.ordinal, m.id`,
   );
 
-  // The cached mandate map (S2.2) — read from disk once at boot, not on every roster read. This was
-  // the last per-call `loadMandates()` in apps/api (the S18 finding); every `listMembers`/
-  // `listRoomMembers` caller now shares one load. A mandate change requires a restart — see mandates.ts.
-  const mandates = allMandates();
+  // The cached badge map (S2.2) — read from disk once at boot, not on every roster read. This was
+  // the last per-call `loadBadges()` in apps/api (the S18 finding); every `listMembers`/
+  // `listRoomMembers` caller now shares one load. A badge change requires a restart — see badges.ts.
+  const badges = allBadges();
   const known = rows.map((r) => r.id);
 
-  // VALIDATED HERE because this is the first moment both halves are in one place. A mandate
+  // VALIDATED HERE because this is the first moment both halves are in one place. A badge
   // is a file and a member is a row; nothing else in the system holds both.
-  for (const [memberId, loaded] of mandates) {
+  for (const [memberId, loaded] of badges) {
     const record = rows.find((r) => r.id === memberId);
-    if (!record) throw new UnknownMandateMemberError(memberId, known);
-    if (loaded.mandate.principal !== record.principal_id) {
-      throw new MandatePrincipalMismatchError(
-        memberId,
-        loaded.mandate.principal,
-        record.principal_id,
-      );
+    if (!record) throw new UnknownBadgeMemberError(memberId, known);
+    if (loaded.badge.principal !== record.principal_id) {
+      throw new BadgePrincipalMismatchError(memberId, loaded.badge.principal, record.principal_id);
     }
   }
 
@@ -144,11 +149,11 @@ export async function listMembers(pool: Pool): Promise<MemberRecord[]> {
   }
 
   return rows.map((r) => {
-    // The WRAPPER, not just `.mandate`: `mandate_hash` comes from `loaded.hash`, which is the sha256
+    // The WRAPPER, not just `.badge`: `badge_hash` comes from `loaded.hash`, which is the sha256
     // of the canonical document. Reading `m` for the fields and `loaded` for the hash keeps the two
     // straight — the hash identifies the document the other fields were read from.
-    const loaded = mandates.get(r.id);
-    const m = loaded?.mandate;
+    const loaded = badges.get(r.id);
+    const m = loaded?.badge;
     return {
       id: r.id,
       kind: r.kind,
@@ -157,16 +162,22 @@ export async function listMembers(pool: Pool): Promise<MemberRecord[]> {
       principal_name: r.principal_name,
       principal_ordinal: r.principal_ordinal,
       adapter_id: r.adapter_id,
+      // A person's handle is their own; an agent's is its owner's with its own part after the
+      // slash, and exists only when both halves do.
+      handle:
+        r.kind === 'human'
+          ? fullHandle(r.principal_handle)
+          : fullHandle(r.principal_handle, r.member_handle),
       scope: m?.scope ?? null,
       protected_actions: m?.protected_actions ?? null,
-      // `?? null` on the mandate, NOT on each field: a member with no mandate is null across the board
-      // (absent), while a member WITH a mandate carries the real value including an empty `[]`/`{}`
+      // `?? null` on the badge, NOT on each field: a member with no badge is null across the board
+      // (absent), while a member WITH a badge carries the real value including an empty `[]`/`{}`
       // (declared-but-empty). Absent and empty stay different facts on the wire.
       co_sign: m?.co_sign ?? null,
       limits: m?.limits ?? null,
       policy_version: m?.policy_version ?? null,
       expires: m?.expires ?? null,
-      mandate_hash: loaded?.hash ?? null,
+      badge_hash: loaded?.hash ?? null,
     };
   });
 }
@@ -175,7 +186,7 @@ export async function listMembers(pool: Pool): Promise<MemberRecord[]> {
  * The members of ONE room.
  *
  * The same shape and the same validation as `listMembers`, narrowed by the room's roster.
- * Reusing the validation matters: a room-scoped read that skipped the mandate checks would
+ * Reusing the validation matters: a room-scoped read that skipped the badge checks would
  * be a second, laxer path to the same records.
  */
 export async function listRoomMembers(pool: Pool, roomId: string): Promise<MemberRecord[]> {
@@ -215,9 +226,9 @@ export function matchRoomAgent(members: MemberRecord[], target: string): string 
 /**
  * One member row, or null.
  *
- * The `kind` is what callers need: a handoff checks a mandate only for an AGENT, because mandates
+ * The `kind` is what callers need: a handoff checks a badge only for an AGENT, because badges
  * bind agents to the principals who grant them and a human acts as a principal rather than under
- * one. Narrow on purpose — `listMembers` runs every mandate validation to build its shape, which
+ * one. Narrow on purpose — `listMembers` runs every badge validation to build its shape, which
  * is the wrong cost for a one-field question.
  */
 export async function memberRecord(
@@ -315,7 +326,7 @@ export async function roomAccess(
  * Is this member in this room?
  *
  * One indexed read against `room_members`' primary key. Deliberately NOT expressed as
- * `listRoomMembers(...).some(...)`: that reads every member and runs every mandate validation
+ * `listRoomMembers(...).some(...)`: that reads every member and runs every badge validation
  * to answer a yes/no, and an authorisation check that gets slower as the roster grows is one
  * that eventually gets moved somewhere cheaper and less careful.
  */

@@ -12,6 +12,14 @@ import {
   ServerHello,
   ServerErrorFrame,
   ERROR_ROOM_NOT_FOUND,
+  ERROR_ACTION_MALFORMED,
+  ERROR_HANDLE_ALREADY_CLAIMED,
+  ERROR_HANDLE_NOT_ALLOWED,
+  ERROR_HANDLE_TAKEN,
+  ERROR_MESSAGE_TOO_LARGE,
+  ACTION_NAME_MAX_CHARS,
+  ACTION_RESOURCE_MAX_CHARS,
+  MESSAGE_MAX_CHARS,
   ERROR_CREDENTIAL_REQUIRED,
   ERROR_CREDENTIAL_INVALID,
   ERROR_FRAME_MALFORMED,
@@ -42,6 +50,7 @@ import {
   eventsBefore,
   getRoom,
   hasEventsBefore,
+  RoomIdTakenError,
   lastSeq,
   roomWindowFloor,
   HISTORY_PAGE_DEFAULT,
@@ -64,8 +73,25 @@ import {
   protectedResourceMetadata,
 } from './oauth.js';
 import { warmUp } from './warmup.js';
+import { attentionFor } from './attention.js';
+import { claimHandle } from './handles.js';
+import {
+  createAgent,
+  ERROR_AGENT_LIMIT,
+  ERROR_AGENT_NAME_TAKEN,
+  ERROR_AGENT_NOT_ALLOWED,
+  ERROR_AGENT_UNKNOWN,
+  ownsAgent,
+  replaceAgentSecret,
+} from './agents.js';
+import { MessageSizeError } from './commands/postMessage.js';
 import { makeScrubStream } from './scrub.js';
-import { authenticate, diagnoseCredential, type AuthFailure } from './credentials.js';
+import {
+  authenticate,
+  credentialHolder,
+  diagnoseCredential,
+  type AuthFailure,
+} from './credentials.js';
 import {
   issueLease,
   verifyLease,
@@ -118,9 +144,9 @@ export interface BuildOptions {
   redeemRateMax?: number;
   redeemRateWindowMs?: number;
   /**
-   * S2.1b: the credential-keyed throttle on POST /rooms/:id/actions — governed requests per credential
+   * S2.1b: the credential-keyed throttle on POST /rooms/:id/actions — checked requests per credential
    * per window. Configurable so a test can drive it low and burst one caller to a 429. The default lets
-   * a real service (Drift, Claude Code) make governed requests freely while bounding a runaway loop.
+   * a real service (Drift, Claude Code) make checked requests freely while bounding a runaway loop.
    */
   actionRateMax?: number;
   actionRateWindowMs?: number;
@@ -133,6 +159,12 @@ export interface BuildOptions {
    */
   oauthRateMax?: number;
   oauthRateWindowMs?: number;
+  /**
+   * The request header that carries the caller's address as the platform's proxy saw it, lower-case.
+   * Defaults to `fly-client-ip` on Fly and to none elsewhere. Injectable so a test can stand behind
+   * a pretend proxy.
+   */
+  clientIpHeader?: string;
   /**
    * A3: how often (ms) to fold new commitment events into the tamper-evident audit chain, in-process.
    * Undefined or ≤0 disables it — the anchor is then a manual/cron concern (scripts/anchor-audit.ts), and
@@ -335,7 +367,7 @@ function consentPage(p: {
   } catch {
     dest = p.redirectUri;
   }
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Authorize · Playroom</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:34rem;margin:3rem auto;padding:0 1rem;color:#111;background:#fafafa}h1{font-size:1.2rem;margin:0 0 .75rem}.card{border:1px solid #e5e5e5;border-radius:14px;padding:1.5rem;background:#fff}p{line-height:1.5}code{background:#f0f0f0;padding:.1rem .3rem;border-radius:5px}input[name=credential]{width:100%;padding:.65rem;font-family:ui-monospace,monospace;border:1px solid #ccc;border-radius:9px;box-sizing:border-box;font-size:1rem}button{margin-top:1rem;padding:.65rem 1.3rem;border:0;border-radius:9px;background:#111;color:#fff;font-size:1rem;cursor:pointer}.err{color:#b00020;margin-top:.6rem;font-size:.95rem}.muted{color:#666;font-size:.92rem}.dest{margin-top:.4rem}</style></head><body><div class="card"><h1>Authorize ${h(p.clientName)}</h1><p class="muted"><strong>${h(p.clientName)}</strong> is asking to act in Playroom as your member, under your mandate. Paste a Playroom credential (it starts with <code>prm_</code>) to authorize it — the credential proves which member you are and is never stored.</p><p class="muted dest">On approval, an authorization code is sent to <code>${h(dest)}</code> (client <code>${h(p.clientId)}</code>). Authorize only if you started this from there.</p><form method="post" action="/authorize/consent"><input type="hidden" name="client_id" value="${h(p.clientId)}"><input type="hidden" name="redirect_uri" value="${h(p.redirectUri)}"><input type="hidden" name="code_challenge" value="${h(p.codeChallenge)}"><input type="hidden" name="state" value="${h(p.state)}"><input type="hidden" name="scope" value="${h(p.scope)}"><label class="muted" for="credential">Your Playroom credential</label><input id="credential" type="password" name="credential" placeholder="prm_…" autocomplete="off" autofocus>${p.error ? `<div class="err">${h(p.error)}</div>` : ''}<button type="submit">Authorize</button></form></div></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Authorize · Playroom</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:34rem;margin:3rem auto;padding:0 1rem;color:#111;background:#fafafa}h1{font-size:1.2rem;margin:0 0 .75rem}.card{border:1px solid #e5e5e5;border-radius:14px;padding:1.5rem;background:#fff}p{line-height:1.5}code{background:#f0f0f0;padding:.1rem .3rem;border-radius:5px}input[name=credential]{width:100%;padding:.65rem;font-family:ui-monospace,monospace;border:1px solid #ccc;border-radius:9px;box-sizing:border-box;font-size:1rem}button{margin-top:1rem;padding:.65rem 1.3rem;border:0;border-radius:9px;background:#111;color:#fff;font-size:1rem;cursor:pointer}.err{color:#b00020;margin-top:.6rem;font-size:.95rem}.muted{color:#666;font-size:.92rem}.dest{margin-top:.4rem}</style></head><body><div class="card"><h1>Authorize ${h(p.clientName)}</h1><p class="muted"><strong>${h(p.clientName)}</strong> is asking to act in Playroom as your member, under your badge. Paste a Playroom credential (it starts with <code>prm_</code>) to authorize it — the credential proves which member you are and is never stored.</p><p class="muted dest">On approval, an authorization code is sent to <code>${h(dest)}</code> (client <code>${h(p.clientId)}</code>). Authorize only if you started this from there.</p><form method="post" action="/authorize/consent"><input type="hidden" name="client_id" value="${h(p.clientId)}"><input type="hidden" name="redirect_uri" value="${h(p.redirectUri)}"><input type="hidden" name="code_challenge" value="${h(p.codeChallenge)}"><input type="hidden" name="state" value="${h(p.state)}"><input type="hidden" name="scope" value="${h(p.scope)}"><label class="muted" for="credential">Your Playroom credential</label><input id="credential" type="password" name="credential" placeholder="prm_…" autocomplete="off" autofocus>${p.error ? `<div class="err">${h(p.error)}</div>` : ''}<button type="submit">Authorize</button></form></div></body></html>`;
 }
 
 /**
@@ -359,12 +391,33 @@ function applyConsentHeaders(reply: { header(k: string, v: string): unknown }): 
 export function buildServer(opts: BuildOptions = {}): FastifyInstance {
   const app = Fastify({
     logger: loggerOptions(opts),
-    // BEHIND FLY'S PROXY the socket peer is the load balancer, so `req.ip` would be one address for
-    // everyone and the /redeem throttle (SLIVE-N1) would key on nothing. trustProxy makes `req.ip`
-    // the client from X-Forwarded-For, which Fly sets and no caller can forge — the app is reachable
-    // only THROUGH that proxy, never directly.
+    // BEHIND FLY'S PROXY the socket peer is the load balancer. trustProxy stays on so the scheme
+    // and host a request arrived with are the public ones.
+    //
+    // IT IS NOT WHAT THE THROTTLES KEY ON. `req.ip` under trustProxy is the LEFTMOST address in
+    // X-Forwarded-For, and that end of the list is whatever the caller typed — a script could give
+    // every request a new address and never meet the /redeem limit. The throttles use `clientIp`
+    // below instead.
     trustProxy: true,
   });
+  // The header the platform's own proxy sets with the address it accepted the connection from.
+  // On Fly that is `Fly-Client-IP`, which Fly's documentation recommends over X-Forwarded-For for
+  // exactly this purpose. Unset off Fly, where there is no proxy to have written it.
+  const clientIpHeader =
+    opts.clientIpHeader ?? (process.env.FLY_APP_NAME ? 'fly-client-ip' : undefined);
+  function clientIp(req: {
+    ip: string;
+    headers: Record<string, unknown>;
+    socket: { remoteAddress?: string };
+  }): string {
+    if (!clientIpHeader) return req.ip;
+    const value = req.headers[clientIpHeader];
+    // Behind the proxy the header is always present. A request without it did not come through the
+    // proxy, so the only address worth believing is the socket's own.
+    return typeof value === 'string' && value.trim() !== ''
+      ? value.trim()
+      : (req.socket.remoteAddress ?? 'unknown');
+  }
   const databaseUrl = opts.databaseUrl ?? process.env.DATABASE_URL;
   const pool: Pool | null = databaseUrl ? makePool(databaseUrl) : null;
   const bus = new RoomBus();
@@ -429,7 +482,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
   // ── S2.1b: THE /rooms/:id/actions THROTTLE ────────────────────────────────────────────────────
   //
   // The door is authenticated, so this is keyed on the CREDENTIAL, not the IP: it bounds ONE caller's
-  // governed-request rate — the denial-of-wallet vector with a stolen or runaway credential holding the
+  // checked-request rate — the denial-of-wallet vector with a stolen or runaway credential holding the
   // pen — regardless of how many addresses it comes from. Same in-memory sliding window as /redeem
   // (per-instance; a second machine only makes the effective limit stricter, never looser).
   const actionMax = opts.actionRateMax ?? 60;
@@ -484,7 +537,12 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
     },
   );
 
-  app.register(fastifyWebsocket);
+  // A FRAME HAS A SIZE. The websocket library's own default is 100 MiB per frame, which meant one
+  // socket could ask the server to buffer and parse a hundred megabytes of JSON before any size
+  // rule in this file was consulted. The largest thing a member may legitimately send is a document
+  // of DOCUMENT_MAX_CHARS characters; 256 KiB is several times that in the worst encoding, and a
+  // frame over it closes the socket (1009) before it is read.
+  app.register(fastifyWebsocket, { options: { maxPayload: 256 * 1024 } });
 
   app.addHook('onClose', async () => {
     if (anchor) clearInterval(anchor);
@@ -506,7 +564,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
   // membership (agent.ts), because membership is data now and a boot snapshot would answer
   // yesterday's question.
   //
-  // AWAITED, unlike the warm-up below, and `listMembers` throws here if a mandate names a
+  // AWAITED, unlike the warm-up below, and `listMembers` throws here if a badge names a
   // member that does not exist — so a misconfigured deployment fails to start rather than
   // running a room where one agent quietly cannot act.
   app.addHook('onReady', async () => {
@@ -553,7 +611,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
 
     // GET /members → the roster, from records.
     //
-    // The web tier calls this instead of reading adapters.yaml and mandates/ off the disk.
+    // The web tier calls this instead of reading adapters.yaml and badges/ off the disk.
     // That is UI2-N2 closed properly: the server-only fence in the web app stops being a
     // comment and a lucky type-only import, because there is no filesystem read left in that
     // path to leak `node:fs` into a browser bundle.
@@ -885,14 +943,14 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
 
     // ── S2.1b: THE AUTHENTICATED DOOR ─────────────────────────────────────────────────────────────
     //
-    // POST /rooms/:id/actions { action, resource, client_msg_id? } → a governed request from a process
+    // POST /rooms/:id/actions { action, resource, client_msg_id? } → a checked request from a process
     // OUTSIDE the api (Claude Code from a laptop, Drift as a service). It authenticates a MEMBER and
     // carries no authority of its own: the credential resolves to a member, the member to a principal and
-    // a mandate, and the request is ruled on against THAT mandate. Identity is DERIVED, never claimed —
+    // a badge, and the request is ruled on against THAT badge. Identity is DERIVED, never claimed —
     // `subject` is the credential's member and nothing in the body can change it. Nothing executes under
     // any verdict; the caller receives the verdict and, for a CO_SIGN, a decision id to poll. This is the
     // only inbound path from outside the api: every refusal is fail-closed, and an AUTH failure (401/429)
-    // is kept distinct from a MANDATE refusal (a 200 carrying a BLOCK verdict).
+    // is kept distinct from a BADGE refusal (a 200 carrying a BLOCK verdict).
     fastify.post('/rooms/:id/actions', async (req, reply) => {
       const roomId = (req.params as { id: string }).id;
       const token = bearerToken(req);
@@ -947,7 +1005,15 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
         typeof b.client_msg_id === 'string' && b.client_msg_id.length <= 128
           ? b.client_msg_id
           : `door-${randomUUID()}`;
-      if (!(await getRoom(db(), roomId))) {
+      // EXISTENCE AND MEMBERSHIP, IN ONE QUERY, and one refusal for both — the same rule the socket
+      // and every room read apply. This door checked only that the room existed, so any credential
+      // holder could put a decision card, with their own wording, into a room they were never in.
+      const actionAccess = await roomAccess(db(), roomId, auth.auth.member_id);
+      if (!actionAccess.room_exists || !actionAccess.is_member) {
+        app.log.warn(
+          { room_id: roomId, member: auth.auth.member_id },
+          'action door: room not visible to this member',
+        );
         reply.code(404).send(roomNotFound(roomId));
         return;
       }
@@ -977,7 +1043,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
         decision: decided.verdict.decision,
         reason_code: decided.verdict.reason_code,
         required_signer: decided.verdict.required_signer,
-        effective_mandate_hash: decided.verdict.effective_mandate_hash,
+        effective_badge_hash: decided.verdict.effective_badge_hash,
         decision_id: decided.decisionId,
         // WAIT WELL (SCC-3): a CO_SIGN hands back an honest interval to wait before the FIRST poll. A
         // fresh decision is never expired, so the hint applies whenever there is a decision to poll;
@@ -1018,7 +1084,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
         decision: d.decision,
         reason_code: d.reason_code,
         required_signer: d.required_signer,
-        effective_mandate_hash: d.effective_mandate_hash,
+        effective_badge_hash: d.effective_badge_hash,
         status: resolved ? 'resolved' : 'pending',
         resolution: resolved ? resolved.resolution : null,
         signed_by: resolved ? resolved.signed_by : null,
@@ -1063,7 +1129,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
     //
     // Default capabilities are conservative — files and git, NOT shell: shell.* is the sensitive host op,
     // so a lease must ASK for it. The gate still evaluates every op, so a capability is only ever a
-    // NARROWING on top of the mandate (least privilege per session), never a widening.
+    // NARROWING on top of the badge (least privilege per session), never a widening.
     const LEASE_DEFAULT_CAPABILITIES = ['fs.', 'git.'];
     const HOST_OP_PREFIXES = ['fs.', 'git.', 'shell.']; // the C1 host namespace; a node-op must be one of these
 
@@ -1223,7 +1289,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
           message: 'the node-op door is for host operations (fs.*, git.*, shell.*)',
         };
       }
-      // CAPABILITY SCOPE: the lease may be narrower than the mandate. Refused BEFORE the gate — least
+      // CAPABILITY SCOPE: the lease may be narrower than the badge. Refused BEFORE the gate — least
       // privilege per session, and a cheaper, earlier refusal than an evaluation.
       if (!leaseAllows(lease.capabilities, action)) {
         app.log.warn(
@@ -1237,7 +1303,14 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
           message: 'this lease does not allow that host action',
         };
       }
-      if (!(await getRoom(db(), roomId))) {
+      // The lease's member must BELONG to the room, not merely name one that exists — same rule, same
+      // single refusal, as the action door above.
+      const nodeAccess = await roomAccess(db(), roomId, lease.member_id);
+      if (!nodeAccess.room_exists || !nodeAccess.is_member) {
+        app.log.warn(
+          { room_id: roomId, lease: lease.lease_id, member: lease.member_id },
+          'node-op: room not visible to this lease',
+        );
         reply.code(404).send(roomNotFound(roomId));
         return;
       }
@@ -1275,7 +1348,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
         decision: decided.verdict.decision,
         reason_code: decided.verdict.reason_code,
         required_signer: decided.verdict.required_signer,
-        effective_mandate_hash: decided.verdict.effective_mandate_hash,
+        effective_badge_hash: decided.verdict.effective_badge_hash,
         decision_id: decided.decisionId,
         // The node runs the op only on ALLOW; a CO_SIGN is polled at /rooms/:id/decisions/:id like any other.
         poll_after_ms: decided.decisionId ? DECISION_POLL_HINT_MS : null,
@@ -1401,8 +1474,8 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
       // SLIVE-N1: THROTTLE FIRST, before touching the database or telling the caller anything about
       // the code. A throttled attempt learns nothing — same shape as a wrong code, just a 429 — so
       // the limit cannot be used as its own oracle. Keyed on the client IP (trustProxy, above).
-      if (redeemThrottled(req.ip)) {
-        app.log.warn({ ip: req.ip }, 'redeem throttled');
+      if (redeemThrottled(clientIp(req))) {
+        app.log.warn({ ip: clientIp(req) }, 'redeem throttled');
         reply.code(429);
         return { error: 'too many attempts — please wait a few minutes and try again' };
       }
@@ -1448,16 +1521,238 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
     // beautifully and helped nobody. The capture harness has to be able to warm the
     // process that will serve the recording, which means asking it.
     //
-    // Unauthenticated, like POST /rooms — the same acceptance as RT-002 and bounded by the
-    // same conditions. What makes it a smaller surface than that one: it spends NO tokens
-    // (the adapters warm with a model-catalogue read), writes nothing, reads no room, and
-    // returns only timings. What would make it unreasonable, and re-opens this: exposing
-    // the api beyond localhost, or a warm-up mechanism that ever costs money.
-    fastify.post('/internal/warmup', async () => {
+    // BEHIND A CREDENTIAL, AND AN OPERATOR'S ONE. This was unauthenticated on the reasoning that it
+    // spends no tokens and the api sat on localhost. The api is on a public URL now, and each call
+    // opens a connection to every provider with this deployment's keys and returns the adapters'
+    // own error text — free to call in a loop, by anyone. So: a live credential, held by a human
+    // who is not a guest, and the same per-credential rate limit as the action door.
+    fastify.post('/internal/warmup', async (req, reply) => {
+      const auth = await authenticate(db(), bearerToken(req));
+      if (!auth.ok) {
+        reply.code(401);
+        return credentialRefusal(auth.failure, undefined);
+      }
+      const holder = await credentialHolder(db(), auth.auth.credential_id);
+      if (!holder || holder.kind !== 'human' || holder.guest) {
+        app.log.warn({ member: auth.auth.member_id }, 'warm-up refused: not an operator');
+        reply.code(403);
+        return { type: 'error', code: 'operator_only', message: 'this route is not open to you' };
+      }
+      if (actionThrottled(`warmup:${auth.auth.credential_id}`)) {
+        reply.code(429);
+        return {
+          type: 'error',
+          code: 'action_throttled',
+          message: 'too many requests — slow down',
+        };
+      }
       return warmUp({ pool: db(), adapterFactory, log: app.log });
     });
 
-    // POST /rooms { id?, title } → 201 with THE ID ONLY (idempotent on id).
+    // GET /whoami → who this credential is, and when it stops working.
+    //
+    // The website's sign-in exchanges a pasted credential for an httpOnly cookie, and needs two
+    // facts to do it honestly: that the credential is live, and when it expires (so the cookie
+    // does not outlive it). Answers only about the caller's own credential; nothing is looked up
+    // by name, so there is nothing here to enumerate.
+    fastify.get('/whoami', async (req, reply) => {
+      const auth = await authenticate(db(), bearerToken(req));
+      if (!auth.ok) {
+        reply.code(401);
+        return credentialRefusal(auth.failure, undefined);
+      }
+      const holder = await credentialHolder(db(), auth.auth.credential_id);
+      if (!holder) {
+        reply.code(401);
+        return credentialRefusal('credential_invalid', undefined);
+      }
+      return holder;
+    });
+
+    // POST /handle { handle } → claim the caller's handle, once.
+    //
+    // A person's address, and with it the address of every agent they own (`amara` makes
+    // `amara/scout`). The rules and the reasons are in handles.ts. Rate limited per credential:
+    // each attempt is a question about which names are taken.
+    fastify.post('/handle', async (req, reply) => {
+      const auth = await authenticate(db(), bearerToken(req));
+      if (!auth.ok) {
+        reply.code(401);
+        return credentialRefusal(auth.failure, undefined);
+      }
+      if (actionThrottled(`handle:${auth.auth.credential_id}`)) {
+        reply.code(429);
+        return {
+          type: 'error',
+          code: 'action_throttled',
+          message: 'too many requests — slow down',
+        };
+      }
+      const wanted = ((req.body ?? {}) as { handle?: unknown }).handle;
+      const result = await claimHandle(
+        db(),
+        auth.auth.member_id,
+        typeof wanted === 'string' ? wanted : '',
+      );
+      if (!result.ok) {
+        const code = result.refusal.code;
+        reply.code(
+          code === ERROR_HANDLE_TAKEN || code === ERROR_HANDLE_ALREADY_CLAIMED
+            ? 409
+            : code === ERROR_HANDLE_NOT_ALLOWED
+              ? 403
+              : 400,
+        );
+        return { type: 'error', code, message: result.refusal.message };
+      }
+      // The new addresses are tags from this moment: the cross-room table is rebuilt now, and
+      // each room's own table is rebuilt on its next message, as it always is.
+      setKnownMemberTokens(await listMembers(db()));
+      app.log.info(
+        { member: auth.auth.member_id, handle: result.handle, agents: result.agents.length },
+        'handle claimed',
+      );
+      reply.code(201);
+      return { handle: result.handle, agents: result.agents };
+    });
+
+    // POST /agents { name } → create an agent of the caller's own, and return its connection
+    // secret ONCE. POST /agents/:id/secret → replace that secret. Rules and reasons: agents.ts.
+    const agentStatus = (code: string): number =>
+      code === ERROR_AGENT_NOT_ALLOWED
+        ? 403
+        : code === ERROR_AGENT_UNKNOWN
+          ? 404
+          : code === ERROR_AGENT_NAME_TAKEN || code === ERROR_AGENT_LIMIT
+            ? 409
+            : 400;
+    fastify.post('/agents', async (req, reply) => {
+      const auth = await authenticate(db(), bearerToken(req));
+      if (!auth.ok) {
+        reply.code(401);
+        return credentialRefusal(auth.failure, undefined);
+      }
+      if (actionThrottled(`agents:${auth.auth.credential_id}`)) {
+        reply.code(429);
+        return {
+          type: 'error',
+          code: 'action_throttled',
+          message: 'too many requests — slow down',
+        };
+      }
+      const name = ((req.body ?? {}) as { name?: unknown }).name;
+      const result = await createAgent(
+        db(),
+        auth.auth.member_id,
+        typeof name === 'string' ? name : '',
+      );
+      if (!result.ok) {
+        reply.code(agentStatus(result.refusal.code));
+        return { type: 'error', code: result.refusal.code, message: result.refusal.message };
+      }
+      // Known as an agent from this moment, in this process, before it can post anything.
+      setKnownMemberTokens(await listMembers(db()));
+      app.log.info({ owner: auth.auth.member_id, agent: result.agent.id }, 'agent created');
+      reply.header('cache-control', 'no-store');
+      reply.code(201);
+      return {
+        agent: result.agent,
+        secret: result.secret,
+        secret_expires_at: result.secret_expires_at,
+      };
+    });
+
+    fastify.post('/agents/:id/secret', async (req, reply) => {
+      const auth = await authenticate(db(), bearerToken(req));
+      if (!auth.ok) {
+        reply.code(401);
+        return credentialRefusal(auth.failure, undefined);
+      }
+      if (actionThrottled(`agents:${auth.auth.credential_id}`)) {
+        reply.code(429);
+        return {
+          type: 'error',
+          code: 'action_throttled',
+          message: 'too many requests — slow down',
+        };
+      }
+      const { id } = req.params as { id: string };
+      const result = await replaceAgentSecret(db(), auth.auth.member_id, id);
+      if (!result.ok) {
+        reply.code(agentStatus(result.refusal.code));
+        return { type: 'error', code: result.refusal.code, message: result.refusal.message };
+      }
+      app.log.info({ owner: auth.auth.member_id, agent: id }, 'agent secret replaced');
+      reply.header('cache-control', 'no-store');
+      return {
+        agent: result.agent,
+        secret: result.secret,
+        secret_expires_at: result.secret_expires_at,
+      };
+    });
+
+    // POST /rooms/:id/members { member } → add one of the caller's OWN agents to a room the
+    // caller owns.
+    //
+    // The `admit` command has existed since the room door was built and no door reached it, so
+    // an agent could only be placed in a room by a script. This is that door, and it is
+    // narrower than the command: the command lets a room's owner admit any member, and over the
+    // network that would let anyone who can create a room pull another person's agent — a
+    // hosted one included — into it and tag it. So this door admits only an agent that belongs
+    // to the caller. Bringing in anyone else is an invitation, and needs their yes.
+    fastify.post('/rooms/:id/members', async (req, reply) => {
+      const roomId = (req.params as { id: string }).id;
+      const auth = await authenticate(db(), bearerToken(req));
+      if (!auth.ok) {
+        reply.code(401);
+        return credentialRefusal(auth.failure, roomId);
+      }
+      // Membership first, with the one refusal a missing room gets.
+      const access = await roomAccess(db(), roomId, auth.auth.member_id);
+      if (!access.room_exists || !access.is_member) {
+        reply.code(404).send(roomNotFound(roomId));
+        return;
+      }
+      const member = ((req.body ?? {}) as { member?: unknown }).member;
+      if (typeof member !== 'string' || !(await ownsAgent(db(), auth.auth.member_id, member))) {
+        reply.code(403);
+        return {
+          type: 'error',
+          code: 'admit_not_yours',
+          message: 'you can add only your own agents to a room',
+        };
+      }
+      const result = await executeCommand(
+        { actorId: auth.auth.member_id, principalId: auth.auth.principal_id, mode: 'human' },
+        { kind: 'admit', roomId, member },
+        deps,
+      );
+      if (!result.ok) {
+        reply.code(403);
+        return { type: 'error', code: result.refusal.code, message: result.refusal.message };
+      }
+      reply.code(result.alreadyMember ? 200 : 201);
+      return { room_id: roomId, member, already_member: result.alreadyMember };
+    });
+
+    // GET /attention → what needs the caller, what is working and what is done, across their rooms.
+    //
+    // The standing answer to "is anything waiting on me?" (attention.ts). About the caller's own
+    // credential and rooms only; a credential that is in no rooms gets four empty lists.
+    fastify.get('/attention', async (req, reply) => {
+      const auth = await authenticate(db(), bearerToken(req));
+      if (!auth.ok) {
+        reply.code(401);
+        return credentialRefusal(auth.failure, undefined);
+      }
+      return attentionFor(db(), auth.auth.member_id);
+    });
+
+    // POST /rooms { id?, title } → 201 with THE ID ONLY (idempotent on id FOR ITS OWN MEMBERS; a
+    // caller who is not in the existing room gets a 409 and nothing of the room — see the handler).
+    // The note below records how the response came to carry only the id; its claim that a collision
+    // and a fresh create are indistinguishable held only because a collision ENROLLED the caller,
+    // and stopped being true when that was closed.
     //
     // ── THE THIRD ORACLE, AND THE LAST ONE THE HANDSHAKE'S SILENCE DEPENDS ON ─────────────
     //
@@ -1494,15 +1789,39 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
         return credentialRefusal(auth.failure, undefined);
       }
       const body = (req.body ?? {}) as { id?: unknown; title?: unknown };
-      const room = await executeCommand(
-        { actorId: auth.auth.member_id, principalId: auth.auth.principal_id, mode: 'human' },
-        {
-          kind: 'createRoom',
-          id: typeof body.id === 'string' ? body.id : undefined,
-          title: typeof body.title === 'string' ? body.title : undefined,
-        },
-        deps,
-      );
+      let room: { id: string };
+      try {
+        room = await executeCommand(
+          { actorId: auth.auth.member_id, principalId: auth.auth.principal_id, mode: 'human' },
+          {
+            kind: 'createRoom',
+            id: typeof body.id === 'string' ? body.id : undefined,
+            title: typeof body.title === 'string' ? body.title : undefined,
+          },
+          deps,
+        );
+      } catch (err) {
+        // THE ID BELONGS TO A ROOM THIS CALLER IS NOT IN. Refused, and nothing about that room is
+        // returned — not its title, not its owner. Re-creating used to ENROL the caller, which made
+        // this route a way into any room whose id could be guessed.
+        //
+        // It does tell an authenticated caller that the id is in use, and that is unavoidable while
+        // callers choose ids from one shared namespace: pretending to succeed would only move the
+        // same answer one request later, to the room that then will not open.
+        if (err instanceof RoomIdTakenError) {
+          app.log.warn(
+            { room_id: err.roomId, member: auth.auth.member_id },
+            'create refused: id belongs to a room the caller is not in',
+          );
+          reply.code(409);
+          return {
+            type: 'error',
+            code: 'room_id_taken',
+            message: 'That room name is already in use. Choose another.',
+          };
+        }
+        throw err;
+      }
       reply.code(201);
       return { id: room.id };
     });
@@ -1666,7 +1985,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
       }
       const b = (req.body ?? {}) as Record<string, unknown>;
       const body = b.body;
-      if (typeof body !== 'string' || body.length < 1 || body.length > 8000) {
+      if (typeof body !== 'string' || body.length < 1 || body.length > MESSAGE_MAX_CHARS) {
         reply.code(400);
         return {
           type: 'error',
@@ -1731,7 +2050,9 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
         typeof b.client_msg_id === 'string' && b.client_msg_id.length <= 128
           ? b.client_msg_id
           : `hand-${randomUUID()}`;
-      if (!(await getRoom(db(), roomId))) {
+      // Membership, not mere existence — the same single refusal as the action door.
+      const handAccess = await roomAccess(db(), roomId, auth.auth.member_id);
+      if (!handAccess.room_exists || !handAccess.is_member) {
         reply.code(404).send(roomNotFound(roomId));
         return;
       }
@@ -1784,7 +2105,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
     // instead of a pasted `prm_` credential. There is no login system yet, so the GRANT is a `prm_`
     // credential presented ONCE at consent (Prince's ruling) — it proves which member the user is. The
     // issuer is derived from the request, so it is right behind Fly's proxy (trustProxy) and on 127.0.0.1 in
-    // a test alike. Everything the /mcp door already governs is unchanged; this only mints the token that
+    // a test alike. Everything the /mcp door already checks is unchanged; this only mints the token that
     // reaches it.
     const issuerOf = (req: FastifyRequest): string => `${req.protocol}://${req.headers.host}`;
 
@@ -1799,8 +2120,8 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
 
     // Dynamic Client Registration (RFC 7591). A PUBLIC client — redirect_uris required, no secret issued.
     fastify.post('/register', async (req, reply) => {
-      if (oauthThrottled(req.ip)) {
-        app.log.warn({ ip: req.ip }, 'oauth: /register throttled');
+      if (oauthThrottled(clientIp(req))) {
+        app.log.warn({ ip: clientIp(req) }, 'oauth: /register throttled');
         reply.code(429);
         return { error: 'temporarily_unavailable', error_description: 'too many requests' };
       }
@@ -1874,10 +2195,10 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
     // member/principal it resolves to, and redirect back with the code. A bad credential re-renders the page
     // with a generic error (it does not confirm whether the credential was real — the door's discipline).
     fastify.post('/authorize/consent', async (req, reply) => {
-      if (oauthThrottled(req.ip)) {
+      if (oauthThrottled(clientIp(req))) {
         // Bound credential-guessing here, before the credential is even looked at. Same 429 shape whether the
         // credential would have been right or wrong, so a throttled attacker learns nothing from the response.
-        app.log.warn({ ip: req.ip }, 'oauth: /authorize/consent throttled');
+        app.log.warn({ ip: clientIp(req) }, 'oauth: /authorize/consent throttled');
         reply.code(429);
         return { error: 'temporarily_unavailable', error_description: 'too many requests' };
       }
@@ -2013,7 +2334,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
       }
       // THE SAME per-credential bound the SCC door applies (S2.1b), now keyed on the credential OR the OAuth
       // client. B1 introduces exactly the caller that control exists for — a looping autonomous subscription
-      // on an internet-facing surface — so the MCP door must not grant a governed-request rate the action
+      // on an internet-facing surface — so the MCP door must not grant a checked-request rate the action
       // door refuses. Applied per request, it bounds the WHOLE write surface, not just one tool. Before hijack.
       if (actionThrottled(identity.throttleKey)) {
         app.log.warn({ throttle: identity.throttleKey }, 'mcp: throttled');
@@ -2062,9 +2383,11 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
         if (socket.readyState === WS_OPEN) socket.send(JSON.stringify(frame));
       };
 
-      // Subscribe before replay so no event committed during replay is missed;
-      // the client dedupes on seq, so a small replay/live overlap is harmless.
-      const unsub = bus.subscribe(roomId, (event) => send(event));
+      // NOTHING IS SUBSCRIBED YET. The subscription used to be taken here, on the first line, before
+      // the ticket was spent — so for the few milliseconds the handshake took, a socket with a junk
+      // ticket (or none) received every live event of any room whose id it named. It is taken below,
+      // after identity, existence and membership, and still BEFORE the replay.
+      let unsub: () => void = () => {};
 
       // A room that does not exist is refused here, once, at the boundary — before
       // the socket is usable and before any send can be attempted. Previously the
@@ -2156,6 +2479,12 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
           refuse(access.room_exists ? 'not_in_room' : 'no_room', result.auth.member_id);
           return null;
         }
+        // The socket may have closed while the two checks above were in flight; its close handler has
+        // already run and would never release a subscription taken now.
+        if (socket.readyState !== WS_OPEN) return null;
+        // Subscribe before replay so no event committed during replay is missed;
+        // the client dedupes on seq, so a small replay/live overlap is harmless.
+        unsub = bus.subscribe(roomId, (event) => send(event));
         const helloSeq = await lastSeq(db(), roomId);
         // The per-room meter's authoritative baseline, summed once at connect (S1.6). Scoped to
         // `helloSeq`: it is the spend up to the high-water mark the client is told, so the client's
@@ -2213,9 +2542,29 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
               return;
             }
             // Thin translation. Both frames go through the single entry (ADR-004):
-            // `send` persists room content, `request_action` traverses the mandate
+            // `send` persists room content, `request_action` traverses the badge
             // evaluator. Neither bypasses executeCommand.
             if (msg.type === 'request_action') {
+              // THE SAME BOUNDS THE HTTP ACTION DOOR HAS HELD SINCE S2.1b. The socket had none, and
+              // `resource` is the one field of a decision that is the requester's own free text —
+              // it is printed on the approval card, so its length is the signer's problem.
+              if (
+                msg.action.length > ACTION_NAME_MAX_CHARS ||
+                msg.resource.length > ACTION_RESOURCE_MAX_CHARS ||
+                msg.subject.length > 128
+              ) {
+                socket.send(
+                  JSON.stringify(
+                    ServerErrorFrame.parse({
+                      type: 'error',
+                      code: ERROR_ACTION_MALFORMED,
+                      message: `an action's name may be at most ${ACTION_NAME_MAX_CHARS} characters and what it is about at most ${ACTION_RESOURCE_MAX_CHARS}`,
+                      room_id: roomId,
+                    }),
+                  ),
+                );
+                return;
+              }
               // THE REQUESTER is the authenticated member. `subject` stays a claim from the
               // frame — a host sidecar asks on its member's behalf, which is beat 5 of the
               // film — so the two are different parties and only one of them is proven.
@@ -2233,7 +2582,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
               );
               // AN UNJUSTIFIED SUBJECT IS REFUSED TO THE CALLER and writes nothing to the room
               // (S12-N2). Not a BLOCK card: the fabric evaluated nothing, and a card saying
-              // "requested under X's mandate" would repeat the claim being rejected.
+              // "requested under X's badge" would repeat the claim being rejected.
               if (!decided.ok) {
                 socket.send(
                   JSON.stringify(
@@ -2379,7 +2728,7 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
               // SET OR REPLACE THE ROOM'S BRIEFING (S1.7). The actor is the authenticated member; the
               // command refuses anyone who is not the room's human owner, so an agent socket — or a
               // human who is not the owner — cannot set one, whatever this frame says. It confers no
-              // authority: the command writes framing, never a mandate field.
+              // authority: the command writes framing, never a badge field.
               const result = await executeCommand(
                 { actorId: actor.member_id, principalId: actor.principal_id, mode: 'human' },
                 {
@@ -2514,6 +2863,23 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
                 return;
               }
               bus.publish(roomId, result.event);
+              return;
+            }
+            // A MESSAGE HAS A SIZE, and the sender is told when theirs is over it. The HTTP door held
+            // messages to this cap; the socket — the door every person in a browser uses — held
+            // them to nothing, so one message could fill every agent's context many times over.
+            // Refused whole: a message cut to fit is a different message with the same author.
+            if (msg.body.length === 0 || msg.body.length > MESSAGE_MAX_CHARS) {
+              socket.send(
+                JSON.stringify(
+                  ServerErrorFrame.parse({
+                    type: 'error',
+                    code: ERROR_MESSAGE_TOO_LARGE,
+                    message: new MessageSizeError(msg.body.length).message,
+                    room_id: roomId,
+                  }),
+                ),
+              );
               return;
             }
             // THE STAMPED ACTOR, not a claim from the frame.

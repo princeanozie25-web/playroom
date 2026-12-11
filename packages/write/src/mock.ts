@@ -5,7 +5,7 @@ export const BACKEND_MOCK = 'mock';
 
 /**
  * A write backend that performs NOTHING real — it records the request and returns a synthetic ref. This is
- * the CI/offline/demo backend, and the one every governed-write test runs against: it lets the whole path
+ * the CI/offline/demo backend, and the one every checked-write test runs against: it lets the whole path
  * (co-sign → APPROVE → perform → receipt) be exercised without touching X, GitHub or email, so a test can
  * never accidentally post. It is idempotent by `idempotencyKey`: the same decision performed twice returns the
  * same ref and records one write, modelling the "at most once" the real executor must also hold.

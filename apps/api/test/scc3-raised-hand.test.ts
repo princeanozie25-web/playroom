@@ -578,8 +578,8 @@ describe('SCC-3 Phase 3 — adversarial: the hand cannot become a decision, a de
     const token = await cred('claude-code');
     try {
       await resetInterruptBudget('claude-code');
-      // Spend the whole budget, then confirm the ceiling is the MANDATE's and unliftable by the agent:
-      // it is still 6, and a further raise is still refused. There is no command that widens a mandate.
+      // Spend the whole budget, then confirm the ceiling is the BADGE's and unliftable by the agent:
+      // it is still 6, and a further raise is still refused. There is no command that widens a badge.
       for (let i = 0; i < 6; i++) {
         expect(
           (
@@ -592,7 +592,7 @@ describe('SCC-3 Phase 3 — adversarial: the hand cannot become a decision, a de
         ).toBe(201);
       }
       const budget = await budgetFor(pool, 'claude-code');
-      expect(budget.limit).toBe(6); // read from the immutable mandate, not a runtime-writable counter
+      expect(budget.limit).toBe(6); // read from the immutable badge, not a runtime-writable counter
       expect(budget.remaining).toBe(0);
       expect(
         (

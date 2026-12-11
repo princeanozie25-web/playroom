@@ -2,7 +2,7 @@
 //
 //   pnpm tsx scripts/measure-raise-path.ts [n]
 //
-// S-PUSH Phase 0 found that this number did not exist. ADR-005/ADR-008 govern the FIRST-TOKEN path
+// S-PUSH Phase 0 found that this number did not exist. ADR-005/ADR-008 cover the FIRST-TOKEN path
 // and price a human's wait for a model; §11 has no row for claiming a person's attention, and the
 // raise path is not on the first-token path at all — it is a budget read, a row, an event and a
 // fan-out. So "the raise path is unchanged by S-PUSH" was unmeasurable as written: there was no

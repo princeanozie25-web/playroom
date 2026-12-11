@@ -91,11 +91,23 @@ function code(path: string): string {
 /**
  * Files that must be allowed to name the thing they forbid.
  *
- * `mandate-records.test.ts` asserts that no serialised member carries a `mandate_label`, which it
+ * `badge-records.test.ts` asserts that no serialised member carries a `badge_label`, which it
  * can only do by containing the string. Same exemption as this file's own, and listed by name for
  * the same reason: an exemption that is visible can be argued with.
  */
-const NAMES_WHAT_IT_FORBIDS = ['apps/api/test/mandate-records.test.ts'];
+const NAMES_WHAT_IT_FORBIDS = ['apps/api/test/badge-records.test.ts'];
+
+/**
+ * The two files allowed to spell the words ADR-023 retired.
+ *
+ * Events written before the ruling are stored under the earlier field names and are never rewritten
+ * (the audit chain hashes them as stored). `legacy-events.ts` reads them in today's words; its test
+ * proves that. Neither can do its job without containing the names.
+ */
+const RETIRED_WORDS_NAMED = [
+  'apps/api/src/legacy-events.ts',
+  'apps/api/test/legacy-events.test.ts',
+];
 
 function matches(paths: string[], pattern: RegExp, stripComments = true): string[] {
   const found: string[] = [];
@@ -125,7 +137,7 @@ const PRODUCT = [
   'packages/shared/',
   'infra/migrations/',
   'prompts/',
-  'mandates/',
+  'badges/',
 ];
 const productSource = source.filter(
   (f) =>
@@ -175,7 +187,10 @@ describe('the corpus is searchable (the failure that hid the rest)', () => {
       return staged.includes('\r\n');
     });
     expect(offenders).toEqual([]);
-  });
+    // One `git show` per tracked source file. That is several hundred process starts, which sits
+    // right at the default five seconds on a laptop and crosses it as the repo grows. The check
+    // is about content, not speed, so it gets room.
+  }, 30_000);
 });
 
 describe('claims a closeout asserted by grep', () => {
@@ -190,7 +205,7 @@ describe('claims a closeout asserted by grep', () => {
   it('M-3 — EXACTLY ONE construction site for a decision event', () => {
     // `appendDecision` takes a Verdict, so a decision cannot be invented without an evaluation.
     // That is a property of the signature; this is the property of the LAYOUT — one caller, so the
-    // audit line, the reason code and the mandate hash are written in one readable place.
+    // audit line, the reason code and the badge hash are written in one readable place.
     //
     // S2.2 MOVED that one place. There are now TWO things that pause for a co-signature — a pr.merge
     // request and a protected summon (commands/summon.ts) — and rather than let each build a decision,
@@ -218,7 +233,7 @@ describe('claims a closeout asserted by grep', () => {
   it('ADR-011 — `worker` is not an identifier in app or package source', () => {
     // THE ONE RULING OF THE THREE THAT CAN BE ENFORCED RATHER THAN REMEMBERED. `Worker` is a
     // product-surface word mapping to `member` in code; the five concepts it would collapse —
-    // member, principal, adapter, route, mandate — stay five. This fires in CI, in front of
+    // member, principal, adapter, route, badge — stay five. This fires in CI, in front of
     // whoever wrote it, before the collapse has a second occurrence to argue from.
     //
     // SCOPED TO APP AND PACKAGE SOURCE, and to the word as an IDENTIFIER. Docs, ADRs, briefs and
@@ -247,25 +262,52 @@ describe('claims a closeout asserted by grep', () => {
     // false at the moment it was written; one arrived after it (migration 008). None of them was
     // in `agent.ts`, so the NUL is not the excuse — the grep was run once and never again.
     const scope = source.filter((f) =>
-      /^(apps|packages|prompts|infra|scripts|mandates|tests|\.github)\//.test(f),
+      /^(apps|packages|prompts|infra|scripts|badges|tests|\.github)\//.test(f),
     );
     expect(matches(scope, /permit/i, false)).toEqual([]);
   });
 
-  it('S1.8 — the summon-initiation scope is the governed `summon.initiate`, never `agent.summon`', () => {
+  it('ADR-023 — `mandate`, `governed` and `contract` appear nowhere in living code, config or prose', () => {
+    // Prince's ruling, 10 Dec 2026: Playroom is a social space, not a security product, and its own
+    // words should say so. The document that says what a member may do is a BADGE; an action that
+    // goes through it is CHECKED; the agreed shape of a record is its format, interface or shape.
+    //
+    // Same exit criterion ADR-006 used, for the same reason: a zero-hit grep, comments included,
+    // because a grep cannot tell a term from English usage and a reworded sentence costs nothing.
+    //
+    // What is NOT in scope, each by name so it can be argued with:
+    //   * `docs/` and `.impeccable/` — dated records keep their wording (ADR-006's own rule: a
+    //     superseded document that has been silently edited is no longer evidence);
+    //   * the LICENSE files — legal text is not ours to reword;
+    //   * RETIRED_WORDS_NAMED below — the reader for events stored before the ruling, and its test,
+    //     which have to spell the earlier field names to translate them.
+    const scope = tracked.filter(
+      (f) =>
+        !BINARY.test(f) &&
+        !f.startsWith('docs/') &&
+        !f.startsWith('.impeccable/') &&
+        !/(^|\/)LICENSE$/.test(f) &&
+        f !== 'pnpm-lock.yaml' &&
+        !RETIRED_WORDS_NAMED.includes(f),
+    );
+    expect(scope.length).toBeGreaterThan(200);
+    expect(matches(scope, /mandate|\bmnd_|govern|contract/i, false)).toEqual([]);
+  });
+
+  it('S1.8 — the summon-initiation scope is the checked `summon.initiate`, never `agent.summon`', () => {
     // S0.5b forbade an agent-summon scope UNTIL there was a decision to create one: "it must not
-    // arrive as a mandate field before there is a decision to make it one." S1.8 IS that decision — an
-    // agent may initiate a summon, GOVERNED: default-closed, granted deliberately (claude-main only),
-    // evaluated at the single summon constructor against the emitting agent's mandate, and bounded by
+    // arrive as a badge field before there is a decision to make it one." S1.8 IS that decision — an
+    // agent may initiate a summon, CHECKED: default-closed, granted deliberately (claude-main only),
+    // evaluated at the single summon constructor against the emitting agent's badge, and bounded by
     // the depth cap. So this asserts the SHAPE of that decision rather than its absence.
     //
-    // Scoped to code, schema and config — NOT prose. The premature ungoverned name `agent.summon`
-    // still does not exist; the governed name does, and it is checked rather than dead authority text.
+    // Scoped to code, schema and config — NOT prose. The premature unchecked name `agent.summon`
+    // still does not exist; the checked name does, and it is checked rather than dead authority text.
     const scope = source.filter((f) => !f.startsWith('docs/'));
-    expect(matches(scope, /agent\.summon/, false), 'the premature ungoverned name').toEqual([]);
+    expect(matches(scope, /agent\.summon/, false), 'the premature unchecked name').toEqual([]);
     expect(
       matches(scope, /summon\.initiate/, false).length,
-      'the governed scope should exist and be evaluated — not dead text in an authority document',
+      'the checked scope should exist and be evaluated — not dead text in an authority document',
     ).toBeGreaterThan(0);
   });
 
@@ -279,7 +321,7 @@ describe('claims a closeout asserted by grep', () => {
     // exclusions, each because the file IS the configuration routing comes from:
     //
     //   * `infra/migrations/007…` seeds the member rows — the roster itself;
-    //   * `mandates/*.json` are keyed by member, which is what a mandate is;
+    //   * `badges/*.json` are keyed by member, which is what a badge is;
     //   * `apps/web/app/dev/` is the dev fixture: dev-only, 404s in production, and it must name
     //     a member to build a fixture at all.
     //
@@ -297,8 +339,8 @@ describe('claims a closeout asserted by grep', () => {
     expect(matches(scope, /['"`]@(claude|sol)|['"`](claude-main|sol)['"`]|`@claude`/i)).toEqual([]);
   });
 
-  it('UI2 — `mandate_label` is gone as a field', () => {
-    // Descriptive text that looked like authority. The roster renders the mandate's own scope
+  it('UI2 — `badge_label` is gone as a field', () => {
+    // Descriptive text that looked like authority. The roster renders the badge's own scope
     // array now, so the words a viewer reads are a function of what the evaluator checks.
     // Comments recording its removal are stripped; a live field would fail.
     // `docs/` is excluded on ADR-006's own precedent: a historical document that has been
@@ -307,7 +349,7 @@ describe('claims a closeout asserted by grep', () => {
     const scope = source.filter(
       (f) => !f.startsWith('docs/') && !NAMES_WHAT_IT_FORBIDS.includes(f),
     );
-    expect(matches(scope, /mandate_label/)).toEqual([]);
+    expect(matches(scope, /badge_label/)).toEqual([]);
   });
 
   it('S13-N3 — NO CLIENT COMPONENT READS THE MEMBER CREDENTIAL', () => {
@@ -340,7 +382,7 @@ describe('claims a closeout asserted by grep', () => {
 
   it('S06-N3 — the decision card never says `attempted`', () => {
     // The card asserted intent the product cannot produce. It says who requested what, under
-    // whose mandate — and as of S1.3 it names the requester, because both halves are records now.
+    // whose badge — and as of S1.3 it names the requester, because both halves are records now.
     expect(code('apps/web/app/DecisionCard.tsx')).not.toMatch(/attempted/i);
   });
 });

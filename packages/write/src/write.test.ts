@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { MockWriteBackend, createWriteBackend, WriteError } from './index.js';
 
-// ═══ THE WRITE SEAM — governed, mock-safe, at-most-once (ADR-020) ═════════════════════════════════════
+// ═══ THE WRITE SEAM — checked, mock-safe, at-most-once (ADR-020) ═════════════════════════════════════
 //
-// The Mock backend is what every governed-write test runs against: it records what WOULD be sent and never
+// The Mock backend is what every checked-write test runs against: it records what WOULD be sent and never
 // touches a real service, so the co-sign → APPROVE → perform path is exercised with zero risk of a real post.
 
 const req = (over: Partial<Parameters<MockWriteBackend['perform']>[0]> = {}) => ({

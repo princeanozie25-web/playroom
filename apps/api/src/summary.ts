@@ -121,7 +121,7 @@ export async function maintainRoomSummary(
     // A summariser call spends money on a real key, so it answers to the same ceiling a turn does
     // (S-LIVE). When the ceiling is reached no turns run anyway, so nothing needs the summary until
     // it resets — skipping is both the honest cap and the harmless one.
-    const spend = await spendToday(deps.pool);
+    const spend = await spendToday(deps.pool, roomId);
     if (spend.exceeded) {
       deps.log.warn(
         { room_id: roomId, spent_usd: spend.spent_usd, ceiling_usd: spend.ceiling_usd },
@@ -160,7 +160,7 @@ export async function maintainRoomSummary(
       if (chunk.kind === 'text_delta') text += chunk.text;
       else if (chunk.kind === 'action') {
         // A summariser compresses text; a structured action from it is not something to act on, and
-        // this path has no fabric to govern one through. Ignored (S1.8).
+        // this path has no fabric to check one through. Ignored (S1.8).
       } else if (chunk.kind === 'done') {
         tokensIn = chunk.tokens_in;
         tokensOut = chunk.tokens_out;

@@ -39,7 +39,7 @@ async function commitmentRoom(): Promise<{
     decision: 'CO_SIGN',
     reason_code: 'PROTECTED_ACTION',
     required_signer: 'principal:prince',
-    effective_mandate_hash: 'sha256:mandate',
+    effective_badge_hash: 'sha256:badge',
     policy_version: 'playroom-policy/1.0',
   };
   const d = await appendDecision(pool, roomId, 'prince', decision);

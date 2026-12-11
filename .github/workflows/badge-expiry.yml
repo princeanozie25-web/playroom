@@ -1,0 +1,32 @@
+name: Badge expiry
+
+# THE WARNING BEFORE THE DOOR CLOSES.
+#
+# Every badge carries an expiry, and an expired badge means every checked action by that member is
+# refused. That is the fabric working. On 30 November 2026 it happened to all six at once and
+# nothing had said it was coming. This runs every morning and goes red a fortnight ahead; GitHub
+# mails a failed scheduled run to the person who last edited this schedule.
+#
+# It is its own workflow, not a step in CI, so an approaching date cannot block an unrelated push.
+
+on:
+  schedule:
+    - cron: '0 7 * * *' # 07:00 UTC, daily
+  workflow_dispatch:
+
+# It reads six files and prints dates. It is given no more than that: read-only on the repository,
+# and the checkout leaves no token behind in the workspace.
+permissions:
+  contents: read
+
+jobs:
+  expiry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/check-badge-expiry.mjs --within 14

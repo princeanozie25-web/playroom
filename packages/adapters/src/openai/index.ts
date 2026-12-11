@@ -16,7 +16,7 @@ import type { AdapterConfig } from '../registry.js';
 // this file existed — unchanged.
 
 // A missing key is a clean, typed error, named so runAgentTurn records a useful
-// error_class rather than "Error". Same contract as the first adapter, different variable.
+// error_class rather than "Error". Same interface as the first adapter, different variable.
 export class MissingOpenAIKeyError extends Error {
   constructor(adapterId: string) {
     super(`OPENAI_API_KEY is not set (adapter "${adapterId}")`);
@@ -134,7 +134,7 @@ export class OpenAIAdapter implements AgentAdapter {
 
     // STRUCTURED ACTIONS the model emitted. A malformed arguments fragment parses to `{}` rather than
     // throwing — a bad tool call becomes an action the fabric refuses on its arguments, not a crashed
-    // turn. The gateway attributes and governs it (S1.8).
+    // turn. The gateway attributes and checks it (S1.8).
     for (const tc of toolCalls.values()) {
       let args: Record<string, unknown> = {};
       try {

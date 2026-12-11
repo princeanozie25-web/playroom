@@ -6,7 +6,7 @@ import {
 } from '@playroom/shared';
 import type { Verdict } from '@playroom/fabric';
 import { appendDecision, type PendingAction } from '../events.js';
-import { mandateFor } from '../mandates.js';
+import { badgeFor } from '../badges.js';
 import { humanMembersOfPrincipal } from '../members.js';
 import { raiseInterrupt } from '../interrupts.js';
 import type { CommandDeps } from './context.js';
@@ -26,14 +26,14 @@ function argumentsHash(args: Record<string, unknown>): string {
  * be invented without an evaluation behind it. Both things that pause for a co-signature build their
  * payload and hand it here: requestAction (a pr.merge), and summon's pauseSummonForCoSign (a protected
  * summon, which passes a `pendingAction` carrying the held summon). The audit line, the reason code and
- * the mandate hash are therefore written in one readable place, and `appendDecision` has one caller.
+ * the badge hash are therefore written in one readable place, and `appendDecision` has one caller.
  * Persists before it fans out (§12), and returns the event so the caller can raise its interrupt.
  */
 export async function writeCoSignDecision(
   deps: CommandDeps,
   input: {
     roomId: string;
-    subject: string; // the member whose mandate was evaluated
+    subject: string; // the member whose badge was evaluated
     requestedBy: string; // who asked — also the event's actor
     subjectBasis: string; // self | delegated_task | handoff
     action: string;
@@ -46,20 +46,20 @@ export async function writeCoSignDecision(
   },
 ): Promise<ServerEvent> {
   const decisionId = `dec_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
-  const mandate = mandateFor(input.subject);
+  const badge = badgeFor(input.subject);
   const event = await appendDecision(deps.pool, input.roomId, input.requestedBy, {
     decision_id: decisionId,
     subject: input.subject,
     requested_by: input.requestedBy,
     subject_basis: input.subjectBasis,
-    principal: mandate?.mandate.principal ?? 'unknown',
+    principal: badge?.badge.principal ?? 'unknown',
     action: input.action,
     resource: input.resource,
     arguments_hash: argumentsHash({ action: input.action, resource: input.resource }),
     decision: input.verdict.decision,
     reason_code: input.verdict.reason_code,
     required_signer: input.verdict.required_signer,
-    effective_mandate_hash: input.verdict.effective_mandate_hash,
+    effective_badge_hash: input.verdict.effective_badge_hash,
     policy_version: input.verdict.policy_version,
     pending_action: input.pendingAction,
     inspections: input.inspections,
@@ -72,7 +72,7 @@ export async function writeCoSignDecision(
  * A CO_SIGN IS AN INTERRUPT (Bible §12.1): "co-sign requests always arrive as an interrupt." Raise
  * one DECISION interrupt per human member of the required principal.
  *
- * WHO IS CHARGED: the SUBJECT, whose mandate needs the signature — the work is theirs, so the claim
+ * WHO IS CHARGED: the SUBJECT, whose badge needs the signature — the work is theirs, so the claim
  * their work makes on a person is theirs to fund, and it is what makes `interrupts_per_day` mean
  * something. WHO IS ADDRESSED: the human members of the required principal, one each — a principal is
  * not a person and may have several members, so resolving it here keeps the record member-addressed.

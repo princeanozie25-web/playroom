@@ -63,7 +63,7 @@ export async function loadOrders(roomId: string): Promise<OrdersView> {
  * shape as app/api/rooms, but the VIEWER'S credential rather than the deployment's, because who
  * creates or edits an order is the creator-only/human-only question the API command enforces, and
  * forwarding the deployment token would ask it about the wrong member. The API's status and body pass
- * through unchanged — a refusal invented here would be a second contract for the same failure.
+ * through unchanged — a refusal invented here would be a second shape for the same failure.
  */
 export async function forwardOrderMutation(
   path: string,

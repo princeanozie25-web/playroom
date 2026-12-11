@@ -26,7 +26,7 @@ import { loadRootEnv } from '../apps/api/src/env.js';
 import { makePool } from '../apps/api/src/db.js';
 import { createRoom, admitMember } from '../apps/api/src/events.js';
 import { listRoomMembers, matchRoomAgent } from '../apps/api/src/members.js';
-import { mandateFor } from '../apps/api/src/mandates.js';
+import { badgeFor } from '../apps/api/src/badges.js';
 import { SUMMON_INITIATE_ACTION } from '../apps/api/src/agent.js';
 
 loadRootEnv();
@@ -59,7 +59,7 @@ async function main(): Promise<void> {
     await admitMember(pool, roomId, 'claude-main');
     await admitMember(pool, roomId, 'sol');
 
-    // Warm the path once (mandate validation, member reads) so the first sample is not a cold outlier —
+    // Warm the path once (badge validation, member reads) so the first sample is not a cold outlier —
     // ADR-008's rule: a first sample after idle is a cold number and belongs in its own row, not here.
     await listRoomMembers(pool, roomId);
 
@@ -72,7 +72,7 @@ async function main(): Promise<void> {
       evaluate(
         { type: SUMMON_INITIATE_ACTION, resource: `member:${target}` },
         emitter,
-        mandateFor(emitter),
+        badgeFor(emitter),
         undefined,
         roomMembers.map((m) => m.id),
       );

@@ -7,7 +7,7 @@
 #
 #   prompts/room-agent.v1.md   read once and HASHED — `prompt_hash` on every turn is the hash of
 #                              this file, and the film's claim rests on it being the real one
-#   mandates/*.json            loaded at boot; each member's mandate hash is the hash of its file
+#   badges/*.json            loaded at boot; each member's badge hash is the hash of its file
 #   adapters.yaml              the only file in the repository that names a provider (§6)
 #
 # A bundler would inline or drop them and the hashes would stop meaning anything. So the image keeps
@@ -41,12 +41,26 @@ COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
 COPY packages/fabric/package.json packages/fabric/
 COPY packages/adapters/package.json packages/adapters/
+# EVERY WORKSPACE PACKAGE THE API IMPORTS MUST BE LISTED HERE, and seven were not. pnpm only installs
+# a package's dependencies if that package's manifest is present when the install runs. These seven
+# arrived in August 2026, after this file was last edited, so the install passed without them and
+# then `COPY . .` delivered their source with nothing to resolve against: `@playroom/hosts` could
+# not find the MCP SDK or zod, `@playroom/receipt` could not find `@playroom/fabric`, and the server
+# died on its first import. Nothing warns about this at build time — a new package under packages/
+# that the api imports needs a line here or the image boots dead.
+COPY packages/hosts/package.json packages/hosts/
+COPY packages/egress/package.json packages/egress/
+COPY packages/receipt/package.json packages/receipt/
+COPY packages/reconcile/package.json packages/reconcile/
+COPY packages/screen/package.json packages/screen/
+COPY packages/write/package.json packages/write/
+COPY packages/x-read/package.json packages/x-read/
 
 # The api's own dependencies plus the workspace packages it imports. NOT `--prod`: `tsx` is a root
 # devDependency and it is the entrypoint, so pruning it would remove the thing that starts.
 RUN pnpm install --frozen-lockfile --filter @playroom/api... --filter .
 
-# The source, the prompts, the mandates and the adapter registry.
+# The source, the prompts, the badges and the adapter registry.
 COPY . .
 
 # Fastify already reads `process.env.PORT ?? 3001` and binds 0.0.0.0 (apps/api/src/index.ts), so
@@ -61,5 +75,5 @@ ENTRYPOINT ["dumb-init", "--"]
 # before the server ever binds. The tsx binary is a root devDependency installed by `--filter .`, so
 # it is at /app/node_modules/.bin/tsx; running it is deterministic and never touches the store. The
 # workspace imports (@playroom/shared, …) resolve through pnpm's node_modules symlinks from the api's
-# own source, and the prompt/mandate/adapter reads are import.meta.url-relative, so cwd does not matter.
+# own source, and the prompt/badge/adapter reads are import.meta.url-relative, so cwd does not matter.
 CMD ["node_modules/.bin/tsx", "apps/api/src/index.ts"]

@@ -17,9 +17,9 @@ the smallest sequence that violates it, and what you observed instead of what th
 
 In order:
 
-1. **A permission or principal boundary can be crossed.** An agent acting beyond its mandate, one
+1. **A permission or principal boundary can be crossed.** An agent acting beyond its badge, one
    principal's context reaching another's, a room admitting a member it should refuse.
-2. **A governed action's outcome can be misrepresented.** A decision that renders as something the
+2. **A checked action's outcome can be misrepresented.** A decision that renders as something the
    fabric did not produce, or a refusal that is indistinguishable from an acceptance.
 3. **A credential leaves the place it belongs.** Anything that puts a token in a log, a URL, a page
    payload or a repository.
@@ -45,7 +45,7 @@ had its acceptance expire without my noticing, which has happened once and is re
 ## Scope
 
 Playroom's own code. Not the providers behind the adapters, not Postgres, not Docker. A model
-saying something wrong is a model being a model; a model being **able to do** something its mandate
+saying something wrong is a model being a model; a model being **able to do** something its badge
 forbids is a Playroom bug and exactly what I want to hear about.
 
 ## Not yet true, and therefore not vulnerabilities
@@ -56,7 +56,7 @@ weekend reporting a gap that is already written down:
 - **Identity authenticates a credential and process, not a real person.** OAuth and member
   credentials bind a session to a principal and support revocation; they are not strong
   real-person verification or proof of which human is operating a process.
-- **Mandate signatures use a custodial key.** Unsigned, invalidly signed and tampered mandates are
+- **Badge signatures use a custodial key.** Unsigned, invalidly signed and tampered badges are
   refused before scope is read. The current bootstrap signing key is operator-held rather than a
   principal-held or hardware-backed key.
 - **Receipts are hash-chained, but public verification is incomplete.** The audit chain and daily

@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS room_briefings (
   -- command with an honest reason, not as a magic-number CHECK that would drift from the constant.
   content       TEXT NOT NULL CHECK (length(btrim(content)) > 0),
   -- SHA-256 of `content`, so the line the room shows can be checked against the record — exactly as
-  -- a promotion's content_hash does, and exactly as the mandate surface identifies a document.
+  -- a promotion's content_hash does, and exactly as the badge surface identifies a document.
   content_hash  TEXT NOT NULL,
   purpose       TEXT NOT NULL CHECK (length(btrim(purpose)) > 0),
   -- The member who set it. Its OWNERSHIP is checked in the command against `rooms.created_by`; its

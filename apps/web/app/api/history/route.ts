@@ -46,7 +46,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       cache: 'no-store',
     },
   );
-  // The api's answer, passed through unchanged including its status — one refusal contract, not two.
+  // The api's answer, passed through unchanged including its status — one refusal shape, not two.
   const payload: unknown = await res
     .json()
     .catch(() => ({ type: 'error', code: 'room_not_found', message: 'no history returned' }));

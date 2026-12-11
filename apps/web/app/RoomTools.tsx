@@ -1,7 +1,12 @@
 'use client';
 
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import type { ServerErrorFrame } from '@playroom/shared';
+import {
+  DOCUMENT_PROVENANCE_MAX_CHARS,
+  DOCUMENT_PURPOSE_MAX_CHARS,
+  DOCUMENT_TITLE_MAX_CHARS,
+  type ServerErrorFrame,
+} from '@playroom/shared';
 import { HOOK, pr } from './hooks';
 
 /**
@@ -54,7 +59,7 @@ export function RoomTools({
 
   // PICK A FILE. Reads a text file from the device into the form — content, filename (provenance), and a
   // title if one is not set yet — so "upload a document" is a real button, not a paste ritual. The bytes go
-  // no further than the same governed `document_upload` frame: the server still screens the CONTAINER (text
+  // no further than the same checked `document_upload` frame: the server still screens the CONTAINER (text
   // only) and CLASSIFIES the content (ADR-017), so a binary is refused and a steer-shape is flagged, exactly
   // as for pasted text. A file over the cap fills the field; the counter shows it and the server refuses it.
   const pickFile = async (e: ChangeEvent<HTMLInputElement>): Promise<void> => {
@@ -161,6 +166,7 @@ export function RoomTools({
                   className="title"
                   required
                   placeholder="Replay guard review"
+                  maxLength={DOCUMENT_TITLE_MAX_CHARS}
                   value={doc.title}
                   onChange={(e) => setDoc({ ...doc, title: e.target.value })}
                 />
@@ -172,6 +178,7 @@ export function RoomTools({
                   className="provenance"
                   required
                   placeholder="handoff.md"
+                  maxLength={DOCUMENT_PROVENANCE_MAX_CHARS}
                   value={doc.provenance}
                   onChange={(e) => setDoc({ ...doc, provenance: e.target.value })}
                 />
@@ -183,6 +190,7 @@ export function RoomTools({
               className="why"
               required
               placeholder="What this document should help the room decide"
+              maxLength={DOCUMENT_PURPOSE_MAX_CHARS}
               value={doc.purpose}
               onChange={(e) => setDoc({ ...doc, purpose: e.target.value })}
             />

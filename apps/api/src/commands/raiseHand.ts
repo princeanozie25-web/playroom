@@ -91,7 +91,7 @@ export async function raiseHandCommand(
     }
     if (r.event) deps.bus.publish(input.roomId, r.event);
     // The snapshot the room shows — what the raiser had left after this claim. Null on an idempotent
-    // re-raise (no fresh event) or for a member with no mandate and so no limit.
+    // re-raise (no fresh event) or for a member with no badge and so no limit.
     const payload = r.event?.payload as { budget_remaining?: number | null } | undefined;
     const budgetRemaining =
       payload && typeof payload.budget_remaining === 'number' ? payload.budget_remaining : null;

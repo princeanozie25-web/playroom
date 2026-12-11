@@ -108,13 +108,13 @@ async function budget(ctx: Ctx): Promise<{ spent: number; limit: number; remaini
     [MEMBER],
   );
   const spent = Number(rows[0].spent);
-  const limit = mandateLimit();
+  const limit = badgeLimit();
   return { spent, limit, remaining: limit - spent };
 }
 
-/** Read from the mandate on disk, which is the same file the deployed machine loads. */
-function mandateLimit(): number {
-  const raw = readFileSync(new URL('../mandates/claude-main.json', import.meta.url), 'utf8');
+/** Read from the badge on disk, which is the same file the deployed machine loads. */
+function badgeLimit(): number {
+  const raw = readFileSync(new URL('../badges/claude-main.json', import.meta.url), 'utf8');
   return (JSON.parse(raw) as { limits: { interrupts_per_day: number } }).limits.interrupts_per_day;
 }
 

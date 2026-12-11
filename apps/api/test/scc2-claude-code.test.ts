@@ -20,11 +20,11 @@ import { executeCommand, type CommandDeps } from '../src/commands/index.js';
  * ═══ SCC-2 — CLAUDE CODE THROUGH THE DOOR ═══
  *
  * claude-code is a CONNECTED member now: it authenticates through the S2.1b door with a member
- * credential, and its consequential asks are ruled on against the mandate Prince authored (transcribed
- * into mandates/claude-code.json). It edits files in its own workspace OUTSIDE the fabric — RT-005, still
+ * credential, and its consequential asks are ruled on against the badge Prince authored (transcribed
+ * into badges/claude-code.json). It edits files in its own workspace OUTSIDE the fabric — RT-005, still
  * open, not this slice's to close. What this slice proves is participation and requests: three verdicts
- * against the real mandate, read + speak, and one real cycle where CC asks before a protected action and
- * WAITS. ASSERT THE MECHANISM: the reason code, the mandate hash, and — for a wait — that CC was refused
+ * against the real badge, read + speak, and one real cycle where CC asks before a protected action and
+ * WAITS. ASSERT THE MECHANISM: the reason code, the badge hash, and — for a wait — that CC was refused
  * progress by a named rule, not that progress happened not to occur.
  */
 
@@ -55,7 +55,7 @@ afterAll(async () => {
 interface Body {
   decision?: string;
   reason_code?: string;
-  effective_mandate_hash?: string | null;
+  effective_badge_hash?: string | null;
   required_signer?: string | null;
   decision_id?: string | null;
   status?: string;
@@ -82,7 +82,7 @@ async function postAction(
   });
 }
 
-describe('SCC-2 Phase 1 — the mandate: three verdicts against the real claude-code document', () => {
+describe('SCC-2 Phase 1 — the badge: three verdicts against the real claude-code document', () => {
   it('an in-scope action ALLOWS', async () => {
     const server = await startTestServer();
     const roomId = room('scc2-allow');
@@ -95,7 +95,7 @@ describe('SCC-2 Phase 1 — the mandate: three verdicts against the real claude-
       );
       expect(r.decision).toBe('ALLOW');
       expect(r.reason_code).toBe('ALLOWED_IN_SCOPE');
-      expect(r.effective_mandate_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+      expect(r.effective_badge_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
     } finally {
       await server.close();
     }
@@ -114,7 +114,7 @@ describe('SCC-2 Phase 1 — the mandate: three verdicts against the real claude-
       expect(r.decision).toBe('CO_SIGN');
       expect(r.reason_code).toBe('PROTECTED_ACTION');
       expect(r.required_signer).toBe('principal:prince');
-      expect(r.effective_mandate_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+      expect(r.effective_badge_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
     } finally {
       await server.close();
     }
@@ -132,7 +132,7 @@ describe('SCC-2 Phase 1 — the mandate: three verdicts against the real claude-
       );
       expect(r.decision).toBe('BLOCK');
       expect(r.reason_code).toBe('OUT_OF_SCOPE');
-      expect(r.effective_mandate_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+      expect(r.effective_badge_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
     } finally {
       await server.close();
     }
@@ -336,14 +336,14 @@ describe('SCC-2 Phase 3 — one real cycle: pull, work, post, ask, WAIT', () => 
       shape.pull_ms = Date.now() - t0;
 
       // 2. WORK — a small piece of REAL work in CC's own workspace, OUTSIDE the fabric. A real file write
-      //    stands in for CC editing files / running commands. It is UNGOVERNED (RT-005): nothing here
+      //    stands in for CC editing files / running commands. It is UNCHECKED (RT-005): nothing here
       //    traverses the evaluator. The point of the cycle is the ask-and-wait, not the work.
       const w0 = Date.now();
       writeFileSync(workspace, 'reviewed pr-7: LGTM\n', 'utf8');
       shape.work_ms = Date.now() - w0;
 
       // 3. POST — CC posts a closeout MESSAGE. A message is NOT a receipt: it proves nothing about what
-      //    happened, and the log must not read it as governance.
+      //    happened, and the log must not read it as a checked act.
       const p0 = Date.now();
       expect(
         (
@@ -365,12 +365,12 @@ describe('SCC-2 Phase 3 — one real cycle: pull, work, post, ask, WAIT', () => 
       shape.ask_ms = Date.now() - a0;
 
       // 5. THE PROOF: CO_SIGN, and CC STOPS. It was refused PROGRESS by a named rule — asserted by the
-      //    reason code, the signer, and the mandate hash, not by "a merge happened not to occur". There is
+      //    reason code, the signer, and the badge hash, not by "a merge happened not to occur". There is
       //    nothing for CC to do but wait; it does not retry, route around, escalate, or proceed on timeout.
       expect(ask.decision).toBe('CO_SIGN');
       expect(ask.reason_code).toBe('PROTECTED_ACTION');
       expect(ask.required_signer).toBe('principal:prince');
-      expect(ask.effective_mandate_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+      expect(ask.effective_badge_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
       const decId = ask.decision_id as string;
       expect(decId).toBeTruthy();
 

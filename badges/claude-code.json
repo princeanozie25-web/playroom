@@ -1,0 +1,18 @@
+{
+  "badge_id": "bdg_claude_code_bridge",
+  "principal": "principal:prince",
+  "member": "claude-code",
+  "scope": ["pr.open", "pr.review", "pr.comment", "pr.merge", "deploy"],
+  "protected_actions": ["pr.merge", "deploy"],
+  "co_sign": {
+    "actions": ["pr.merge", "deploy"],
+    "by": "principal"
+  },
+  "limits": {
+    "interrupts_per_day": 6
+  },
+  "counterparties": "roster_only",
+  "policy_version": "playroom-policy/1.0",
+  "expires": "2027-06-30T00:00:00Z",
+  "sig": "ed25519:KkCDd/NFFZXmrndRrH5pF4Z+X1aoo5f1os05yxs2jn+Ly9sleZLWxvHA2tULwDHlDVf4ATmKrpBukN9Dse83CA=="
+}

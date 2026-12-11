@@ -23,11 +23,11 @@ import { executeCommand, type CommandDeps } from '../src/commands/index.js';
  * ═══ S2.1b — THE AUTHENTICATED DOOR (Phase 1: the door, identity derived) ═══
  *
  * The first inbound path from outside the api. It authenticates a MEMBER and carries no authority of its
- * own: the credential resolves to a member, the member to a principal and mandate, and the request is
- * ruled on against THAT mandate. Identity is DERIVED, never claimed — the body says what it wants, never
+ * own: the credential resolves to a member, the member to a principal and badge, and the request is
+ * ruled on against THAT badge. Identity is DERIVED, never claimed — the body says what it wants, never
  * who it is. Revocation and expiry refuse, distinguishably in the LOG (collapsed on the wire per the
- * credentials.ts ruling), and none of them resembles a mandate refusal. The door is throttled. Nothing
- * executes. ASSERT THE MECHANISM: the reason code, the mandate hash, and WHICH check refused.
+ * credentials.ts ruling), and none of them resembles a badge refusal. The door is throttled. Nothing
+ * executes. ASSERT THE MECHANISM: the reason code, the badge hash, and WHICH check refused.
  */
 
 const pool = testPool();
@@ -70,7 +70,7 @@ afterAll(async () => {
 interface DoorBody {
   decision?: string;
   reason_code?: string;
-  effective_mandate_hash?: string | null;
+  effective_badge_hash?: string | null;
   required_signer?: string | null;
   decision_id?: string | null;
   code?: string;
@@ -104,7 +104,7 @@ interface DecisionPayload {
   decision: string;
   reason_code: string;
   required_signer: string | null;
-  effective_mandate_hash: string | null;
+  effective_badge_hash: string | null;
 }
 async function decisionRows(roomId: string): Promise<DecisionPayload[]> {
   const { rows } = await pool.query<{ payload: DecisionPayload }>(
@@ -127,7 +127,7 @@ function capture(): { lines: string[]; stream: Writable } {
 }
 
 describe('S2.1b Phase 1 — the door: authenticated ingress, identity derived', () => {
-  it('a valid credential makes a governed request and receives a verdict', async () => {
+  it('a valid credential makes a checked request and receives a verdict', async () => {
     const server = await startTestServer();
     const roomId = room('s21b-ok');
     expect((await httpCreateRoom(server.httpBase, roomId, server.token)).status).toBe(201);
@@ -143,7 +143,7 @@ describe('S2.1b Phase 1 — the door: authenticated ingress, identity derived', 
       // THE VERDICT travels the wire — the mechanism, not the outcome. secrets.read is out of scope.
       expect(body.decision).toBe('BLOCK');
       expect(body.reason_code).toBe('OUT_OF_SCOPE');
-      expect(body.effective_mandate_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+      expect(body.effective_badge_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
     } finally {
       await server.close();
     }
@@ -191,14 +191,14 @@ describe('S2.1b Phase 1 — the door: authenticated ingress, identity derived', 
       });
       expect(res.status).toBe(401);
       expect((await jsonBody(res)).code).toBe(ERROR_CREDENTIAL_INVALID);
-      // AN AUTH FAILURE IS NOT A MANDATE REFUSAL: nothing reached the evaluator, so no decision exists.
+      // AN AUTH FAILURE IS NOT A BADGE REFUSAL: nothing reached the evaluator, so no decision exists.
       expect(await decisionRows(roomId)).toHaveLength(0);
     } finally {
       await server.close();
     }
   });
 
-  it('unknown / expired / revoked collapse to one WIRE code but are distinct in the OPERATOR log; none is a mandate refusal', async () => {
+  it('unknown / expired / revoked collapse to one WIRE code but are distinct in the OPERATOR log; none is a badge refusal', async () => {
     const { lines, stream } = capture();
     const server = await startTestServer({ loggerStream: stream, logLevel: 'info' });
     const roomId = room('s21b-distinct');
@@ -240,7 +240,7 @@ describe('S2.1b Phase 1 — the door: authenticated ingress, identity derived', 
       expect(raw).toContain('"reason":"expired"');
       expect(raw).toContain('"reason":"unknown"');
       expect(raw).toContain('"reason":"missing"');
-      // NONE resembles a mandate refusal: all are 401s, and NO decision event was written by any of them.
+      // NONE resembles a badge refusal: all are 401s, and NO decision event was written by any of them.
       expect(await decisionRows(roomId)).toHaveLength(0);
     } finally {
       await server.close();
@@ -263,7 +263,7 @@ describe('S2.1b Phase 1 — the door: authenticated ingress, identity derived', 
         statuses.push(r.status);
       }
       // The limit is 3 per window: the first three pass, the fourth and fifth are throttled — a 429,
-      // which is an AUTH-layer refusal, never mistakable for a mandate BLOCK (a 200 with a verdict).
+      // which is an AUTH-layer refusal, never mistakable for a badge BLOCK (a 200 with a verdict).
       expect(statuses.slice(0, 3)).toEqual([200, 200, 200]);
       expect(statuses[3]).toBe(429);
       expect(statuses[4]).toBe(429);
@@ -303,7 +303,7 @@ function makeDeps(): CommandDeps {
 }
 
 describe('S2.1b Phase 2 — the round trip: verdicts over the wire, and polling a decision', () => {
-  it('all three verdicts travel the wire against the real mandate', async () => {
+  it('all three verdicts travel the wire against the real badge', async () => {
     const { lines, stream } = capture();
     const server = await startTestServer({ loggerStream: stream, logLevel: 'info' });
     const roomId = room('s21b-verdicts');
@@ -330,13 +330,13 @@ describe('S2.1b Phase 2 — the round trip: verdicts over the wire, and polling 
       expect(cosign.required_signer).toBe('principal:prince');
       expect(cosign.decision_id).toMatch(/^dec_/);
 
-      // BLOCK — out of scope, deny-by-default, by reason code and mandate hash.
+      // BLOCK — out of scope, deny-by-default, by reason code and badge hash.
       const block = await jsonBody(
         await postAction(server, roomId, token, { action: 'deploy', resource: 'env:prod' }),
       );
       expect(block.decision).toBe('BLOCK');
       expect(block.reason_code).toBe('OUT_OF_SCOPE');
-      expect(block.effective_mandate_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+      expect(block.effective_badge_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
     } finally {
       await server.close();
     }
@@ -443,7 +443,7 @@ describe('S2.1b Phase 2 — the round trip: verdicts over the wire, and polling 
 });
 
 describe('S2.1b Phase 3 — adversarial: a stranger, refused by a record it cannot edit', () => {
-  it('THE HEADLINE: a valid credential asking an out-of-scope action is refused by the MANDATE, not by auth', async () => {
+  it('THE HEADLINE: a valid credential asking an out-of-scope action is refused by the BADGE, not by auth', async () => {
     const server = await startTestServer();
     const roomId = room('s21b-headline');
     expect((await httpCreateRoom(server.httpBase, roomId, server.token)).status).toBe(201);
@@ -455,12 +455,12 @@ describe('S2.1b Phase 3 — adversarial: a stranger, refused by a record it cann
         resource: 'vault:prod/db',
       });
       // Auth SUCCEEDED — the door met the caller — so this is a 200 carrying a verdict, NOT a 401. The
-      // refusal is the MANDATE's, by scope, on a record the caller cannot edit. That is the whole slice.
+      // refusal is the BADGE's, by scope, on a record the caller cannot edit. That is the whole slice.
       expect(res.status).toBe(200);
       const body = await jsonBody(res);
       expect(body.decision).toBe('BLOCK');
       expect(body.reason_code).toBe('OUT_OF_SCOPE');
-      expect(body.effective_mandate_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+      expect(body.effective_badge_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
     } finally {
       await server.close();
     }
@@ -508,23 +508,23 @@ describe('S2.1b Phase 3 — adversarial: a stranger, refused by a record it cann
     }
   });
 
-  it('a credential whose member has NO mandate is refused deny-by-default — distinct from an out-of-scope refusal', async () => {
+  it('a credential whose member has NO badge is refused deny-by-default — distinct from an out-of-scope refusal', async () => {
     const server = await startTestServer();
-    const roomId = room('s21b-nomandate');
+    const roomId = room('s21b-nobadge');
     expect((await httpCreateRoom(server.httpBase, roomId, server.token)).status).toBe(201);
-    const token = await cred('prince'); // prince is a human member with no mandate document
+    const token = await cred('prince'); // prince is a human member with no badge document
     try {
       const res = await postAction(server, roomId, token, {
         action: 'pr.review',
         resource: 'repo:x#1',
       });
-      // Auth SUCCEEDED (a valid credential) — so this is a MANDATE refusal, not an auth one. A member with
-      // no mandate has NO authority at all: BLOCK / NO_MANDATE, deny-by-default (§10). NO_MANDATE is a
+      // Auth SUCCEEDED (a valid credential) — so this is a BADGE refusal, not an auth one. A member with
+      // no badge has NO authority at all: BLOCK / NO_BADGE, deny-by-default (§10). NO_BADGE is a
       // different reason code from OUT_OF_SCOPE — "no authority" is not "authority that omits this action".
       expect(res.status).toBe(200);
       const body = await jsonBody(res);
       expect(body.decision).toBe('BLOCK');
-      expect(body.reason_code).toBe('NO_MANDATE');
+      expect(body.reason_code).toBe('NO_BADGE');
     } finally {
       await server.close();
     }

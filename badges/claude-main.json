@@ -1,0 +1,19 @@
+{
+  "badge_id": "bdg_claude_main_review",
+  "principal": "principal:prince",
+  "member": "claude-main",
+  "scope": ["pr.review", "pr.comment", "pr.merge", "summon.initiate"],
+  "protected_actions": ["pr.merge", "deploy"],
+  "co_sign": {
+    "actions": ["pr.merge", "deploy"],
+    "by": "principal"
+  },
+  "limits": {
+    "interrupts_per_day": 6,
+    "postage_per_day": 200
+  },
+  "counterparties": "roster_only",
+  "policy_version": "playroom-policy/1.0",
+  "expires": "2027-06-30T00:00:00Z",
+  "sig": "ed25519:RaGICYaJv7joHkEJy61qmEJdPnypsEX2Itt1Zbc6WCYfH/h2sBaQ+jYSY7QhZkMycbtsmp59lAyXzzdGZ/lIBQ=="
+}

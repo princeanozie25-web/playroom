@@ -79,7 +79,7 @@ INSERT INTO principals (id, display_name, ordinal, guest) VALUES
 ON CONFLICT (id) DO UPDATE SET guest = true;
 
 -- The agents. Their ids are adapter ids (`members_agent_has_adapter`, and `isAgentActor` resolves
--- an actor against the adapter registry), so each has an entry in adapters.yaml and a mandate file
+-- an actor against the adapter registry), so each has an entry in adapters.yaml and a badge file
 -- of its own. Short names, because they are spoken aloud in a room and typed on a phone.
 INSERT INTO members (id, kind, display_name, principal_id, adapter_id) VALUES
   ('ada', 'agent', 'Ada', 'principal:guest-a', 'ada'),

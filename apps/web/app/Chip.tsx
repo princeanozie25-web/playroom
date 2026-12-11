@@ -15,7 +15,7 @@ import { pr, type HookName } from './hooks';
 // on top, exactly as the hand-rolled markup did.
 //
 // MOTION (SHELL-B3): `layout` only. A chip changes SIZE in place when an event commits — a handoff
-// adds the mandate span, a pause adds its reason, a downgrade removes the button — and easing that
+// adds the badge span, a pause adds its reason, a downgrade removes the button — and easing that
 // reflow is the one job CSS cannot do (auto-size has no transition). Entering the transcript is the
 // CSS rise-in's job (SHELL-B2); a chip never exits (the log is append-only), so there is no exit.
 // The animatable surface is POSITION AND SIZE ONLY — never opacity on state, never a colour — so a
@@ -47,7 +47,7 @@ export function Chip({
   variant?: ChipVariant;
   /** A caller's own decoration class layered onto the container: `interrupt-chip` / `handoff-row` / … */
   modifier?: string;
-  /** The stable selector hook this row answers to — passed as `HOOK.x`, so the contract test still sees it. */
+  /** The stable selector hook this row answers to — passed as `HOOK.x`, so the hook test still sees it. */
   hook: HookName;
   /** The uppercase label that opens the row. */
   kicker: ReactNode;

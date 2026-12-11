@@ -239,11 +239,11 @@ describe('the control asks, and its off deletes', () => {
     // decision or a spend figure that is no longer true.
     expect(sw).not.toContain("addEventListener('fetch'");
     expect(sw).not.toContain('caches');
-    // The payload contract, at the only place that parses it.
+    // The payload format, at the only place that parses it.
     expect(sw).toContain('payload.room');
     expect(sw).toContain('payload.urgency');
     expect(sw).toContain('payload.at');
-    for (const forbidden of ['summary', 'body_text', 'briefing', 'mandate', 'message']) {
+    for (const forbidden of ['summary', 'body_text', 'briefing', 'badge', 'message']) {
       expect(sw, `the worker reads "${forbidden}" out of a payload`).not.toContain(
         `payload.${forbidden}`,
       );

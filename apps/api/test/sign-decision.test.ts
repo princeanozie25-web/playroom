@@ -16,7 +16,7 @@ import { RoomBus } from '../src/bus.js';
 import { admitMember, appendDecision, createRoom, type DecisionPayload } from '../src/events.js';
 import { executeCommand, type CommandDeps } from '../src/commands/index.js';
 import { requestActionCommand } from '../src/commands/requestAction.js';
-import { mandateFor } from '../src/mandates.js';
+import { badgeFor } from '../src/badges.js';
 
 /**
  * ═══ S2.2 — THE SIGNING ACT: ONLY THE RIGHT HUMAN COMPLETES A CO-SIGNATURE ═══
@@ -68,24 +68,24 @@ afterEach(async () => {
   rooms.length = 0;
 });
 
-// The real hash of claude-main's current mandate — a fresh CO_SIGN carries this, so the stale check
+// The real hash of claude-main's current badge — a fresh CO_SIGN carries this, so the stale check
 // passes on the happy path and a bogus hash trips it.
 const currentClaudeHash = (): string => {
-  const m = mandateFor('claude-main');
-  if (!m) throw new Error('claude-main mandate not loaded');
+  const m = badgeFor('claude-main');
+  if (!m) throw new Error('claude-main badge not loaded');
   return m.hash;
 };
 
-/** A screening + egress roll-up a governed cycle would have attached (ADR-019). */
+/** A screening + egress roll-up a checked cycle would have attached (ADR-019). */
 const SAMPLE_INSPECTIONS = {
   inbound: { risk: 'elevated' as const, signals: ['instruction_override'], findings: 2 },
   egress: { risk: 'critical' as const, labels: ['canary token'], findings: 1 },
 };
 
-/** A pr.merge CO_SIGN decision under claude-main's mandate, signer = principal:prince. */
+/** A pr.merge CO_SIGN decision under claude-main's badge, signer = principal:prince. */
 function coSign(
   decisionId: string,
-  opts?: { mandateHash?: string; decision?: string; inspections?: DecisionPayload['inspections'] },
+  opts?: { badgeHash?: string; decision?: string; inspections?: DecisionPayload['inspections'] },
 ): DecisionPayload {
   return {
     decision_id: decisionId,
@@ -99,7 +99,7 @@ function coSign(
     decision: opts?.decision ?? 'CO_SIGN',
     reason_code: 'PROTECTED_ACTION',
     required_signer: 'principal:prince',
-    effective_mandate_hash: opts?.mandateHash ?? currentClaudeHash(),
+    effective_badge_hash: opts?.badgeHash ?? currentClaudeHash(),
     policy_version: 'playroom-policy/1.0',
     inspections: opts?.inspections,
   };
@@ -108,7 +108,7 @@ function coSign(
 async function newRoomWithDecision(
   prefix: string,
   decisionId: string,
-  opts?: { mandateHash?: string; decision?: string; inspections?: DecisionPayload['inspections'] },
+  opts?: { badgeHash?: string; decision?: string; inspections?: DecisionPayload['inspections'] },
 ): Promise<string> {
   const roomId = uniqueRoomId(prefix);
   rooms.push(roomId);
@@ -136,7 +136,7 @@ async function sign(
   );
 }
 
-/** A CO_SIGN decision holding an executable OUTBOUND WRITE (ADR-020), under claude-main's mandate. */
+/** A CO_SIGN decision holding an executable OUTBOUND WRITE (ADR-020), under claude-main's badge. */
 function writeDecision(
   decisionId: string,
   body: string,
@@ -227,7 +227,7 @@ describe('the right human signs', () => {
   });
 
   it('ADR-019: carries the decision’s inspections forward onto the resolution', async () => {
-    // A governed cycle attached screening + egress summaries to the decision. Signing must copy them to the
+    // A checked cycle attached screening + egress summaries to the decision. Signing must copy them to the
     // resolution, so the detached receipt (built from the resolution) exposes what was inspected.
     const roomId = await newRoomWithDecision('sign-inspect', 'dec_inspect_1', {
       inspections: SAMPLE_INSPECTIONS,
@@ -331,14 +331,14 @@ describe('the right human signs', () => {
   });
 
   it('ADR-020 end-to-end: a write attached via requestActionCommand fires the executor on approval', async () => {
-    // The full governed-write chain through the command layer: requestAction holds the write on the decision
+    // The full checked-write chain through the command layer: requestAction holds the write on the decision
     // (in-process), a human APPROVES, and the executor performs exactly it through the mock. (Grokbot supplies
     // 'x.reply'; here the medium is the claude-main action that CO_SIGNs, which is what exercises the path.)
     const roomId = uniqueRoomId('ra-write-e2e');
     rooms.push(roomId);
     await createRoom(pool, roomId, roomId, 'prince');
     await admitMember(pool, roomId, 'claude-main');
-    const body = 'the governed, co-signed reply';
+    const body = 'the checked, co-signed reply';
     const res = await requestActionCommand(
       deps,
       { actorId: 'claude-main', mode: 'hosted' },
@@ -399,9 +399,9 @@ describe('a wrong human is refused, and named the right one', () => {
 });
 
 describe('the stale check', () => {
-  it('refuses when the mandate hash no longer matches the subject’s current mandate', async () => {
+  it('refuses when the badge hash no longer matches the subject’s current badge', async () => {
     const roomId = await newRoomWithDecision('sign-stale', 'dec_stale_1', {
-      mandateHash: 'sha256:a-mandate-that-was-since-changed',
+      badgeHash: 'sha256:a-badge-that-was-since-changed',
     });
     const result = await sign(roomId, 'prince', 'dec_stale_1', 'APPROVED');
     expect(result.ok).toBe(false);

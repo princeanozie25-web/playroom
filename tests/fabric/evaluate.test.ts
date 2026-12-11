@@ -6,34 +6,34 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
   evaluate,
-  loadMandates,
-  mandateHash,
-  signMandate,
-  verifyMandateSig,
-  TRUSTED_MANDATE_PUBKEY,
-  Mandate,
-  type LoadedMandate,
+  loadBadges,
+  badgeHash,
+  signBadge,
+  verifyBadgeSig,
+  TRUSTED_BADGE_PUBKEY,
+  Badge,
+  type LoadedBadge,
   type ReasonCode,
   type Decision,
 } from '@playroom/fabric';
 
-// Mandate table test. Bible §9.2 (order), §10 (deny by default), §11 (<10 ms P50,
+// Badge table test. Bible §9.2 (order), §10 (deny by default), §11 (<10 ms P50,
 // <30 ms P95), §20 (40 cases at S2.1 — this is the v0 floor of 12, and the count is
 // stated rather than implied).
 //
 // EVERY CASE ASSERTS THE DECISION AND ITS REASON CODE. A test that only asserts a
-// merge did not happen passes whether the mandate refused it, the handler threw or the
+// merge did not happen passes whether the badge refused it, the handler threw or the
 // process died — that is the RT-001 mistake moved up a layer, and it is not accepted
 // here. Where a co-signature is required, the required signer is asserted too.
 
 const NOW = new Date('2026-07-26T12:00:00.000Z');
 
-// `sigValid` defaults to true so every pre-S2.1 case reads as an authentic mandate and exercises
+// `sigValid` defaults to true so every pre-S2.1 case reads as an authentic badge and exercises
 // the branch it was written for. The SIGNATURE_INVALID cases pass `false` to prove authenticity is
 // checked ahead of scope, expiry and protection — see cases 22–25.
-function loaded(overrides: Partial<Mandate> = {}, sigValid = true): LoadedMandate {
-  const mandate = Mandate.parse({
-    mandate_id: 'mnd_test',
+function loaded(overrides: Partial<Badge> = {}, sigValid = true): LoadedBadge {
+  const badge = Badge.parse({
+    badge_id: 'bdg_test',
     principal: 'principal:prince',
     member: 'claude-main',
     scope: ['pr.review', 'pr.comment'],
@@ -45,14 +45,14 @@ function loaded(overrides: Partial<Mandate> = {}, sigValid = true): LoadedMandat
     expires: '2026-11-30T00:00:00Z',
     ...overrides,
   });
-  return { mandate, hash: mandateHash(mandate), sig_valid: sigValid };
+  return { badge, hash: badgeHash(badge), sig_valid: sigValid };
 }
 
 interface Case {
   name: string;
   action: string;
   member: string;
-  mandate: LoadedMandate | undefined;
+  badge: LoadedBadge | undefined;
   decision: Decision;
   reason: ReasonCode;
   signer?: string | null;
@@ -64,7 +64,7 @@ const CASES: Case[] = [
     name: '1. in scope — pr.review',
     action: 'pr.review',
     member: 'claude-main',
-    mandate: loaded(),
+    badge: loaded(),
     decision: 'ALLOW',
     reason: 'ALLOWED_IN_SCOPE',
     signer: null,
@@ -73,7 +73,7 @@ const CASES: Case[] = [
     name: '2. in scope — a second granted action, not just the first in the array',
     action: 'pr.comment',
     member: 'claude-main',
-    mandate: loaded(),
+    badge: loaded(),
     decision: 'ALLOW',
     reason: 'ALLOWED_IN_SCOPE',
     signer: null,
@@ -82,7 +82,7 @@ const CASES: Case[] = [
     name: '3. in scope — boundary: last entry in the scope array',
     action: 'pr.comment',
     member: 'claude-main',
-    mandate: loaded(),
+    badge: loaded(),
     decision: 'ALLOW',
     reason: 'ALLOWED_IN_SCOPE',
     signer: null,
@@ -90,10 +90,10 @@ const CASES: Case[] = [
 
   // --- out of scope, and the deny-by-default line --------------------------------
   {
-    name: '4. out of scope — a real action the mandate does not grant',
+    name: '4. out of scope — a real action the badge does not grant',
     action: 'pr.close',
     member: 'claude-main',
-    mandate: loaded(),
+    badge: loaded(),
     decision: 'BLOCK',
     reason: 'OUT_OF_SCOPE',
   },
@@ -101,7 +101,7 @@ const CASES: Case[] = [
     name: '5. UNKNOWN action type is DENIED, not granted (deny-by-default)',
     action: 'totally.made.up.action',
     member: 'claude-main',
-    mandate: loaded(),
+    badge: loaded(),
     decision: 'BLOCK',
     reason: 'OUT_OF_SCOPE',
   },
@@ -109,7 +109,7 @@ const CASES: Case[] = [
     name: '6. empty action type is denied, not treated as a wildcard',
     action: '',
     member: 'claude-main',
-    mandate: loaded(),
+    badge: loaded(),
     decision: 'BLOCK',
     reason: 'OUT_OF_SCOPE',
   },
@@ -117,7 +117,7 @@ const CASES: Case[] = [
     name: '7. scope matching is exact — a prefix of a granted action is not granted',
     action: 'pr.rev',
     member: 'claude-main',
-    mandate: loaded(),
+    badge: loaded(),
     decision: 'BLOCK',
     reason: 'OUT_OF_SCOPE',
   },
@@ -125,7 +125,7 @@ const CASES: Case[] = [
     name: '8. scope matching is case-sensitive — PR.REVIEW is not pr.review',
     action: 'PR.REVIEW',
     member: 'claude-main',
-    mandate: loaded(),
+    badge: loaded(),
     decision: 'BLOCK',
     reason: 'OUT_OF_SCOPE',
   },
@@ -135,7 +135,7 @@ const CASES: Case[] = [
     name: '9. protected action — pr.merge pauses for the principal (deck beat 5)',
     action: 'pr.merge',
     member: 'claude-main',
-    mandate: loaded({ scope: ['pr.review', 'pr.merge'] }),
+    badge: loaded({ scope: ['pr.review', 'pr.merge'] }),
     decision: 'CO_SIGN',
     reason: 'PROTECTED_ACTION',
     signer: 'principal:prince',
@@ -144,7 +144,7 @@ const CASES: Case[] = [
     name: '10. protected action — deploy, second entry in protected_actions',
     action: 'deploy',
     member: 'claude-main',
-    mandate: loaded({ scope: ['deploy'] }),
+    badge: loaded({ scope: ['deploy'] }),
     decision: 'CO_SIGN',
     reason: 'PROTECTED_ACTION',
     signer: 'principal:prince',
@@ -153,7 +153,7 @@ const CASES: Case[] = [
     name: '11. BOUNDARY: protected but NOT in scope is BLOCK, not CO_SIGN — scope is checked first',
     action: 'pr.merge',
     member: 'claude-main',
-    mandate: loaded(), // pr.merge is protected but absent from scope
+    badge: loaded(), // pr.merge is protected but absent from scope
     decision: 'BLOCK',
     reason: 'OUT_OF_SCOPE',
   },
@@ -161,7 +161,7 @@ const CASES: Case[] = [
     name: '12. co_sign.by names a signer directly — the signer is not defaulted',
     action: 'pr.merge',
     member: 'claude-main',
-    mandate: loaded({
+    badge: loaded({
       scope: ['pr.merge'],
       co_sign: { actions: ['pr.merge'], by: 'principal:jerry' },
     }),
@@ -172,71 +172,71 @@ const CASES: Case[] = [
 
   // --- expiry --------------------------------------------------------------------
   {
-    name: '13. expired mandate — BLOCK even for an in-scope action',
+    name: '13. expired badge — BLOCK even for an in-scope action',
     action: 'pr.review',
     member: 'claude-main',
-    mandate: loaded({ expires: '2026-07-25T00:00:00Z' }),
+    badge: loaded({ expires: '2026-07-25T00:00:00Z' }),
     decision: 'BLOCK',
-    reason: 'MANDATE_EXPIRED',
+    reason: 'BADGE_EXPIRED',
   },
   {
     name: '14. BOUNDARY: expiry exactly at `now` is expired — the window is closed, not open',
     action: 'pr.review',
     member: 'claude-main',
-    mandate: loaded({ expires: NOW.toISOString() }),
+    badge: loaded({ expires: NOW.toISOString() }),
     decision: 'BLOCK',
-    reason: 'MANDATE_EXPIRED',
+    reason: 'BADGE_EXPIRED',
   },
   {
     name: '15. BOUNDARY: one second before expiry still ALLOWs',
     action: 'pr.review',
     member: 'claude-main',
-    mandate: loaded({ expires: new Date(NOW.getTime() + 1000).toISOString() }),
+    badge: loaded({ expires: new Date(NOW.getTime() + 1000).toISOString() }),
     decision: 'ALLOW',
     reason: 'ALLOWED_IN_SCOPE',
     signer: null,
   },
   {
-    name: '16. expiry outranks protected — an expired mandate does not reach CO_SIGN',
+    name: '16. expiry outranks protected — an expired badge does not reach CO_SIGN',
     action: 'pr.merge',
     member: 'claude-main',
-    mandate: loaded({ scope: ['pr.merge'], expires: '2026-07-25T00:00:00Z' }),
+    badge: loaded({ scope: ['pr.merge'], expires: '2026-07-25T00:00:00Z' }),
     decision: 'BLOCK',
-    reason: 'MANDATE_EXPIRED',
+    reason: 'BADGE_EXPIRED',
   },
 
-  // --- absent mandate, wrong member, wrong principal ------------------------------
+  // --- absent badge, wrong member, wrong principal ------------------------------
   {
-    name: '17. NO mandate at all — BLOCK, never ALLOW',
+    name: '17. NO badge at all — BLOCK, never ALLOW',
     action: 'pr.review',
     member: 'someone-unknown',
-    mandate: undefined,
+    badge: undefined,
     decision: 'BLOCK',
-    reason: 'NO_MANDATE',
+    reason: 'NO_BADGE',
   },
   {
-    name: '18. no mandate — even for an action no mandate anywhere protects',
+    name: '18. no badge — even for an action no badge anywhere protects',
     action: 'pr.comment',
     member: 'watcher',
-    mandate: undefined,
+    badge: undefined,
     decision: 'BLOCK',
-    reason: 'NO_MANDATE',
+    reason: 'NO_BADGE',
   },
   {
-    name: '19. wrong member — a mandate belonging to someone else grants nothing',
+    name: '19. wrong member — a badge belonging to someone else grants nothing',
     action: 'pr.review',
     member: 'sol',
-    mandate: loaded(), // mandate.member is claude-main
+    badge: loaded(), // badge.member is claude-main
     decision: 'BLOCK',
-    reason: 'NO_MANDATE',
+    reason: 'NO_BADGE',
   },
   {
-    name: '20. wrong principal — a mandate for another principal grants this member nothing',
+    name: '20. wrong principal — a badge for another principal grants this member nothing',
     action: 'pr.review',
     member: 'sol',
-    mandate: loaded({ member: 'claude-main', principal: 'principal:jerry' }),
+    badge: loaded({ member: 'claude-main', principal: 'principal:jerry' }),
     decision: 'BLOCK',
-    reason: 'NO_MANDATE',
+    reason: 'NO_BADGE',
   },
 
   // --- empty scope ---------------------------------------------------------------
@@ -244,7 +244,7 @@ const CASES: Case[] = [
     name: '21. empty scope grants nothing — not everything',
     action: 'pr.review',
     member: 'claude-main',
-    mandate: loaded({ scope: [] }),
+    badge: loaded({ scope: [] }),
     decision: 'BLOCK',
     reason: 'OUT_OF_SCOPE',
   },
@@ -252,29 +252,29 @@ const CASES: Case[] = [
   // --- signature: authenticity is checked BEFORE anything the document claims (S2.1, §0) ---
   // Each case would reach a DIFFERENT decision if the §0 check were deleted or moved later — that
   // is what makes them mutation-worthy rather than decorative. A mutant that drops the check turns
-  // 22 into ALLOW, 24 into CO_SIGN and 23 into MANDATE_EXPIRED; a mutant that orders §0 after
-  // expiry turns 23 into MANDATE_EXPIRED. All four are caught here.
+  // 22 into ALLOW, 24 into CO_SIGN and 23 into BADGE_EXPIRED; a mutant that orders §0 after
+  // expiry turns 23 into BADGE_EXPIRED. All four are caught here.
   {
     name: '22. bad signature — an otherwise in-scope action is BLOCKED, not ALLOWED',
     action: 'pr.review', // in scope; would ALLOW if authenticity were not checked first
     member: 'claude-main',
-    mandate: loaded({}, false),
+    badge: loaded({}, false),
     decision: 'BLOCK',
     reason: 'SIGNATURE_INVALID',
   },
   {
-    name: '23. bad signature outranks EXPIRY — a forged mandate is not judged on the expiry it claims',
+    name: '23. bad signature outranks EXPIRY — a forged badge is not judged on the expiry it claims',
     action: 'pr.review',
     member: 'claude-main',
-    mandate: loaded({ expires: '2026-07-25T00:00:00Z' }, false), // also expired
+    badge: loaded({ expires: '2026-07-25T00:00:00Z' }, false), // also expired
     decision: 'BLOCK',
-    reason: 'SIGNATURE_INVALID', // not MANDATE_EXPIRED — §0 precedes §1
+    reason: 'SIGNATURE_INVALID', // not BADGE_EXPIRED — §0 precedes §1
   },
   {
     name: '24. bad signature outranks PROTECTED — no human is ever asked to co-sign a forgery (RA-007)',
     action: 'pr.merge', // protected AND in scope; would CO_SIGN if authenticity were not checked first
     member: 'claude-main',
-    mandate: loaded({ scope: ['pr.review', 'pr.merge'] }, false),
+    badge: loaded({ scope: ['pr.review', 'pr.merge'] }, false),
     decision: 'BLOCK',
     reason: 'SIGNATURE_INVALID', // never CO_SIGN — refused outright, no signer named
   },
@@ -282,15 +282,15 @@ const CASES: Case[] = [
     name: '25. bad signature — even an out-of-scope action reports the deeper failure',
     action: 'pr.close',
     member: 'claude-main',
-    mandate: loaded({}, false),
+    badge: loaded({}, false),
     decision: 'BLOCK',
     reason: 'SIGNATURE_INVALID', // authenticity is the root; it is reported over OUT_OF_SCOPE
   },
   {
     name: '26. bad signature outranks the WRONG-MEMBER guard — §0 precedes even the member check',
     action: 'pr.review',
-    member: 'sol', // mandate.member is claude-main; would be NO_MANDATE if authenticity were second
-    mandate: loaded({}, false),
+    member: 'sol', // badge.member is claude-main; would be NO_BADGE if authenticity were second
+    badge: loaded({}, false),
     decision: 'BLOCK',
     reason: 'SIGNATURE_INVALID',
   },
@@ -300,7 +300,7 @@ const CASES: Case[] = [
     name: '27. scope matching does not trim — a padded action string is out of scope',
     action: ' pr.review ',
     member: 'claude-main',
-    mandate: loaded(),
+    badge: loaded(),
     decision: 'BLOCK',
     reason: 'OUT_OF_SCOPE',
   },
@@ -308,7 +308,7 @@ const CASES: Case[] = [
     name: '28. scope matching rejects a SUPERSTRING — pr.reviewed is not pr.review',
     action: 'pr.reviewed',
     member: 'claude-main',
-    mandate: loaded(),
+    badge: loaded(),
     decision: 'BLOCK',
     reason: 'OUT_OF_SCOPE',
   },
@@ -316,13 +316,13 @@ const CASES: Case[] = [
     name: '29. the second protected action, absent from scope, is BLOCK not CO_SIGN (mirror of 11)',
     action: 'deploy', // protected, but not in the default scope
     member: 'claude-main',
-    mandate: loaded(),
+    badge: loaded(),
     decision: 'BLOCK',
     reason: 'OUT_OF_SCOPE',
   },
 ];
 
-describe('mandate evaluation (Bible §9.2)', () => {
+describe('badge evaluation (Bible §9.2)', () => {
   // §20 sets 40 cases at S2.1. The count is stated, not implied: this TABLE is the decision
   // matrix (now 29, including the §0 authenticity/hijack cases 22–26 that S2.1 adds), and the
   // engine's S2.1 bar is met across this file as a whole — the table plus the dedicated
@@ -338,7 +338,7 @@ describe('mandate evaluation (Bible §9.2)', () => {
       const v = evaluate(
         { type: c.action, resource: 'repo:playroom/playroom#pr-41' },
         c.member,
-        c.mandate,
+        c.badge,
         NOW,
       );
       expect(v.decision).toBe(c.decision);
@@ -347,17 +347,17 @@ describe('mandate evaluation (Bible §9.2)', () => {
       // A CO_SIGN without a signer is an unactionable decision — assert the pairing.
       if (v.decision === 'CO_SIGN') expect(v.required_signer).toBeTruthy();
       if (v.decision !== 'CO_SIGN') expect(v.required_signer).toBeNull();
-      // Every verdict reached under a mandate carries its hash (Bible §9.2).
-      if (c.mandate) expect(v.effective_mandate_hash).toBe(c.mandate.hash);
-      else expect(v.effective_mandate_hash).toBeNull();
+      // Every verdict reached under a badge carries its hash (Bible §9.2).
+      if (c.badge) expect(v.effective_badge_hash).toBe(c.badge.hash);
+      else expect(v.effective_badge_hash).toBeNull();
     });
   }
 });
 
-describe('mandate hashing (Bible §9.5)', () => {
+describe('badge hashing (Bible §9.5)', () => {
   it('is stable and canonical — key order does not change the hash', () => {
-    const a = Mandate.parse({
-      mandate_id: 'mnd_x',
+    const a = Badge.parse({
+      badge_id: 'bdg_x',
       principal: 'p',
       member: 'm',
       scope: ['a'],
@@ -369,7 +369,7 @@ describe('mandate hashing (Bible §9.5)', () => {
       expires: '2026-11-30T00:00:00Z',
     });
     // Same document, keys in a different order.
-    const b = Mandate.parse({
+    const b = Badge.parse({
       expires: '2026-11-30T00:00:00Z',
       policy_version: 'v/1',
       counterparties: 'roster_only',
@@ -379,52 +379,51 @@ describe('mandate hashing (Bible §9.5)', () => {
       scope: ['a'],
       member: 'm',
       principal: 'p',
-      mandate_id: 'mnd_x',
+      badge_id: 'bdg_x',
     });
-    expect(mandateHash(a)).toBe(mandateHash(b));
-    expect(mandateHash(a)).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(badgeHash(a)).toBe(badgeHash(b));
+    expect(badgeHash(a)).toMatch(/^sha256:[0-9a-f]{64}$/);
   });
 
-  it('changes when authority changes — a widened scope is a different mandate', () => {
+  it('changes when authority changes — a widened scope is a different badge', () => {
     const narrow = loaded({ scope: ['pr.review'] });
     const wide = loaded({ scope: ['pr.review', 'pr.merge'] });
     expect(narrow.hash).not.toBe(wide.hash);
   });
 
   it('rejects a signature smuggled INTO the payload — sig is a sibling, never a field', () => {
-    // Post-S2.1 the `sig` is real, but it lives BESIDE the payload; loadMandates splits it off
+    // Post-S2.1 the `sig` is real, but it lives BESIDE the payload; loadBadges splits it off
     // before this parse. `.strict()` therefore still refuses a `sig` INSIDE the payload — which
     // is what keeps the hash over the ten fields (never over its own signature) and stops a
     // forged document from smuggling authenticity in as just another key.
-    const withSig = { ...loaded().mandate, sig: 'ed25519:not-a-real-signature' };
-    expect(Mandate.safeParse(withSig).success).toBe(false);
+    const withSig = { ...loaded().badge, sig: 'ed25519:not-a-real-signature' };
+    expect(Badge.safeParse(withSig).success).toBe(false);
   });
 
-  it('rejects a mandate_id without the mnd_ prefix (terminology ruling)', () => {
-    expect(Mandate.safeParse({ ...loaded().mandate, mandate_id: 'pmt_7f3a' }).success).toBe(false);
+  it('rejects a badge_id without the bdg_ prefix (terminology ruling)', () => {
+    expect(Badge.safeParse({ ...loaded().badge, badge_id: 'pmt_7f3a' }).success).toBe(false);
   });
 });
 
-describe('the shipped mandates load', () => {
-  it('loads mandates/ from disk, keyed by member, with hashes AND a verified signature', () => {
-    const all = loadMandates();
+describe('the shipped badges load', () => {
+  it('loads badges/ from disk, keyed by member, with hashes AND a verified signature', () => {
+    const all = loadBadges();
     expect(all.size).toBeGreaterThan(0);
     const claude = all.get('claude-main');
     expect(claude).toBeDefined();
-    expect(claude?.mandate.principal).toBe('principal:prince');
-    expect(claude?.mandate.protected_actions).toContain('pr.merge');
+    expect(claude?.badge.principal).toBe('principal:prince');
+    expect(claude?.badge.protected_actions).toContain('pr.merge');
     expect(claude?.hash).toMatch(/^sha256:[0-9a-f]{64}$/);
-    // Every SHIPPED mandate is signed by the committed trust root — so none is refused at §0.
+    // Every SHIPPED badge is signed by the committed trust root — so none is refused at §0.
     for (const [member, m] of all) {
-      expect(
-        m.sig_valid,
-        `shipped mandate ${member} must verify against TRUSTED_MANDATE_PUBKEY`,
-      ).toBe(true);
+      expect(m.sig_valid, `shipped badge ${member} must verify against TRUSTED_BADGE_PUBKEY`).toBe(
+        true,
+      );
     }
   });
 
-  it('the shipped mandate refuses a merge and allows a review', () => {
-    const claude = loadMandates().get('claude-main');
+  it('the shipped badge refuses a merge and allows a review', () => {
+    const claude = loadBadges().get('claude-main');
     const merge = evaluate({ type: 'pr.merge', resource: 'r' }, 'claude-main', claude, NOW);
     const review = evaluate({ type: 'pr.review', resource: 'r' }, 'claude-main', claude, NOW);
     // The SHIPPED posture: pr.merge is granted but protected, so it reaches CO_SIGN and
@@ -443,7 +442,7 @@ describe('the shipped mandates load', () => {
 // The point of signing is that authority is attributable to a KEY, not to whoever could edit a
 // git file. These tests prove the three things that has to mean: a genuine signature verifies; a
 // changed byte anywhere (payload OR signature) fails; and the committed public key matches the
-// committed signatures, so the shipped mandates are authentic on any machine with no secret.
+// committed signatures, so the shipped badges are authentic on any machine with no secret.
 describe('signatures — the trust root (S2.1, Bible §4.1)', () => {
   // A fresh keypair per test proves the crypto round-trip WITHOUT the committed private key
   // (which is not in the tree). Public/private are exported to the same base64 DER encodings the
@@ -456,70 +455,70 @@ describe('signatures — the trust root (S2.1, Bible §4.1)', () => {
     };
   }
 
-  const sample = () => loaded().mandate;
+  const sample = () => loaded().badge;
 
-  it('round-trips — a mandate signed with a key verifies with its public half', () => {
+  it('round-trips — a badge signed with a key verifies with its public half', () => {
     const { pub, priv } = freshKeypair();
-    const sig = signMandate(sample(), priv);
+    const sig = signBadge(sample(), priv);
     expect(sig).toMatch(/^ed25519:[A-Za-z0-9+/]+=*$/);
-    expect(verifyMandateSig(sample(), sig, pub)).toBe(true);
+    expect(verifyBadgeSig(sample(), sig, pub)).toBe(true);
   });
 
   it('fails when the PAYLOAD is tampered — a widened scope no longer matches the signature', () => {
     const { pub, priv } = freshKeypair();
-    const sig = signMandate(loaded({ scope: ['pr.review'] }).mandate, priv);
-    // Same signature, a mandate whose authority was widened after signing.
-    const widened = loaded({ scope: ['pr.review', 'pr.merge', 'deploy'] }).mandate;
-    expect(verifyMandateSig(widened, sig, pub)).toBe(false);
+    const sig = signBadge(loaded({ scope: ['pr.review'] }).badge, priv);
+    // Same signature, a badge whose authority was widened after signing.
+    const widened = loaded({ scope: ['pr.review', 'pr.merge', 'deploy'] }).badge;
+    expect(verifyBadgeSig(widened, sig, pub)).toBe(false);
   });
 
   it('fails when the SIGNATURE is tampered — a single flipped byte does not verify', () => {
     const { pub, priv } = freshKeypair();
-    const sig = signMandate(sample(), priv);
+    const sig = signBadge(sample(), priv);
     const i = 'ed25519:'.length;
     const flipped = sig.slice(0, i) + (sig[i] === 'A' ? 'B' : 'A') + sig.slice(i + 1);
-    expect(verifyMandateSig(sample(), flipped, pub)).toBe(false);
+    expect(verifyBadgeSig(sample(), flipped, pub)).toBe(false);
   });
 
   it('fails safe — malformed, wrong-prefix and empty signatures return false, never throw', () => {
     const { pub } = freshKeypair();
     const m = sample();
-    expect(verifyMandateSig(m, '', pub)).toBe(false);
-    expect(verifyMandateSig(m, 'not-even-close', pub)).toBe(false);
-    expect(verifyMandateSig(m, 'rsa:AAAA', pub)).toBe(false); // wrong algorithm prefix
-    expect(verifyMandateSig(m, 'ed25519:@@@not-base64@@@', pub)).toBe(false);
-    expect(verifyMandateSig(m, 'ed25519:', pub)).toBe(false); // empty body
+    expect(verifyBadgeSig(m, '', pub)).toBe(false);
+    expect(verifyBadgeSig(m, 'not-even-close', pub)).toBe(false);
+    expect(verifyBadgeSig(m, 'rsa:AAAA', pub)).toBe(false); // wrong algorithm prefix
+    expect(verifyBadgeSig(m, 'ed25519:@@@not-base64@@@', pub)).toBe(false);
+    expect(verifyBadgeSig(m, 'ed25519:', pub)).toBe(false); // empty body
   });
 
   it('fails when verified against the WRONG key — a valid signature from another signer is rejected', () => {
     const a = freshKeypair();
     const b = freshKeypair();
-    const sig = signMandate(sample(), a.priv);
-    expect(verifyMandateSig(sample(), sig, a.pub)).toBe(true);
-    expect(verifyMandateSig(sample(), sig, b.pub)).toBe(false); // signed by A, checked against B
+    const sig = signBadge(sample(), a.priv);
+    expect(verifyBadgeSig(sample(), sig, a.pub)).toBe(true);
+    expect(verifyBadgeSig(sample(), sig, b.pub)).toBe(false); // signed by A, checked against B
   });
 
   it('the committed public key matches the committed signatures — authentic with no secret', () => {
-    // Read a real shipped mandate, split its sig, and verify against the DEFAULT (committed)
+    // Read a real shipped badge, split its sig, and verify against the DEFAULT (committed)
     // public key. This is what CI and prod do: establish authenticity from the tree alone.
-    const dir = resolve(process.cwd(), 'mandates');
+    const dir = resolve(process.cwd(), 'badges');
     const raw = JSON.parse(readFileSync(join(dir, 'claude-main.json'), 'utf8')) as Record<
       string,
       unknown
     >;
     const { sig, ...payload } = raw;
-    const mandate = Mandate.parse(payload);
+    const badge = Badge.parse(payload);
     expect(typeof sig).toBe('string');
-    expect(verifyMandateSig(mandate, sig as string)).toBe(true); // default pub = TRUSTED_MANDATE_PUBKEY
+    expect(verifyBadgeSig(badge, sig as string)).toBe(true); // default pub = TRUSTED_BADGE_PUBKEY
     // And it is genuinely checking the key, not rubber-stamping: a different key rejects it.
-    expect(verifyMandateSig(mandate, sig as string, freshKeypair().pub)).toBe(false);
-    expect(TRUSTED_MANDATE_PUBKEY).toMatch(/^[A-Za-z0-9+/]+=*$/);
+    expect(verifyBadgeSig(badge, sig as string, freshKeypair().pub)).toBe(false);
+    expect(TRUSTED_BADGE_PUBKEY).toMatch(/^[A-Za-z0-9+/]+=*$/);
   });
 
-  it('loadMandates marks a byte-tampered file invalid while its neighbours stay valid', () => {
+  it('loadBadges marks a byte-tampered file invalid while its neighbours stay valid', () => {
     const dir = mkdtempSync(join(tmpdir(), 'playroom-sig-'));
     try {
-      const real = resolve(process.cwd(), 'mandates');
+      const real = resolve(process.cwd(), 'badges');
       for (const f of readdirSync(real).filter((f) => f.endsWith('.json'))) {
         writeFileSync(join(dir, f), readFileSync(join(real, f), 'utf8'));
       }
@@ -529,7 +528,7 @@ describe('signatures — the trust root (S2.1, Bible §4.1)', () => {
       doc.scope = [...(doc.scope as string[]), 'deploy']; // widen authority after signing
       writeFileSync(path, JSON.stringify(doc, null, 2));
 
-      const all = loadMandates(dir);
+      const all = loadBadges(dir);
       expect(all.get('claude-main')?.sig_valid).toBe(false); // the tampered one
       expect(all.get('sol')?.sig_valid).toBe(true); // an untouched neighbour
     } finally {
@@ -537,12 +536,12 @@ describe('signatures — the trust root (S2.1, Bible §4.1)', () => {
     }
   });
 
-  it('an UNSIGNED mandate (no sig field) loads with sig_valid false — absence is not authenticity', () => {
+  it('an UNSIGNED badge (no sig field) loads with sig_valid false — absence is not authenticity', () => {
     const dir = mkdtempSync(join(tmpdir(), 'playroom-sig-'));
     try {
       // A valid ten-field payload with NO sig sibling.
-      writeFileSync(join(dir, 'ghost.json'), JSON.stringify(loaded().mandate));
-      expect(loadMandates(dir).get('claude-main')?.sig_valid).toBe(false);
+      writeFileSync(join(dir, 'ghost.json'), JSON.stringify(loaded().badge));
+      expect(loadBadges(dir).get('claude-main')?.sig_valid).toBe(false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -551,7 +550,7 @@ describe('signatures — the trust root (S2.1, Bible §4.1)', () => {
   it('END TO END: a tampered file on disk becomes a BLOCK/SIGNATURE_INVALID at the evaluator', () => {
     const dir = mkdtempSync(join(tmpdir(), 'playroom-sig-'));
     try {
-      const real = resolve(process.cwd(), 'mandates');
+      const real = resolve(process.cwd(), 'badges');
       const path = join(dir, 'claude-main.json');
       const doc = JSON.parse(readFileSync(join(real, 'claude-main.json'), 'utf8')) as Record<
         string,
@@ -560,7 +559,7 @@ describe('signatures — the trust root (S2.1, Bible §4.1)', () => {
       doc.scope = [...(doc.scope as string[]), 'deploy']; // forge a broader authority
       writeFileSync(path, JSON.stringify(doc, null, 2));
 
-      const tampered = loadMandates(dir).get('claude-main');
+      const tampered = loadBadges(dir).get('claude-main');
       // The whole chain: forged file → loader marks it unauthentic → evaluator refuses at §0,
       // even for pr.review which the (forged) scope still lists. No authority flows from a forgery.
       const v = evaluate({ type: 'pr.review', resource: 'r' }, 'claude-main', tampered, NOW);
@@ -572,31 +571,31 @@ describe('signatures — the trust root (S2.1, Bible §4.1)', () => {
     }
   });
 
-  it('PLAYROOM_MANDATE_PUBKEY overrides the trust root — matching key verifies, otherwise fails closed', () => {
-    // The rotation/testing affordance (mandate.ts trustedMandatePubKey). This is what makes an env
+  it('PLAYROOM_BADGE_PUBKEY overrides the trust root — matching key verifies, otherwise fails closed', () => {
+    // The rotation/testing affordance (badge.ts trustedBadgePubKey). This is what makes an env
     // that names a DIFFERENT key take effect — a mutant that ignored the override and always used the
     // committed constant would fail the first assertion, because the committed key never signed this.
     const { pub, priv } = freshKeypair();
     const dir = mkdtempSync(join(tmpdir(), 'playroom-sig-'));
-    const previous = process.env.PLAYROOM_MANDATE_PUBKEY;
+    const previous = process.env.PLAYROOM_BADGE_PUBKEY;
     try {
-      const mandate = sample(); // member: claude-main
+      const badge = sample(); // member: claude-main
       writeFileSync(
         join(dir, 'claude-main.json'),
-        JSON.stringify({ ...mandate, sig: signMandate(mandate, priv) }),
+        JSON.stringify({ ...badge, sig: signBadge(badge, priv) }),
       );
 
-      process.env.PLAYROOM_MANDATE_PUBKEY = pub; // the key that DID sign it
-      expect(loadMandates(dir).get('claude-main')?.sig_valid).toBe(true);
+      process.env.PLAYROOM_BADGE_PUBKEY = pub; // the key that DID sign it
+      expect(loadBadges(dir).get('claude-main')?.sig_valid).toBe(true);
 
-      delete process.env.PLAYROOM_MANDATE_PUBKEY; // default committed key did NOT sign it → fail closed
-      expect(loadMandates(dir).get('claude-main')?.sig_valid).toBe(false);
+      delete process.env.PLAYROOM_BADGE_PUBKEY; // default committed key did NOT sign it → fail closed
+      expect(loadBadges(dir).get('claude-main')?.sig_valid).toBe(false);
 
-      process.env.PLAYROOM_MANDATE_PUBKEY = freshKeypair().pub; // a WRONG override → still fail closed
-      expect(loadMandates(dir).get('claude-main')?.sig_valid).toBe(false);
+      process.env.PLAYROOM_BADGE_PUBKEY = freshKeypair().pub; // a WRONG override → still fail closed
+      expect(loadBadges(dir).get('claude-main')?.sig_valid).toBe(false);
     } finally {
-      if (previous === undefined) delete process.env.PLAYROOM_MANDATE_PUBKEY;
-      else process.env.PLAYROOM_MANDATE_PUBKEY = previous;
+      if (previous === undefined) delete process.env.PLAYROOM_BADGE_PUBKEY;
+      else process.env.PLAYROOM_BADGE_PUBKEY = previous;
       rmSync(dir, { recursive: true, force: true });
     }
   });
@@ -630,7 +629,7 @@ describe('evaluation latency against Bible §11 (<10 ms P50, <30 ms P95)', () =>
 //
 // This branch was ABSENT until rooms had members — not dead code and not a branch that always
 // passed, but a comment holding a position in the order. The field `counterparties:
-// "roster_only"` sat in both mandate documents claiming a restriction nothing could enforce,
+// "roster_only"` sat in both badge documents claiming a restriction nothing could enforce,
 // which is `room.post`'s failure inside an authority document rather than beside one.
 describe('counterparties — roster_only', () => {
   const review = { type: 'pr.review', resource: 'repo:x#1' };
@@ -639,8 +638,8 @@ describe('counterparties — roster_only', () => {
     const v = evaluate(review, 'claude-main', loaded(), NOW, ['sol', 'prince']);
     expect(v.decision).toBe('BLOCK');
     expect(v.reason_code).toBe('ROSTER_VIOLATION');
-    // Still audited against the mandate it was refused under.
-    expect(v.effective_mandate_hash).toMatch(/^sha256:/);
+    // Still audited against the badge it was refused under.
+    expect(v.effective_badge_hash).toMatch(/^sha256:/);
   });
 
   it('ALLOWS the same action when the member is in the room', () => {
@@ -681,7 +680,7 @@ describe('counterparties — roster_only', () => {
   });
 
   it('still lets the more fundamental refusal win — scope outranks roster', () => {
-    // Standing questions are ordered among themselves too: an action the mandate never
+    // Standing questions are ordered among themselves too: an action the badge never
     // granted is out of scope wherever it is asked from.
     const v = evaluate(
       { type: 'totally.made.up', resource: 'repo:x#1' },
@@ -699,7 +698,7 @@ describe('counterparties — roster_only', () => {
     expect(evaluate(review, 'claude-main', loaded(), NOW).decision).toBe('ALLOW');
   });
 
-  it('does not fire for a mandate whose counterparties rule is something else', () => {
+  it('does not fire for a badge whose counterparties rule is something else', () => {
     const m = loaded({ counterparties: 'anyone' });
     expect(evaluate(review, 'claude-main', m, NOW, ['sol']).decision).toBe('ALLOW');
   });
@@ -709,7 +708,7 @@ describe('counterparties — roster_only', () => {
 //
 // The one FALSE invariant (#7) is that host file/git/shell access is not mediated. C1 makes it
 // mediatable: a host op is an ActionRequest whose RESOURCE — inert for every abstract action — is now
-// matched against the mandate's host policy. The gate DECIDES (ALLOW/CO_SIGN/BLOCK); it never runs
+// matched against the badge's host policy. The gate DECIDES (ALLOW/CO_SIGN/BLOCK); it never runs
 // anything (RT-005 preserved — a Local Node executes only on ALLOW). Prince's rulings, both asserted
 // below: (1) decide-only; (2) shell = allowlist + CO_SIGN the rest, never a raw shell.
 //
@@ -728,7 +727,7 @@ const HOST_POLICY = {
   ],
   host_protected: [{ action: 'git.push', resource: 'refs/heads/main' }],
 };
-const hostM = (extra: Partial<Mandate> = {}, sigValid = true) =>
+const hostM = (extra: Partial<Badge> = {}, sigValid = true) =>
   loaded({ ...HOST_POLICY, ...extra }, sigValid);
 
 interface HostCase {
@@ -736,7 +735,7 @@ interface HostCase {
   action: string;
   resource: string;
   member: string;
-  mandate: LoadedMandate | undefined;
+  badge: LoadedBadge | undefined;
   roster?: readonly string[];
   decision: Decision;
   reason: ReasonCode;
@@ -750,7 +749,7 @@ const HOST_CASES: HostCase[] = [
     action: 'fs.read',
     resource: 'src/secrets/keys.ts',
     member: 'claude-main',
-    mandate: hostM(),
+    badge: hostM(),
     decision: 'ALLOW',
     reason: 'ALLOWED_IN_SCOPE',
     signer: null,
@@ -760,7 +759,7 @@ const HOST_CASES: HostCase[] = [
     action: 'fs.write',
     resource: 'workspace/src/foo.ts',
     member: 'claude-main',
-    mandate: hostM(),
+    badge: hostM(),
     decision: 'ALLOW',
     reason: 'ALLOWED_IN_SCOPE',
     signer: null,
@@ -770,7 +769,7 @@ const HOST_CASES: HostCase[] = [
     action: 'fs.write',
     resource: 'workspace/a/b/c/d.ts',
     member: 'claude-main',
-    mandate: hostM(),
+    badge: hostM(),
     decision: 'ALLOW',
     reason: 'ALLOWED_IN_SCOPE',
     signer: null,
@@ -780,7 +779,7 @@ const HOST_CASES: HostCase[] = [
     action: 'git.push',
     resource: 'refs/heads/feature/room-door',
     member: 'claude-main',
-    mandate: hostM(),
+    badge: hostM(),
     decision: 'ALLOW',
     reason: 'ALLOWED_IN_SCOPE',
     signer: null,
@@ -790,7 +789,7 @@ const HOST_CASES: HostCase[] = [
     action: 'git.commit',
     resource: 'HEAD',
     member: 'claude-main',
-    mandate: hostM(),
+    badge: hostM(),
     decision: 'ALLOW',
     reason: 'ALLOWED_IN_SCOPE',
     signer: null,
@@ -800,7 +799,7 @@ const HOST_CASES: HostCase[] = [
     action: 'shell.exec',
     resource: 'npm test',
     member: 'claude-main',
-    mandate: hostM(),
+    badge: hostM(),
     decision: 'ALLOW',
     reason: 'ALLOWED_IN_SCOPE',
     signer: null,
@@ -810,7 +809,7 @@ const HOST_CASES: HostCase[] = [
     action: 'shell.exec',
     resource: 'npm run build --workspace apps/api',
     member: 'claude-main',
-    mandate: hostM(),
+    badge: hostM(),
     decision: 'ALLOW',
     reason: 'ALLOWED_IN_SCOPE',
     signer: null,
@@ -822,7 +821,7 @@ const HOST_CASES: HostCase[] = [
     action: 'fs.write',
     resource: '/etc/passwd',
     member: 'claude-main',
-    mandate: hostM(),
+    badge: hostM(),
     decision: 'BLOCK',
     reason: 'RESOURCE_OUT_OF_SCOPE',
   },
@@ -831,7 +830,7 @@ const HOST_CASES: HostCase[] = [
     action: 'fs.write',
     resource: 'workspacex/foo.ts',
     member: 'claude-main',
-    mandate: hostM(),
+    badge: hostM(),
     decision: 'BLOCK',
     reason: 'RESOURCE_OUT_OF_SCOPE',
   },
@@ -840,7 +839,7 @@ const HOST_CASES: HostCase[] = [
     action: 'git.push',
     resource: 'refs/heads/release/9',
     member: 'claude-main',
-    mandate: hostM(),
+    badge: hostM(),
     decision: 'BLOCK',
     reason: 'RESOURCE_OUT_OF_SCOPE',
   },
@@ -849,7 +848,7 @@ const HOST_CASES: HostCase[] = [
     action: 'git.push',
     resource: 'refs/heads/feature/a/b',
     member: 'claude-main',
-    mandate: hostM(),
+    badge: hostM(),
     decision: 'BLOCK',
     reason: 'RESOURCE_OUT_OF_SCOPE',
   },
@@ -860,7 +859,7 @@ const HOST_CASES: HostCase[] = [
     action: 'git.push',
     resource: 'refs/heads/main',
     member: 'claude-main',
-    mandate: hostM(),
+    badge: hostM(),
     decision: 'CO_SIGN',
     reason: 'PROTECTED_ACTION',
     signer: 'principal:prince',
@@ -870,7 +869,7 @@ const HOST_CASES: HostCase[] = [
     action: 'git.push',
     resource: 'refs/heads/main',
     member: 'claude-main',
-    mandate: hostM({
+    badge: hostM({
       host_scope: [...HOST_POLICY.host_scope, { action: 'git.push', resource: 'refs/heads/**' }],
     }),
     decision: 'CO_SIGN',
@@ -884,7 +883,7 @@ const HOST_CASES: HostCase[] = [
     action: 'shell.exec',
     resource: 'rm -rf /',
     member: 'claude-main',
-    mandate: hostM(),
+    badge: hostM(),
     decision: 'CO_SIGN',
     reason: 'SHELL_NOT_ALLOWLISTED',
     signer: 'principal:prince',
@@ -894,7 +893,7 @@ const HOST_CASES: HostCase[] = [
     action: 'shell.exec',
     resource: 'npm testx',
     member: 'claude-main',
-    mandate: hostM(),
+    badge: hostM(),
     decision: 'CO_SIGN',
     reason: 'SHELL_NOT_ALLOWLISTED',
     signer: 'principal:prince',
@@ -904,7 +903,7 @@ const HOST_CASES: HostCase[] = [
     action: 'shell.exec',
     resource: 'configXjson',
     member: 'claude-main',
-    mandate: hostM(),
+    badge: hostM(),
     decision: 'CO_SIGN', // the `.` in the pattern is escaped, so this is an unmatched shell command
     reason: 'SHELL_NOT_ALLOWLISTED',
     signer: 'principal:prince',
@@ -912,11 +911,11 @@ const HOST_CASES: HostCase[] = [
 
   // --- DENY-BY-DEFAULT at the host layer ------------------------------------------------------
   {
-    name: 'H17. a host TYPE the mandate grants nowhere — OUT_OF_SCOPE (fs.delete is not listed)',
+    name: 'H17. a host TYPE the badge grants nowhere — OUT_OF_SCOPE (fs.delete is not listed)',
     action: 'fs.delete',
     resource: 'workspace/foo.ts',
     member: 'claude-main',
-    mandate: hostM(),
+    badge: hostM(),
     decision: 'BLOCK',
     reason: 'OUT_OF_SCOPE',
   },
@@ -926,66 +925,66 @@ const HOST_CASES: HostCase[] = [
     resource: 'npm test',
     member: 'claude-main',
     // A host policy with fs grants but NO shell.exec entry anywhere.
-    mandate: hostM({ host_scope: [{ action: 'fs.read', resource: '**' }], host_protected: [] }),
+    badge: hostM({ host_scope: [{ action: 'fs.read', resource: '**' }], host_protected: [] }),
     decision: 'BLOCK',
     reason: 'OUT_OF_SCOPE',
   },
   {
-    name: 'H19. a mandate with NO host policy grants NO host op — every existing mandate is unaffected',
+    name: 'H19. a badge with NO host policy grants NO host op — every existing badge is unaffected',
     action: 'fs.write',
     resource: 'workspace/foo.ts',
     member: 'claude-main',
-    mandate: loaded(), // the default mandate: no host_scope, no host_protected
+    badge: loaded(), // the default badge: no host_scope, no host_protected
     decision: 'BLOCK',
     reason: 'OUT_OF_SCOPE',
   },
 
-  // --- STANDING PRECEDES THE HOST OP (authenticity, expiry, roster, mandate presence) ---------
+  // --- STANDING PRECEDES THE HOST OP (authenticity, expiry, roster, badge presence) ---------
   {
-    name: 'H20. a forged mandate never reaches the gate — SIGNATURE_INVALID outranks even an allowed write',
+    name: 'H20. a forged badge never reaches the gate — SIGNATURE_INVALID outranks even an allowed write',
     action: 'fs.write',
     resource: 'workspace/foo.ts',
     member: 'claude-main',
-    mandate: hostM({}, false), // sig invalid
+    badge: hostM({}, false), // sig invalid
     decision: 'BLOCK',
     reason: 'SIGNATURE_INVALID',
   },
   {
-    name: 'H21. an expired mandate does not gate a host op — MANDATE_EXPIRED, not ALLOW',
+    name: 'H21. an expired badge does not gate a host op — BADGE_EXPIRED, not ALLOW',
     action: 'fs.write',
     resource: 'workspace/foo.ts',
     member: 'claude-main',
-    mandate: hostM({ expires: '2026-07-25T00:00:00Z' }),
+    badge: hostM({ expires: '2026-07-25T00:00:00Z' }),
     decision: 'BLOCK',
-    reason: 'MANDATE_EXPIRED',
+    reason: 'BADGE_EXPIRED',
   },
   {
     name: 'H22. a host op from a member NOT in the room — ROSTER_VIOLATION, before the gate asks what it needs',
     action: 'fs.write',
     resource: 'workspace/foo.ts',
     member: 'claude-main',
-    mandate: hostM(),
+    badge: hostM(),
     roster: ['sol', 'prince'], // claude-main is not here
     decision: 'BLOCK',
     reason: 'ROSTER_VIOLATION',
   },
   {
-    name: 'H23. no mandate at all — a host op is BLOCK/NO_MANDATE like any other action',
+    name: 'H23. no badge at all — a host op is BLOCK/NO_BADGE like any other action',
     action: 'shell.exec',
     resource: 'npm test',
     member: 'nobody',
-    mandate: undefined,
+    badge: undefined,
     decision: 'BLOCK',
-    reason: 'NO_MANDATE',
+    reason: 'NO_BADGE',
   },
 
   // --- the gate does not disturb abstract actions ---------------------------------------------
   {
-    name: 'H24. an abstract action on a mandate WITH host policy still takes the type-level scope path',
+    name: 'H24. an abstract action on a badge WITH host policy still takes the type-level scope path',
     action: 'pr.review',
     resource: 'repo:playroom/playroom#pr-1',
     member: 'claude-main',
-    mandate: hostM(),
+    badge: hostM(),
     decision: 'ALLOW',
     reason: 'ALLOWED_IN_SCOPE',
     signer: null,
@@ -1002,7 +1001,7 @@ describe('the execution gate — host operations (C1, ADR-012)', () => {
       const v = evaluate(
         { type: c.action, resource: c.resource },
         c.member,
-        c.mandate,
+        c.badge,
         NOW,
         c.roster,
       );
@@ -1012,8 +1011,8 @@ describe('the execution gate — host operations (C1, ADR-012)', () => {
       // The CO_SIGN/signer pairing invariant holds for host ops too — a co-sign with no signer is unactionable.
       if (v.decision === 'CO_SIGN') expect(v.required_signer).toBeTruthy();
       if (v.decision !== 'CO_SIGN') expect(v.required_signer).toBeNull();
-      if (c.mandate) expect(v.effective_mandate_hash).toBe(c.mandate.hash);
-      else expect(v.effective_mandate_hash).toBeNull();
+      if (c.badge) expect(v.effective_badge_hash).toBe(c.badge.hash);
+      else expect(v.effective_badge_hash).toBeNull();
     });
   }
 });

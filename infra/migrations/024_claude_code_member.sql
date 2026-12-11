@@ -3,11 +3,11 @@
 -- `claude-code` is an agent member bound to `principal:prince`. What makes it different from every
 -- member before it is not this row — it is a member like any other here — but its adapter: it invokes
 -- a coding agent whose side effects are real, in a scratch workspace, OUTSIDE the fabric. Its
--- PARTICIPATION is governed (summoned, briefed, budgeted, depth-capped, attributed); its WORK is
--- bridged, not governed, until tool-call mapping lands. The disclosure lives in the red-team ledger
--- (RT-005's retirement) and in mandates/README.md; it cannot live in the strict mandate JSON.
+-- PARTICIPATION is checked (summoned, briefed, budgeted, depth-capped, attributed); its WORK is
+-- bridged, not checked, until tool-call mapping lands. The disclosure lives in the red-team ledger
+-- (RT-005's retirement) and in badges/README.md; it cannot live in the strict badge JSON.
 --
--- Its mandate (mandates/claude-code.json) grants NOTHING: scope []. It holds no summon.initiate, so it
+-- Its badge (badges/claude-code.json) grants NOTHING: scope []. It holds no summon.initiate, so it
 -- cannot summon anyone — in the loop, the briefing member summons IT. `adapter_id` names the adapters.yaml
 -- entry, which this commit adds DISABLED; the adapter implementation and its enabling are SCC-2, so
 -- nothing constructs or warms it yet. `display_name` is "Claude Code" so its summon tokens ("@claude code",

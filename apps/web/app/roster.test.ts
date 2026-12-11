@@ -4,15 +4,15 @@ import {
   discloseLimits,
   discloseList,
   expiryState,
-  mandateSummary,
+  badgeSummary,
   principalAccent,
   truncateHash,
-} from './mandate';
+} from './badge';
 
 // THE DERIVATIONS THAT PUT WORDS AND COLOUR ON SCREEN.
 //
-// M-3's rule is that what a viewer reads is a function of the mandate the evaluator checks,
-// never a hand-written caption. `mandateSummary` is now the thing standing between those two,
+// M-3's rule is that what a viewer reads is a function of the badge the evaluator checks,
+// never a hand-written caption. `badgeSummary` is now the thing standing between those two,
 // so it is the thing that has to be tested — a compact summary is exactly where a plausible
 // but wrong phrase would survive unnoticed.
 //
@@ -21,32 +21,32 @@ import {
 // that serves them, and asserting it in a unit test would mean either a live server or a
 // mock of one. It moved to apps/api/test/members.test.ts, against the real records.
 
-describe('mandateSummary — derived, never written', () => {
+describe('badgeSummary — derived, never written', () => {
   it('marks protected actions so "may ask" cannot read as "may do"', () => {
-    expect(mandateSummary(['pr.review', 'pr.comment', 'pr.merge'], ['pr.merge', 'deploy'])).toBe(
+    expect(badgeSummary(['pr.review', 'pr.comment', 'pr.merge'], ['pr.merge', 'deploy'])).toBe(
       'review + comment, merge (co-sign)',
     );
   });
 
   it('says "only" when nothing in scope is gated', () => {
-    expect(mandateSummary(['pr.review', 'pr.comment'], ['pr.merge', 'deploy'])).toBe(
+    expect(badgeSummary(['pr.review', 'pr.comment'], ['pr.merge', 'deploy'])).toBe(
       'review + comment only',
     );
   });
 
   it('handles a scope that is entirely protected', () => {
-    expect(mandateSummary(['pr.merge'], ['pr.merge'])).toBe('merge (co-sign)');
+    expect(badgeSummary(['pr.merge'], ['pr.merge'])).toBe('merge (co-sign)');
   });
 
-  it('returns NULL for no mandate — an absent mandate must never read as unrestricted', () => {
-    expect(mandateSummary(null, null)).toBeNull();
-    expect(mandateSummary([], ['pr.merge'])).toBeNull();
+  it('returns NULL for no badge — an absent badge must never read as unrestricted', () => {
+    expect(badgeSummary(null, null)).toBeNull();
+    expect(badgeSummary([], ['pr.merge'])).toBeNull();
   });
 
   it('only ever uses verbs that came from the scope', () => {
     // The guard against the summary acquiring vocabulary of its own. Every word except the
     // two grammar tokens must be traceable to a scope entry.
-    const summary = mandateSummary(['repo.clone', 'secret.read'], ['secret.read']) ?? '';
+    const summary = badgeSummary(['repo.clone', 'secret.read'], ['secret.read']) ?? '';
     for (const word of summary.split(/[^a-z]+/i).filter(Boolean)) {
       expect(['clone', 'read', 'co', 'sign', 'only']).toContain(word);
     }
@@ -55,7 +55,7 @@ describe('mandateSummary — derived, never written', () => {
   it('does not lose a granted action to brevity', () => {
     // Understating authority is a different lie from overstating it, and just as bad.
     const scope = ['pr.review', 'pr.comment', 'pr.merge'];
-    const summary = mandateSummary(scope, ['pr.merge']) ?? '';
+    const summary = badgeSummary(scope, ['pr.merge']) ?? '';
     for (const action of scope) expect(summary).toContain(action.split('.')[1]);
   });
 });
@@ -77,7 +77,7 @@ describe('principal accents', () => {
 
 describe('expiryState — expiry is a STATE, not a date (UI3-3)', () => {
   const now = new Date('2026-07-31T00:00:00Z');
-  it('null is undisclosed — a member with no mandate has no expiry to render', () => {
+  it('null is undisclosed — a member with no badge has no expiry to render', () => {
     expect(expiryState(null, now)).toEqual({ kind: 'undisclosed' });
   });
   it('a FUTURE instant is live', () => {
@@ -104,7 +104,7 @@ describe('expiryState — expiry is a STATE, not a date (UI3-3)', () => {
 });
 
 describe('discloseList / discloseLimits — undisclosed, empty and present stay three facts (UI3-3)', () => {
-  it('null is undisclosed (no mandate); [] is empty (a real "none"); values are present', () => {
+  it('null is undisclosed (no badge); [] is empty (a real "none"); values are present', () => {
     expect(discloseList(null)).toEqual({ kind: 'undisclosed' });
     expect(discloseList([])).toEqual({ kind: 'empty' });
     expect(discloseList(['pr.merge'])).toEqual({ kind: 'present', value: ['pr.merge'] });

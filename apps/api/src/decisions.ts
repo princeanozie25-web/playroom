@@ -60,7 +60,7 @@ export function isExpired(openedAtIso: string, now: Date, expiryMs: number): boo
  * A caller that raised a CO_SIGN learns its fate by POLLING (Playroom never calls a laptop back — no
  * webhook, no push, no socket held open to a caller; that property is what makes a connected member
  * safe, and a backoff hint does not trade it away). This is a NUMBER the caller may honour, carried in
- * the poll and the CO_SIGN response body — not a promise, not a contract, and never a connection this
+ * the poll and the CO_SIGN response body — not a promise, not a guarantee, and never a connection this
  * server opens.
  *
  * ── WHY 15 SECONDS, AND NOT TWO ──

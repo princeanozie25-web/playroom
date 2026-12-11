@@ -10,6 +10,7 @@ import {
   type FormEvent,
 } from 'react';
 import {
+  MESSAGE_MAX_CHARS,
   WS_CLOSE_ROOM_NOT_FOUND,
   type ClientSend,
   type DecisionEvent,
@@ -194,7 +195,7 @@ function buildItems(events: ServerEvent[], agentIds: Set<string>): Item[] {
         state: ev.payload.state,
         assignee: ev.payload.assignee,
         action: ev.payload.action,
-        mandate_hash: null,
+        badge_hash: null,
         handed_by: null,
       };
       tasks.set(ev.payload.task_id, view);
@@ -281,7 +282,7 @@ function buildItems(events: ServerEvent[], agentIds: Set<string>): Item[] {
         view.state = ev.payload.state;
         view.assignee = ev.payload.to_member;
         view.action = ev.payload.action;
-        view.mandate_hash = ev.payload.mandate_hash;
+        view.badge_hash = ev.payload.badge_hash;
         view.handed_by = ev.actor_id;
       }
       // The act, in the transcript, at the point it happened — visible whether or not the chip
@@ -295,7 +296,7 @@ function buildItems(events: ServerEvent[], agentIds: Set<string>): Item[] {
           from_member: ev.payload.from_member,
           to_member: ev.payload.to_member,
           action: ev.payload.action,
-          mandate_hash: ev.payload.mandate_hash,
+          badge_hash: ev.payload.badge_hash,
         },
       });
     } else if (ev.event_type === 'agent.turn.started') {
@@ -477,7 +478,7 @@ export function Room({
   // EVERY member, for resolving NAMES — humans included as of S1.3, so a byline and the decision
   // card show "Prince" rather than the raw id.
   const byId = useMemo(() => new Map(roster.map((m) => [m.id, m])), [roster]);
-  // The strip's chips are the AGENTS: they are the members with a mandate to show, and the
+  // The strip's chips are the AGENTS: they are the members with a badge to show, and the
   // human's chip is added below only once they have spoken. That composition is unchanged —
   // S1.3 widened who can be NAMED, not who is drawn in the header.
   const agents = useMemo(() => roster.filter((m) => m.kind === 'agent'), [roster]);
@@ -625,7 +626,7 @@ export function Room({
 
     // THE TICKET COMES FIRST, and it is fetched per attempt. A failed exchange is treated exactly
     // like a failed socket: back off and try again, because both mean "not connected yet" and a
-    // member watching the badge cannot tell them apart anyway.
+    // member watching the indicator cannot tell them apart anyway.
     void (async (): Promise<void> => {
       let ticket: string;
       try {
@@ -797,7 +798,7 @@ export function Room({
   return (
     <main className="room" {...pr(HOOK.room)}>
       {/* First focusable elements: a keyboard user reaches the conversation and the composer without
-          tabbing through the brand, nav, theme toggle and every agent chip's mandate disclosure first
+          tabbing through the brand, nav, theme toggle and every agent chip's badge disclosure first
           (the landing has a skip link; the room did not). */}
       <a className="room-skip-link" href="#room-transcript">
         Skip to messages
@@ -825,7 +826,7 @@ export function Room({
           </div>
           {/* `data-pr-state` carries the state as DATA. The harness read a `title`
               attribute here once and the attribute was removed by a redesign, matching
-              nothing — a hook is a contract, a class name is not (S06-N1). */}
+              nothing — a hook is a promise, a class name is not (S06-N1). */}
           <span className={`conn conn-${conn}`} {...pr(HOOK.conn)} data-pr-state={conn}>
             <span className="dot" />
             {conn}
@@ -1083,6 +1084,9 @@ export function Room({
             className="what"
             rows={1}
             placeholder="Message the room"
+            // The server refuses a longer message whole; stopping at the cap here means nobody
+            // writes one only to have it refused.
+            maxLength={MESSAGE_MAX_CHARS}
             aria-describedby="composer-hint"
             value={body}
             onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setBody(e.target.value)}

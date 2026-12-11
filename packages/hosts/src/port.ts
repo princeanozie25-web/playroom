@@ -37,7 +37,7 @@ export interface ActionVerdict {
   decision: 'ALLOW' | 'CO_SIGN' | 'BLOCK';
   reason_code: string;
   required_signer: string | null;
-  effective_mandate_hash: string | null;
+  effective_badge_hash: string | null;
   decision_id: string | null;
   poll_after_ms: number | null;
 }
@@ -82,8 +82,8 @@ export interface Receipt {
 
 /**
  * A refusal the port surfaces to a tool as an MCP error RESULT (isError), not a thrown 500. It carries a
- * stable code + a sentence — a room a caller may not see, a mandate refusal, a budget hit — so the model
- * on the other end reads a governed "no", not a stack trace.
+ * stable code + a sentence — a room a caller may not see, a badge refusal, a budget hit — so the model
+ * on the other end reads a checked "no", not a stack trace.
  */
 export class RoomMcpError extends Error {
   constructor(
@@ -98,7 +98,7 @@ export class RoomMcpError extends Error {
 /**
  * The command surface, bound to one authenticated member. Reads are scoped to that member; writes carry
  * their attribution from `memberId`, never from an argument. A method rejects with {@link RoomMcpError}
- * for a governed refusal; anything else it throws is an unexpected fault.
+ * for a checked refusal; anything else it throws is an unexpected fault.
  */
 export interface RoomMcpPort {
   /** The authenticated member this port acts as. Identity is DERIVED here, never claimed by a tool arg. */
@@ -115,7 +115,7 @@ export interface RoomMcpPort {
     body: string;
     clientMsgId?: string;
   }): Promise<PostMessageResult>;
-  /** Ask the fabric to rule on an action under the member's mandate. Nothing executes; the verdict returns. */
+  /** Ask the fabric to rule on an action under the member's badge. Nothing executes; the verdict returns. */
   requestAction(input: {
     roomId: string;
     action: string;

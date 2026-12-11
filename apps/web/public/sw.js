@@ -13,7 +13,7 @@
 // ── WHAT IT IS ALLOWED TO KNOW ───────────────────────────────────────────────────────
 //
 // The payload carries a room id, an urgency word and a timestamp. Nothing else — no interrupt body,
-// no briefing, no message text, no mandate content (S-PUSH's payload ruling). So the notification
+// no briefing, no message text, no badge content (S-PUSH's payload ruling). So the notification
 // says that something needs you, in which room, and when. WHAT it is lives in the room, behind the
 // tap, where the fabric can decide who may read it.
 

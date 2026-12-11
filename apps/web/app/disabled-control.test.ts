@@ -5,14 +5,14 @@ import { createElement } from 'react';
 import { DisabledControl } from './DisabledControl';
 
 // THE DISABLED CONTROL CARRIES ITS REASON — asserted at the two levels this repo can check without a
-// DOM (no jsdom, no testing-library — the same limit hooks.test.ts and mandate-no-write.test.ts state,
+// DOM (no jsdom, no testing-library — the same limit hooks.test.ts and badge-no-write.test.ts state,
 // and for the same dependency reason). The rendered `title` is proven by the SHELL-A render harness;
 // here the MECHANISM is proven: the reason is required BY CONSTRUCTION, and the two call sites supply
 // DIFFERENT reasons, each sourced from its own rule — not the same reason rendered three ways.
 
 const APP = resolve(import.meta.dirname);
 const primitive = readFileSync(resolve(APP, 'DisabledControl.tsx'), 'utf8');
-const mandate = readFileSync(resolve(APP, 'MandateSurface.tsx'), 'utf8');
+const badge = readFileSync(resolve(APP, 'BadgeSurface.tsx'), 'utf8');
 
 describe('DisabledControl — the reason is required by construction, not by validation', () => {
   it('does not typecheck without a reason (the type refuses the lie)', () => {
@@ -37,14 +37,12 @@ describe('DisabledControl — the reason is required by construction, not by val
   });
 });
 
-describe('the read-only mandate call site supplies its true reason', () => {
-  const mandateReason = /reason="([^"]+)"/.exec(mandate)?.[1] ?? null;
+describe('the read-only badge call site supplies its true reason', () => {
+  const badgeReason = /reason="([^"]+)"/.exec(badge)?.[1] ?? null;
 
-  it('the mandate switch is inert because the surface is read-only', () => {
-    expect(mandate, 'MandateSurface must construct a DisabledControl').toContain(
-      '<DisabledControl',
-    );
-    expect(mandateReason, 'a literal reason string was expected').not.toBeNull();
-    expect(mandateReason).toMatch(/read-only/i);
+  it('the badge switch is inert because the surface is read-only', () => {
+    expect(badge, 'BadgeSurface must construct a DisabledControl').toContain('<DisabledControl');
+    expect(badgeReason, 'a literal reason string was expected').not.toBeNull();
+    expect(badgeReason).toMatch(/read-only/i);
   });
 });

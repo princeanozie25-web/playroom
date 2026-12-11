@@ -51,7 +51,7 @@ export const DEFAULT_MOCK_POSTS: readonly XPost[] = [
   post({
     id: 'x4',
     author: { id: 'u_fan', handle: 'agent_watcher', displayName: 'Sol Watcher' },
-    text: 'loving the governed-agents idea from @playroom_ai — receipts on every action is the part grok is missing',
+    text: 'loving the badged-agents idea from @playroom_ai — receipts on every action is the part grok is missing',
     createdAt: '2026-08-19T10:00:00.000Z',
     conversationId: 'x4',
     inReplyToId: null,

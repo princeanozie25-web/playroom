@@ -1,4 +1,4 @@
-// §6 anti-lock-in seam: the provider-neutral agent contract. No provider name
+// §6 anti-lock-in seam: the provider-neutral agent interface. No provider name
 // appears in this file, ever. Adapters translate a provider's stream into these
 // chunks; the room and the rest of the API only ever see these shapes.
 
@@ -20,7 +20,7 @@ export type AgentTurnChunk =
    *
    * THE CHANNEL DOES NOT BYPASS THE FABRIC BECAUSE IT IS STRUCTURED. An action emitted here is
    * attributed to the emitting agent (the adapter running the turn — the gateway knows which), and
-   * it is evaluated against THAT agent's mandate. A structured emission is subject to every control a
+   * it is evaluated against THAT agent's badge. A structured emission is subject to every control a
    * free-text activation is, and one more: it is only as authorised as the agent that emitted it. The
    * carrier being typed makes it easier to route, never exempt from evaluation.
    */
@@ -33,9 +33,9 @@ export type AgentTurnChunk =
  * tool/function-calling wire format; the model's use of it arrives back as an `action` chunk.
  *
  * OFFERED, NEVER FORCED. Passing a tool lets the model emit the action; it does not make it. And a
- * tool is offered to a member's turn only when that member's mandate authorises the action — an agent
- * whose mandate does not grant a summon is not handed the summon tool, so the injection cannot even
- * form. The summon constructor re-checks the mandate regardless: offering is the near guard, the
+ * tool is offered to a member's turn only when that member's badge authorises the action — an agent
+ * whose badge does not grant a summon is not handed the summon tool, so the injection cannot even
+ * form. The summon constructor re-checks the badge regardless: offering is the near guard, the
  * evaluation at the choke point is the load-bearing one.
  */
 export interface AgentTool {
@@ -73,7 +73,7 @@ export interface AgentAdapter {
    *
    * OPTIONAL, deliberately. A warm-up is an optimisation and not an invariant, and a
    * required method here would make every stub and every future adapter implement a
-   * no-op to satisfy a contract that guarantees nothing. Callers use `adapter.warm?.()`
+   * no-op to satisfy an interface that guarantees nothing. Callers use `adapter.warm?.()`
    * and treat absence as "no warming available", never as an error.
    *
    * Idempotent and safe to call repeatedly — the capture harness calls it immediately

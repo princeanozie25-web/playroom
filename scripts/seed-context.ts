@@ -35,10 +35,10 @@ const SEED: Record<string, { kind: string; title: string; body: string; summary?
     title: 'What Jerry needs before trusting an agent decision',
     body: [
       'Sol reviews and comments and does not merge. Before trusting a decision that changed a',
-      'repository, Jerry wants the mandate that was in force recorded by hash, the requester named,',
+      'repository, Jerry wants the badge that was in force recorded by hash, the requester named,',
       'and a human signature on anything protected — not a log line asserting that it was fine.',
     ].join(' '),
-    summary: 'Wants the mandate hash, the requester and a human signature on protected actions.',
+    summary: 'Wants the badge hash, the requester and a human signature on protected actions.',
   },
 };
 
