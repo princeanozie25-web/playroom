@@ -114,8 +114,8 @@ async function fetchMembers(roomId: string): Promise<ApiMember[]> {
   // would read it AS ME. For a guest that is exactly wrong twice over: they would see a roster their
   // own membership does not entitle them to, and the per-room scoping the front door enforces would
   // be silently applied to the wrong principal — a check that passes because it was asked about
-  // somebody else. Since S-LIVE a redeemed session takes precedence; the deployment token remains
-  // the fallback for my own browser and the capture harness.
+  // somebody else. A session always takes precedence, and in a built app it is the only source:
+  // the deployment token is honoured under `next dev` alone (see `session.ts`).
   //
   // Server-side only: this module is imported by a server component, so the token is never
   // shipped to a browser. It is read here rather than threaded down from the page because a
