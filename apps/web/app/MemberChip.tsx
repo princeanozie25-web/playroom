@@ -2,6 +2,8 @@ import type { RosterMember } from './roster';
 // VALUE import from a client-safe module. roster.ts is server-only — importing a value from
 // there pulls node:fs and node:crypto into the browser bundle and breaks `next build`.
 import { badgeSummary } from './badge';
+import { Face } from './Face';
+import { ownerLine } from './room-people';
 import { BadgeSurface } from './BadgeSurface';
 import { Panel } from './Panel';
 import { HOOK, pr } from './hooks';
@@ -142,11 +144,18 @@ export function MemberChip({ member, name }: { member?: RosterMember; name: stri
       data-pr-member={member ? member.id : name}
       {...accentAttr(member)}
     >
-      <Marker member={member} />
-      {/* THE BINDING AS THE NAME. This replaced a separate `for Prince` element: one string where
-          there were two, and one fewer thing to keep in sync with the record it came from. */}
-      <span className="chip-name" {...pr(HOOK.author)}>
-        {boundName(member, name)}
+      <Face member={member} name={name} />
+      {/* WHO, THEN WHOSE. The roster row is where a member is introduced, so the name stands alone
+          and the line under it says whose agent this is and how to tag it. In running text the
+          binding still travels inside the name ("Sol (Jerry)"), because a sentence has no second
+          line to put it on. */}
+      <span className="chip-who">
+        <span className="chip-name" {...pr(HOOK.author)}>
+          {member ? member.display_name : name}
+        </span>
+        {member && ownerLine(member) !== '' && (
+          <span className="chip-sub">{ownerLine(member)}</span>
+        )}
       </span>
       {hasBadge && member && (
         /* AVAILABLE, NOT SHOUTED. The compact summary is always visible because beat 1

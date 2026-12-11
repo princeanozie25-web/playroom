@@ -53,6 +53,11 @@ export interface RosterMember {
   principal_name: string | null;
   /** Which accent this member inherits from its principal. */
   accent: number | null;
+  /**
+   * The address others tag, without the `@`: `amara` for a person, `amara/scout` for an agent.
+   * Null or absent until the owner has claimed a handle.
+   */
+  handle?: string | null;
   // ── THE BADGE SURFACE FIELDS (UI3-3) ────────────────────────────────────────────────
   //
   // Carried verbatim from the API. Each is `null` when the member has NO badge — which the surface
@@ -175,6 +180,7 @@ export async function loadRoster(roomId: string): Promise<RosterMember[]> {
     // inherit it. Null renders nothing, rather than falling back to an identifier.
     principal_name: m.kind === 'agent' ? m.principal_name : null,
     accent: m.kind === 'agent' ? principalAccent(m.principal_ordinal) : null,
+    handle: m.handle ?? null,
     scope: m.scope,
     protected_actions: m.protected_actions,
     // Carried straight through — null/absent for a member with no badge, real (incl. empty) for one
@@ -186,4 +192,28 @@ export async function loadRoster(roomId: string): Promise<RosterMember[]> {
     expires: m.expires,
     badge_hash: m.badge_hash,
   }));
+}
+
+/**
+ * The room's title, as its creator named it.
+ *
+ * The room's heading used to be its address slug, so a room called "Launch week" introduced itself
+ * as `launch-week-2`. UNLIKE THE ROSTER, A FAILURE HERE IS SWALLOWED: the title is a courtesy, and a
+ * room that renders under its slug is still the right room. A missing roster is a different matter,
+ * because it changes what the room appears to allow.
+ */
+export async function loadRoomTitle(roomId: string): Promise<string> {
+  try {
+    const token = (await viewerCredential())?.token ?? '';
+    const res = await fetch(`${API_URL}/rooms/${encodeURIComponent(roomId)}`, {
+      cache: 'no-store',
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) return roomId;
+    const body: unknown = await res.json();
+    const title = (body as { title?: unknown } | null)?.title;
+    return typeof title === 'string' && title.trim() !== '' ? title : roomId;
+  } catch {
+    return roomId;
+  }
 }

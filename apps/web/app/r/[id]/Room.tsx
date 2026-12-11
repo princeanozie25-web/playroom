@@ -19,6 +19,15 @@ import {
   type ServerHello,
 } from '@playroom/shared';
 import { MemberChip, MemberName } from '../../MemberChip';
+import { Face } from '../../Face';
+import {
+  insertTag,
+  ownerLine,
+  peopleLine,
+  tagFor,
+  tagMatches,
+  tagQueryAt,
+} from '../../room-people';
 import { DecisionCard } from '../../DecisionCard';
 import { OrderChip, type OrderItemView } from '../../OrderChip';
 import {
@@ -400,18 +409,45 @@ async function fetchHistory(
   };
 }
 
+/** The quiet line beside a speaker's name: whose agent this is, and the handle if there is one. */
+function BylineSub({ member }: { member?: RosterMember }) {
+  const line = member ? ownerLine(member) : '';
+  return line === '' ? null : <span className="byline-sub">{line}</span>;
+}
+
+/** Who is speaking in a row, or null for a row that is not somebody speaking. */
+function speakerOf(it: Item | undefined): string | null {
+  if (!it) return null;
+  if (it.kind === 'message') return `m:${it.author}`;
+  if (it.kind === 'agent') return `a:${it.adapter_id}`;
+  return null;
+}
+
+/** A row that carries on from the same speaker directly above it: no second face, no second name. */
+function continues(items: Item[], i: number): boolean {
+  const mine = speakerOf(items[i]);
+  return mine !== null && mine === speakerOf(items[i - 1]);
+}
+
 export function Room({
   roomId,
+  title,
   roster,
   principals,
 }: {
   roomId: string;
+  /** The room's name as its creator gave it. The address slug is no longer what the room is called. */
+  title: string;
   roster: RosterMember[];
   principals: Principal[];
 }) {
   const [events, setEvents] = useState<ServerEvent[]>([]);
   const [status, setStatus] = useState<Status>('connecting');
   const [body, setBody] = useState<string>('');
+  // THE TAG BEING TYPED, when there is one: where its `@` sits, what follows it so far, and which
+  // suggestion is highlighted. Null whenever the caret is not inside a tag.
+  const [pick, setPick] = useState<{ start: number; query: string; index: number } | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const [refusal, setRefusal] = useState<ServerErrorFrame | null>(null);
   // A NON-FATAL command refusal (an over-cap document, a not-owner briefing). Distinct from `refusal`,
   // which is the dead-socket banner: a command refusal leaves the room open — only the action failed.
@@ -547,6 +583,47 @@ export function Room({
     }
     return '';
   }, [items, viewer, viewerPrincipal, byId]);
+  // WHO IS HERE, people first. The header's line and its faces read this; so does the list under it.
+  const present = useMemo<RosterMember[]>(() => {
+    const people = humans.map((h) => byId.get(h)).filter((m): m is RosterMember => m !== undefined);
+    return [...people, ...agents];
+  }, [humans, agents, byId]);
+
+  // WHO A TYPED TAG COULD MEAN. Empty whenever no tag is being typed.
+  const pickOptions = useMemo(
+    () => (pick ? tagMatches(roster, pick.query, viewer) : []),
+    [pick, roster, viewer],
+  );
+
+  // WHAT IS WAITING FOR A SIGNATURE, said once above the message box. The card can be anywhere in a
+  // long room; this line is always in view, and its button goes to the card. It makes no decision
+  // and offers no signature: the card is still the only place a signature is given.
+  const waiting = useMemo(() => {
+    const open = items.filter(
+      (it): it is DecisionItem =>
+        it.kind === 'decision' &&
+        it.view.resolution === null &&
+        it.view.event.payload.decision === 'CO_SIGN',
+    );
+    if (open.length === 0) return null;
+    const viewerSigns = viewer !== null && byId.get(viewer)?.kind === 'human' && !!viewerPrincipal;
+    const mine = viewerSigns
+      ? open.filter((d) => d.view.event.payload.required_signer === viewerPrincipal)
+      : [];
+    const first = (mine[0] ?? open[0]).view.event.payload;
+    const asker = byId.get(first.subject)?.display_name ?? first.subject;
+    const signer = principals.find((x) => x.id === first.required_signer)?.display_name;
+    let text: string;
+    if (mine.length === 1) text = `${asker} is waiting for your signature on ${first.action}`;
+    else if (mine.length > 1) text = `${mine.length} requests are waiting for your signature`;
+    else if (open.length === 1) {
+      text = signer
+        ? `Waiting for ${signer} to sign ${first.action}`
+        : `${first.action} is waiting for a signature`;
+    } else text = `${open.length} requests are waiting for a signature`;
+    return { text, decisionId: first.decision_id, mine: mine.length > 0 };
+  }, [items, viewer, viewerPrincipal, byId, principals]);
+
   const decisionMessage = useMemo(() => {
     for (let i = items.length - 1; i >= 0; i -= 1) {
       const it = items[i];
@@ -802,6 +879,50 @@ export function Room({
     ws.send(JSON.stringify(payload));
     setBody('');
   };
+  /** Put the caret somewhere in the message box once React has written the new text. */
+  const placeCaret = (at: number): void => {
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(at, at);
+    });
+  };
+  /** Replace the tag being typed with the chosen member's address. */
+  const chooseTag = (member: RosterMember): void => {
+    if (!pick) return;
+    const caret = inputRef.current?.selectionStart ?? body.length;
+    const next = insertTag(body, pick.start, caret, tagFor(member));
+    setBody(next.text);
+    setPick(null);
+    placeCaret(next.caret);
+  };
+  /** The @ button: start a tag at the caret and open the list, for someone who has never typed one. */
+  const startTag = (): void => {
+    const caret = inputRef.current?.selectionStart ?? body.length;
+    const before = body.slice(0, caret);
+    const lead = before === '' || /\s$/.test(before) ? '' : ' ';
+    const text = `${before}${lead}@${body.slice(caret)}`;
+    const at = before.length + lead.length + 1;
+    setBody(text);
+    setPick({ start: at - 1, query: '', index: 0 });
+    placeCaret(at);
+  };
+  /** Begin a message addressed to one member: the first move in a room nobody has spoken in. */
+  const startDraft = (member: RosterMember): void => {
+    const text = `${tagFor(member)} `;
+    setBody(text);
+    setPick(null);
+    placeCaret(text.length);
+  };
+  /** Bring a waiting card into view and put focus on it. */
+  const showDecision = (decisionId: string): void => {
+    const card = document.getElementById(`decision-${decisionId}`);
+    if (!card) return;
+    card.scrollIntoView({ block: 'center' });
+    card.focus({ preventScroll: true });
+  };
+
   const onSubmit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
     submitMessage();
@@ -832,54 +953,66 @@ export function Room({
       <a className="room-skip-link" href="#room-message">
         Skip to composer
       </a>
-      <header className="room-header">
+      {/* THE HEADER IS ONE BAR. It used to take a third of the screen to say what each agent was
+          allowed to do, before anyone had read a word of the conversation; on a phone the first
+          agent's permissions were cut off mid-phrase. The room is now introduced by its name and
+          who is in it. Everything else about the room is one tap away under that line. */}
+      <header className="room-header room-header--bar">
         <div className="room-topbar">
-          <AppBrand />
+          <AppBrand href="/home" />
+          <div className="room-heading">
+            <h1 className="room-title">{title}</h1>
+            <details className="room-people" {...pr(HOOK.roomPeople)}>
+              <summary className="room-people__summary">
+                <span className="face-stack">
+                  {present.slice(0, 5).map((m) => (
+                    <Face key={m.id} member={m} name={m.id} size="sm" />
+                  ))}
+                </span>
+                <span className="room-people__count">{peopleLine(present)}</span>
+              </summary>
+              <div className="room-people__panel">
+                <div className="roster" role="list" aria-label="Room members" {...pr(HOOK.roster)}>
+                  {humans.map((h) => (
+                    <MemberChip key={h} member={byId.get(h)} name={h} />
+                  ))}
+                  {agents.map((m) => (
+                    <MemberChip key={m.id} member={m} name={m.id} />
+                  ))}
+                </div>
+                {/* THE PER-ROOM METER (§18, S1.6). Ambient and quiet — a member can see spend
+                    accruing before they hit the ceiling, but it never nags. Shown only once there
+                    is spend to show, so a fresh room carries nothing. It reads "this room" to stay
+                    distinct from the daily ceiling, which is a different number on a different
+                    surface (the refusal, when hit). */}
+                <div className="room-ambient">
+                  {roomSpent > 0 && (
+                    <div className="room-meter" {...pr(HOOK.roomSpend)}>
+                      This room · ${roomSpent.toFixed(4)}
+                    </div>
+                  )}
+                  {/* S-PUSH: the notification control belongs to the room because the room is the
+                      thing being notified ABOUT. It asks; it never springs a prompt on load. */}
+                  <PushControl />
+                  <a className="loops-link" href={`/r/${roomId}/loops`} {...pr(HOOK.loopsLink)}>
+                    Standing orders
+                  </a>
+                </div>
+              </div>
+            </details>
+          </div>
           <nav className="room-nav" aria-label="Room navigation">
-            <a className="loops-link" href={`/r/${roomId}/loops`} {...pr(HOOK.loopsLink)}>
-              Standing orders
-            </a>
+            {/* `data-pr-state` carries the state as DATA. The harness read a `title` attribute
+                here once and the attribute was removed by a redesign, matching nothing — a hook
+                is a promise, a class name is not (S06-N1). A healthy connection is not news, so
+                the pill is drawn only when there is trouble; it stays in the page either way,
+                for the harness and for a screen reader. */}
+            <span className={`conn conn-${conn}`} {...pr(HOOK.conn)} data-pr-state={conn}>
+              <span className="dot" />
+              {conn}
+            </span>
             <ThemeToggle showLabel={false} />
           </nav>
-        </div>
-
-        <div className="room-heading-row">
-          <div>
-            <p className="room-eyebrow">Shared room</p>
-            <h1 className="room-title">
-              <span className="room-id">{roomId}</span>
-            </h1>
-          </div>
-          {/* `data-pr-state` carries the state as DATA. The harness read a `title`
-              attribute here once and the attribute was removed by a redesign, matching
-              nothing — a hook is a promise, a class name is not (S06-N1). */}
-          <span className={`conn conn-${conn}`} {...pr(HOOK.conn)} data-pr-state={conn}>
-            <span className="dot" />
-            {conn}
-          </span>
-        </div>
-
-        <div className="roster" role="list" aria-label="Room members" {...pr(HOOK.roster)}>
-          {agents.map((m) => (
-            <MemberChip key={m.id} member={m} name={m.id} />
-          ))}
-          {humans.map((h) => (
-            <MemberChip key={h} member={byId.get(h)} name={h} />
-          ))}
-        </div>
-        {/* THE PER-ROOM METER (§18, S1.6). Ambient and quiet — a member can see spend accruing
-            before they hit the ceiling, but it never nags. Shown only once there is spend to show,
-            so a fresh room carries nothing. It reads "this room" to stay distinct from the daily
-            ceiling, which is a different number on a different surface (the refusal, when hit). */}
-        <div className="room-ambient">
-          {roomSpent > 0 && (
-            <div className="room-meter" {...pr(HOOK.roomSpend)}>
-              This room · ${roomSpent.toFixed(4)}
-            </div>
-          )}
-          {/* S-PUSH: the notification control lives in the room's header because the room is the
-              thing being notified ABOUT. It asks; it never springs a prompt on load. */}
-          <PushControl />
         </div>
         {/* INSIDE THE HEADER, not as a fourth child of `.room`. The room is a three-row grid
             (header / transcript / composer) and a fourth child takes `1fr` off the transcript and
@@ -952,9 +1085,31 @@ export function Room({
                 <span>The room hasn&rsquo;t loaded yet — this keeps retrying on its own.</span>
               </>
             ) : (
+              // THE FIRST MOVE DEPENDS ON WHO IS HERE. The room used to tell someone sitting alone
+              // to "mention an agent" when there was none to mention.
               <>
-                <strong>The room is ready.</strong>
-                <span>Send a message or mention an agent to begin the shared record.</span>
+                <strong>
+                  {present.length <= 1 ? 'It’s just you here.' : 'The room is ready.'}
+                </strong>
+                {agents.length > 0 ? (
+                  <>
+                    <span>Ask someone a question to begin.</span>
+                    <span className="first-move" {...pr(HOOK.firstMove)}>
+                      {agents.slice(0, 3).map((m) => (
+                        <button key={m.id} type="button" onClick={() => startDraft(m)}>
+                          Ask {m.display_name}
+                        </button>
+                      ))}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span>Bring one of your agents in, then ask it something.</span>
+                    <a className="first-move first-move--link" href="/home">
+                      Add your agent
+                    </a>
+                  </>
+                )}
               </>
             )}
           </li>
@@ -975,16 +1130,29 @@ export function Room({
             </button>
           </li>
         )}
-        {items.map((it) =>
+        {items.map((it, i) =>
           it.kind === 'message' ? (
-            <li key={it.key} {...pr(HOOK.message)} data-pr-author={it.author}>
-              <div className="turn-head">
-                {/* A human's byline is the same component an agent gets — the SHAPE and the
-                    absence of an accent are what distinguish them, not a word. */}
-                <MemberName member={byId.get(it.author)} name={it.author} />
-              </div>
-              <div className="msg-body" {...pr(HOOK.body)}>
-                {it.body}
+            // A SPEAKER HAS A PLACE: a face in a fixed column, then the name, whose agent it is and
+            // its handle. A row that carries on from the same speaker repeats neither.
+            <li
+              key={it.key}
+              className={continues(items, i) ? 'speech is-continued' : 'speech'}
+              {...pr(HOOK.message)}
+              data-pr-author={it.author}
+            >
+              <Face member={byId.get(it.author)} name={it.author} />
+              <div className="speech-main">
+                <div className="turn-head byline" {...pr(HOOK.byline)}>
+                  {/* A human's byline is the same shape an agent gets — the face and the absence
+                      of an accent are what distinguish them, not a word. */}
+                  <span className="byline-name" {...pr(HOOK.author)}>
+                    {byId.get(it.author)?.display_name ?? it.author}
+                  </span>
+                  <BylineSub member={byId.get(it.author)} />
+                </div>
+                <div className="msg-body" {...pr(HOOK.body)}>
+                  {it.body}
+                </div>
               </div>
             </li>
           ) : it.kind === 'decision' ? (
@@ -1043,43 +1211,52 @@ export function Room({
                speaking member's colour — custom properties cascade, a class would not. */
             <li
               key={it.key}
+              className={continues(items, i) ? 'speech is-continued' : 'speech'}
               {...pr(HOOK.turn)}
               data-pr-member={it.adapter_id}
               {...(byId.get(it.adapter_id)?.accent != null
                 ? { 'data-accent': byId.get(it.adapter_id)?.accent }
                 : {})}
             >
-              <div className="turn-head">
-                <MemberName member={byId.get(it.adapter_id)} name={it.adapter_id} />
-                {it.streaming && <span className="working">working…</span>}
-              </div>
-              {/* Agent output is rendered as TEXT with whitespace preserved and
+              <Face member={byId.get(it.adapter_id)} name={it.adapter_id} />
+              <div className="speech-main">
+                <div className="turn-head byline">
+                  <span className="byline-name" {...pr(HOOK.author)}>
+                    {byId.get(it.adapter_id)?.display_name ?? it.adapter_id}
+                  </span>
+                  <BylineSub member={byId.get(it.adapter_id)} />
+                  {/* SAID WHERE THE ANSWER WILL APPEAR, in words: "is replying", not a bare
+                      status word that could have meant anything. */}
+                  {it.streaming && <span className="working">is replying…</span>}
+                </div>
+                {/* Agent output is rendered as TEXT with whitespace preserved and
                   markdown left unparsed (.turn-body sets white-space: pre-wrap).
                   This is deliberate and closes A4-F8 in the direction §13 requires:
                   rendering model output as markup is an injection surface, while
                   preserving newlines is not. Do NOT "improve" this into a markdown
                   renderer — that needs a sanitisation story and an ADR first. */}
-              {/* aria-busy while streaming: a screen reader is told the body is mid-update and holds
+                {/* aria-busy while streaming: a screen reader is told the body is mid-update and holds
                   off reading the churning text, deferring to the discrete milestone announcer above. */}
-              <div className="turn-body" {...pr(HOOK.body)} aria-busy={it.streaming}>
-                {it.text}
-                {it.streaming && (
-                  <span className="caret" aria-hidden="true" {...pr(HOOK.caret)}>
-                    {'▌'}
-                  </span>
+                <div className="turn-body" {...pr(HOOK.body)} aria-busy={it.streaming}>
+                  {it.text}
+                  {it.streaming && (
+                    <span className="caret" aria-hidden="true" {...pr(HOOK.caret)}>
+                      {'▌'}
+                    </span>
+                  )}
+                </div>
+                {!it.streaming && it.success === false && (
+                  <div className="turn-error">Turn failed.</div>
+                )}
+                {!it.streaming && (it.tokens_in != null || it.cost_usd != null) && (
+                  <div className="meter" {...pr(HOOK.spend)}>
+                    {/* toFixed(4), matching the room meter: the quiet tier must not go loud on a long
+                      float (SHELL-B1). Formatting only — the value is the event's, untouched. */}
+                    {it.tokens_in != null ? `${it.tokens_in}→${it.tokens_out} tok` : ''}
+                    {it.cost_usd != null ? ` · $${it.cost_usd.toFixed(4)}` : ''}
+                  </div>
                 )}
               </div>
-              {!it.streaming && it.success === false && (
-                <div className="turn-error">Turn failed.</div>
-              )}
-              {!it.streaming && (it.tokens_in != null || it.cost_usd != null) && (
-                <div className="meter" {...pr(HOOK.spend)}>
-                  {/* toFixed(4), matching the room meter: the quiet tier must not go loud on a long
-                      float (SHELL-B1). Formatting only — the value is the event's, untouched. */}
-                  {it.tokens_in != null ? `${it.tokens_in}→${it.tokens_out} tok` : ''}
-                  {it.cost_usd != null ? ` · $${it.cost_usd.toFixed(4)}` : ''}
-                </div>
-              )}
             </li>
           ),
         )}
@@ -1087,6 +1264,16 @@ export function Room({
       </ul>
 
       <footer className="room-dock">
+        {/* FIRST IN THE DOCK, so it sits against the conversation it is about and never between the
+            person and the box they are typing in. */}
+        {waiting && (
+          <div className="waiting-strip" data-pr-mine={waiting.mine} {...pr(HOOK.waiting)}>
+            <span className="waiting-strip__text">{waiting.text}</span>
+            <button type="button" onClick={() => showDecision(waiting.decisionId)}>
+              {waiting.mine ? 'Review' : 'Show'}
+            </button>
+          </div>
+        )}
         {viewerIsHuman && (
           <RoomTools
             send={sendFrame}
@@ -1101,6 +1288,58 @@ export function Room({
           </div>
         )}
         <form className="composer" onSubmit={onSubmit} {...pr(HOOK.composer)}>
+          {/* TAGGING IS THE GESTURE THE ROOM IS BUILT ON, so it has its own control. Typing `@`
+              opens the same list. Each row says who the member is and whose agent, and choosing
+              one writes an address that means that member and no other: the handle when there is
+              one, otherwise the member id. Never the display name, which two agents can share. */}
+          {pick && pickOptions.length > 0 && (
+            <ul
+              id="tag-picker"
+              className="tag-picker"
+              role="listbox"
+              aria-label="Tag someone"
+              {...pr(HOOK.tagPicker)}
+            >
+              {pickOptions.map((m, idx) => (
+                <li
+                  key={m.id}
+                  id={`tag-option-${idx}`}
+                  role="option"
+                  aria-selected={idx === pick.index}
+                  className="tag-option"
+                  {...pr(HOOK.tagOption)}
+                  {...(m.accent != null ? { 'data-accent': m.accent } : {})}
+                  // mousedown, not click: the box must not lose focus before the choice lands.
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    chooseTag(m);
+                  }}
+                >
+                  <Face member={m} name={m.id} size="sm" />
+                  <span className="tag-option__who">
+                    <span className="tag-option__name">{m.display_name}</span>
+                    <span className="tag-option__sub">
+                      {m.kind === 'agent'
+                        ? m.principal_name
+                          ? `${m.principal_name}’s agent`
+                          : 'agent'
+                        : 'person'}
+                    </span>
+                  </span>
+                  <span className="tag-option__tag">{tagFor(m)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <button
+            type="button"
+            className="composer-at"
+            aria-label="Tag someone"
+            onClick={startTag}
+            disabled={conn === 'refused'}
+          >
+            @
+          </button>
           {/* THE `you` INPUT IS GONE. It let a sender type their own name, which the server
             wrote down — the claim S1.2 exists to delete. Identity now comes from the
             credential on the socket, so a box labelled "you" would control nothing, and a
@@ -1120,9 +1359,45 @@ export function Room({
             // writes one only to have it refused.
             maxLength={MESSAGE_MAX_CHARS}
             aria-describedby="composer-hint"
+            aria-autocomplete="list"
+            {...(pick && pickOptions.length > 0
+              ? {
+                  'aria-controls': 'tag-picker',
+                  'aria-activedescendant': `tag-option-${Math.min(pick.index, pickOptions.length - 1)}`,
+                }
+              : {})}
+            ref={inputRef}
             value={body}
-            onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setBody(e.target.value)}
+            onChange={(e: ChangeEvent<HTMLTextAreaElement>) => {
+              const text = e.target.value;
+              setBody(text);
+              const typing = tagQueryAt(text, e.target.selectionStart ?? text.length);
+              setPick(typing ? { ...typing, index: 0 } : null);
+            }}
+            onBlur={() => setPick(null)}
             onKeyDown={(e) => {
+              // WHILE THE LIST IS OPEN the arrow keys move through it, Enter or Tab takes the
+              // highlighted member, and Escape closes it and leaves the text as typed.
+              if (pick && pickOptions.length > 0) {
+                const last = pickOptions.length - 1;
+                const at = Math.min(pick.index, last);
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  const step = e.key === 'ArrowDown' ? 1 : -1;
+                  setPick({ ...pick, index: (at + step + last + 1) % (last + 1) });
+                  return;
+                }
+                if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
+                  e.preventDefault();
+                  chooseTag(pickOptions[at]);
+                  return;
+                }
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  setPick(null);
+                  return;
+                }
+              }
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
                 submitMessage();
@@ -1137,7 +1412,7 @@ export function Room({
             and many screen readers skip it, so the instruction that matters lives here and is tied to the
             textarea with aria-describedby. */}
         <p id="composer-hint" className="composer-hint">
-          Enter sends · Shift+Enter for a line break · @ to bring someone in
+          Enter sends · Shift+Enter for a line break · @ to tag someone
         </p>
       </footer>
     </main>
