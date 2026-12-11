@@ -1322,6 +1322,19 @@ html[data-landing-theme='dark'] .public-entry {
 [data-pr-urgency='FYI'].interrupt-chip {
   border-left-color: var(--ink-3);
 }
+/* A claim whose decision was answered: still on the record, no longer asking for anything. */
+[data-pr-answered] .interrupt-summary {
+  text-decoration: line-through;
+  color: var(--ink-3);
+}
+/* A decision card is addressable (#decision-<id>) so Home can land on it. The row takes focus
+   for screen readers; the card inside already draws its own edge, so the row draws none. */
+.decision-anchor {
+  scroll-margin-block: var(--s-6);
+}
+.decision-anchor:focus {
+  outline: none;
+}
 .interrupt-urgency {
   font-weight: 650;
   color: var(--ink);
@@ -5272,4 +5285,515 @@ html[data-landing-theme='dark'] .system-action--primary {
   font-size: var(--t-xs);
   line-height: 1.5;
   color: var(--ink-3);
+}
+
+/* ══ THE ROOM, AROUND THE CONVERSATION ═══════════════════════════════════════════════════════
+   The room used to open on what each agent was allowed to do: a third of a desktop screen, and on
+   a phone the first agent's permissions cut off mid-phrase, all before a word of the conversation.
+   It now opens on the room's name and who is in it, and gives the rest of the screen to what
+   people and agents are saying. Nothing was removed from the product: every badge, the spend
+   meter, notifications and standing orders are one tap away under the people line.
+
+   No transitions or animations are declared here. */
+
+/* ── one bar ── */
+.room-header.room-header--bar {
+  padding: 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+.room-header--bar .room-topbar {
+  justify-content: flex-start;
+  gap: var(--s-4);
+  min-height: 64px;
+  border-bottom: 0;
+}
+.room-heading {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.room-header--bar .room-title {
+  display: block;
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.room-header--bar .room-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+/* A healthy connection is not news. The pill stays in the page for a screen reader and for the
+   capture harness, and is drawn only when there is trouble. */
+.room-header--bar .conn-connected {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── who is here ── */
+.room-people__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  max-width: 100%;
+  padding: 2px 6px 2px 0;
+  border-radius: 6px;
+  color: var(--ink-2);
+  font-size: var(--t-sm);
+  line-height: 1.4;
+  list-style: none;
+  cursor: pointer;
+}
+.room-people__summary::-webkit-details-marker {
+  display: none;
+}
+.room-people__summary::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-left: 2px;
+  border-right: 1.5px solid var(--ink-3);
+  border-bottom: 1.5px solid var(--ink-3);
+  transform: translateY(-2px) rotate(45deg);
+}
+.room-people[open] .room-people__summary::after {
+  transform: translateY(1px) rotate(225deg);
+}
+.room-people__summary:hover .room-people__count {
+  color: var(--ink);
+}
+.face-stack {
+  display: inline-flex;
+}
+.face-stack .face {
+  box-shadow: 0 0 0 2px var(--paper);
+}
+.face-stack .face + .face {
+  margin-left: -4px;
+}
+/* At this size the corner mark and the badge dot are noise; the row of faces only says who. */
+.face-stack .face::before,
+.face-stack .face::after {
+  display: none;
+}
+.room-people__panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 0;
+  z-index: 30;
+  width: min(440px, calc(100vw - 32px));
+  max-height: min(600px, calc(100dvh - 110px));
+  overflow-y: auto;
+  padding: var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: var(--app-shadow);
+}
+.room-people__panel .roster {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 2px;
+  margin: 0;
+}
+.room-people__panel .chip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 4px;
+  min-height: 0;
+  padding: var(--s-2);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: var(--t-sm);
+  line-height: 1.35;
+  white-space: normal;
+}
+.chip-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.chip-sub {
+  color: var(--ink-3);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+/* The badge sits under the name it belongs to, closed until asked for. */
+.room-people__panel .chip .badge {
+  grid-column: 2;
+  min-width: 0;
+}
+.room-people__panel .chip-badge {
+  min-height: 0;
+  padding: 2px var(--s-2);
+  white-space: normal;
+  cursor: pointer;
+}
+.room-people__panel .chip-badge::before {
+  content: 'Badge';
+  margin-right: 6px;
+  color: var(--ink-3);
+}
+.room-people__panel .badge-detail,
+.room-people__panel .roster > .chip:last-child .badge-detail {
+  position: static;
+  width: auto;
+  max-height: none;
+  margin-top: 6px;
+  box-shadow: none;
+}
+.room-people__panel .room-ambient {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: var(--s-3);
+  margin-top: var(--s-3);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--line);
+}
+.room-people__panel .push-control {
+  justify-content: flex-start;
+}
+.room-people__panel .push-state {
+  text-align: left;
+}
+
+/* ── a face for every member ──
+   SHAPE carries person versus agent: a circle and a rounded square. Remove colour entirely and
+   the difference survives. An agent takes its owner's accent; its corner mark comes from its id,
+   so two of one owner's agents never look the same; a dot says it holds a badge. */
+.face {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  user-select: none;
+}
+.face--sm {
+  width: 22px;
+  height: 22px;
+  font-size: 9px;
+}
+.face--human {
+  border: 1.5px solid var(--ink-3);
+  border-radius: 50%;
+  background: var(--paper-2);
+  color: var(--ink-2);
+}
+.face--agent {
+  border: 1.5px solid var(--accent-line, var(--line));
+  border-radius: 9px;
+  background: var(--accent-soft, var(--paper-2));
+  color: var(--accent, var(--ink));
+}
+.face--agent.face--sm {
+  border-radius: 6px;
+}
+.face--agent::before {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: var(--accent, var(--ink-3));
+  opacity: 0.5;
+}
+.face--agent.face--sm::before {
+  width: 5px;
+  height: 5px;
+}
+.face--agent[data-face-mark='0']::before {
+  top: -1.5px;
+  left: -1.5px;
+  border-radius: 9px 0 8px 0;
+}
+.face--agent[data-face-mark='1']::before {
+  top: -1.5px;
+  right: -1.5px;
+  border-radius: 0 9px 0 8px;
+}
+.face--agent[data-face-mark='2']::before {
+  right: -1.5px;
+  bottom: -1.5px;
+  border-radius: 8px 0 9px 0;
+}
+.face--agent[data-face-mark='3']::before {
+  bottom: -1.5px;
+  left: -1.5px;
+  border-radius: 0 8px 0 9px;
+}
+.face--agent[data-face-badged]::after {
+  content: '';
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--accent, var(--indigo));
+}
+.face--agent.face--sm[data-face-badged]::after {
+  right: -3px;
+  bottom: -3px;
+  width: 8px;
+  height: 8px;
+}
+
+/* ── somebody speaking ── */
+.transcript > li.speech {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  column-gap: var(--s-3);
+  align-items: start;
+}
+.speech-main {
+  min-width: 0;
+}
+.speech .byline {
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--s-2);
+  margin-bottom: 3px;
+}
+.byline-name {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+}
+.speech[data-accent] .byline-name {
+  color: var(--accent, var(--ink));
+}
+.byline-sub {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.speech .turn-body,
+.speech .msg-body {
+  font-size: 16px;
+  line-height: 1.6;
+}
+/* The same speaker carrying on: no second face, no second name, and the rows sit closer. The name
+   stays in the page for a screen reader, which has no face column to read the grouping from. */
+.transcript > li.speech.is-continued {
+  margin-top: -18px;
+}
+.speech.is-continued > .face {
+  height: 0;
+  visibility: hidden;
+}
+.speech.is-continued .byline {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── the first move in an empty room ── */
+.first-move {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+}
+.first-move button,
+a.first-move--link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.first-move button:hover,
+a.first-move--link:hover {
+  border-color: var(--ink-3);
+}
+
+/* ── what is waiting, always in view ── */
+.waiting-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-2) var(--s-5);
+  border-bottom: 1px solid var(--line);
+  border-left: 3px solid var(--warn);
+  background: var(--warn-soft);
+  color: var(--ink);
+  font-size: var(--t-sm);
+  line-height: 1.4;
+}
+.waiting-strip__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.waiting-strip[data-pr-mine='true'] .waiting-strip__text {
+  font-weight: 650;
+}
+.waiting-strip button {
+  flex: none;
+  min-height: 32px;
+  padding: 0 var(--s-3);
+  border: 1px solid var(--warn);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+/* ── tagging ── */
+.composer {
+  position: relative;
+}
+.room-dock .composer button.composer-at {
+  flex: none;
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink-2);
+  font-size: 17px;
+  font-weight: 650;
+}
+.room-dock .composer button.composer-at:hover:not(:disabled) {
+  border-color: var(--ink-3);
+  background: var(--paper-2);
+  color: var(--ink);
+}
+.tag-picker {
+  position: absolute;
+  right: var(--s-5);
+  bottom: calc(100% + 6px);
+  left: var(--s-5);
+  z-index: 20;
+  max-width: 440px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: var(--app-shadow);
+  list-style: none;
+}
+.tag-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px var(--s-2);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.tag-option[aria-selected='true'] {
+  background: var(--paper-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.tag-option__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+.tag-option__name {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+}
+.tag-option__sub {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.tag-option__tag {
+  max-width: 180px;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  .room-header.room-header--bar {
+    padding: 0 12px;
+  }
+  .room-header--bar .room-topbar {
+    gap: var(--s-3);
+    min-height: 56px;
+  }
+  /* The mark is enough to get home by; the word would take the room's name off the screen. */
+  .room-header--bar .app-brand > span:last-child {
+    display: none;
+  }
+  .room-header--bar .room-title {
+    font-size: 16px;
+  }
+  .room-people__panel {
+    left: -44px;
+    width: calc(100vw - 16px);
+  }
+  .transcript > li.speech {
+    grid-template-columns: 28px minmax(0, 1fr);
+    column-gap: 10px;
+  }
+  .speech > .face {
+    width: 28px;
+    height: 28px;
+    font-size: 11px;
+  }
+  /* How to send with a keyboard is no use to a thumb. */
+  .composer-hint {
+    display: none;
+  }
+  .waiting-strip {
+    padding: var(--s-2) var(--s-3);
+  }
+  .tag-picker {
+    right: var(--s-3);
+    left: var(--s-3);
+  }
+}
+
+/* SMALL TEXT ON THE CARD'S TINTED FIELD. The quietest grey reads at 4.28:1 on the card's warm
+   background in the light theme, under the 4.5:1 a line of 11px text needs. One step darker. */
+.decision .decision-receipt,
+.decision .decision-once,
+.decision .decision-pending,
+.decision .decision-supplied__count {
+  color: var(--ink-2);
 }

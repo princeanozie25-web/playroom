@@ -12,7 +12,7 @@ import { MESSAGE_MAX_CHARS } from '@playroom/shared';
 import { executeCommand, type CommandDeps } from './commands/index.js';
 import { MessageSizeError } from './commands/postMessage.js';
 import { getRoom, eventsAfter, roomWindowFloor, listRoomsForMember } from './events.js';
-import { pendingTagsForMember } from './mentions.js';
+import { acknowledgeTags, pendingTagsForMember } from './mentions.js';
 import { receiptForDecision } from './audit.js';
 import { isRoomMember, listRoomMembers } from './members.js';
 import { activeBriefing } from './briefings.js';
@@ -32,14 +32,21 @@ export interface McpIdentity {
   principalId: string | null;
 }
 
-/** Pull a message body out of an event payload, or null — a read convenience, never trusted for a write. */
-function bodyOf(payload: unknown): string | null {
-  if (payload && typeof payload === 'object' && 'body' in payload) {
-    const b = (payload as { body: unknown }).body;
-    if (typeof b === 'string') return b;
-  }
-  return null;
+/**
+ * The words an event carries, or null — a read convenience, never trusted for a write.
+ *
+ * A person's message keeps them in `body`; a hosted agent's finished reply keeps them in `text`. Reading
+ * only `body` handed a connected agent an empty entry for every reply it had come to read.
+ */
+function bodyOf(eventType: string, payload: unknown): string | null {
+  if (!payload || typeof payload !== 'object') return null;
+  const key = eventType === 'agent.turn.completed' ? 'text' : 'body';
+  const value = (payload as Record<string, unknown>)[key];
+  return typeof value === 'string' ? value : null;
 }
+
+/** Streaming fragments of a reply. The finished reply carries the whole text, so a reader skips these. */
+const FRAGMENT_EVENTS = new Set(['agent.turn.delta']);
 
 /**
  * Normalise a timestamp to an ISO-8601 string. node-postgres delivers a timestamptz as a JS Date (no type
@@ -96,15 +103,25 @@ export function roomMcpPortFor(identity: McpIdentity, deps: CommandDeps): RoomMc
       if (!room) {
         throw new RoomMcpError('room_not_found', 'no such room, or you are not a member of it');
       }
-      const members = (await listRoomMembers(pool, roomId)).map((m) => m.id);
-      const events = await eventsAfter(pool, roomId, await roomWindowFloor(pool, roomId));
-      const recent = events.map((e) => ({
-        seq: e.seq,
-        ts: e.ts,
-        type: e.event_type,
-        actor: e.actor_id,
-        body: bodyOf(e.payload),
+      const roomMembers = await listRoomMembers(pool, roomId);
+      const members = roomMembers.map((m) => m.id);
+      const roster = roomMembers.map((m) => ({
+        id: m.id,
+        name: m.display_name,
+        kind: m.kind,
+        owner: m.principal_name,
+        handle: m.handle,
       }));
+      const events = await eventsAfter(pool, roomId, await roomWindowFloor(pool, roomId));
+      const recent = events
+        .filter((e) => !FRAGMENT_EVENTS.has(e.event_type))
+        .map((e) => ({
+          seq: e.seq,
+          ts: e.ts,
+          type: e.event_type,
+          actor: e.actor_id,
+          body: bodyOf(e.event_type, e.payload),
+        }));
       const active = await activeBriefing(pool, roomId);
       const briefing = active
         ? { content: active.content, purpose: active.purpose, set_by: active.set_by }
@@ -114,12 +131,20 @@ export function roomMcpPortFor(identity: McpIdentity, deps: CommandDeps): RoomMc
         title: room.title,
         created_by: room.created_by,
         members,
+        roster,
         recent,
         briefing,
       };
     },
 
-    async postMessage({ roomId, body, clientMsgId }) {
+    async acknowledgeTags({ roomId, seqs }) {
+      await requireMember(roomId);
+      return {
+        acknowledged: await acknowledgeTags(pool, identity.memberId, roomId, seqs, null),
+      };
+    },
+
+    async postMessage({ roomId, body, clientMsgId, answers }) {
       await requireMember(roomId);
       // The same cap as the socket and the HTTP door, said in a sentence an assistant can act on.
       if (body.length === 0 || body.length > MESSAGE_MAX_CHARS) {
@@ -130,6 +155,10 @@ export function roomMcpPortFor(identity: McpIdentity, deps: CommandDeps): RoomMc
         { kind: 'postMessage', roomId, clientMsgId: clientMsg(clientMsgId), body },
         deps,
       );
+      // A reply that names the tags it answers clears exactly those, and is not a watermark for the rest.
+      if (answers && answers.length > 0) {
+        await acknowledgeTags(pool, identity.memberId, roomId, answers, ev.seq);
+      }
       return { seq: ev.seq };
     },
 

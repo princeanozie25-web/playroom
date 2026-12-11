@@ -185,8 +185,8 @@ describe('OAuth end to end (B2)', () => {
       expect(tokens.refresh_token).toMatch(/^plo_rt_/);
       expect(tokens.token_type).toBe('Bearer');
 
-      // The OAuth token drives the same 8-tool MCP surface B1 built.
-      expect(await mcpToolCount(server.httpBase, tokens.access_token)).toBe(8);
+      // The OAuth token drives the same 9-tool MCP surface B1 built.
+      expect(await mcpToolCount(server.httpBase, tokens.access_token)).toBe(9);
 
       // And it resolves to the CREDENTIAL's member (prince): a message posted through it is attributed to prince.
       const roomId = uniqueRoomId('oauth');
@@ -234,7 +234,7 @@ describe('OAuth end to end (B2)', () => {
       const next = (await res.json()) as Record<string, string>;
       expect(next.access_token).toMatch(/^plo_at_/);
       expect(next.access_token).not.toBe(tokens.access_token);
-      expect(await mcpToolCount(server.httpBase, next.access_token)).toBe(8);
+      expect(await mcpToolCount(server.httpBase, next.access_token)).toBe(9);
     } finally {
       await server.close();
     }
@@ -244,7 +244,7 @@ describe('OAuth end to end (B2)', () => {
     const server = await startTestServer();
     try {
       const { tokens } = await login(server, server.token);
-      expect(await mcpToolCount(server.httpBase, tokens.access_token)).toBe(8);
+      expect(await mcpToolCount(server.httpBase, tokens.access_token)).toBe(9);
       const rev = await fetch(`${server.httpBase}/revoke`, {
         method: 'POST',
         headers: CT_FORM,
@@ -387,7 +387,7 @@ describe('OAuth grant lifecycle (B2)', () => {
       const granting = await issueCredential(pool, 'prince', 'oauth-cascade');
       extraCredentialIds.push(granting.id);
       const { tokens } = await login(server, granting.token);
-      expect(await mcpToolCount(server.httpBase, tokens.access_token)).toBe(8);
+      expect(await mcpToolCount(server.httpBase, tokens.access_token)).toBe(9);
 
       // The operator's response to a leaked credential: revoke it. verifyOAuthToken joins the credential,
       // so the access token minted from it stops resolving — no per-token revocation needed.
@@ -415,7 +415,7 @@ describe('OAuth grant lifecycle (B2)', () => {
       });
       expect(rotated.status).toBe(200);
       const next = (await rotated.json()) as Record<string, string>;
-      expect(await mcpToolCount(server.httpBase, next.access_token)).toBe(8);
+      expect(await mcpToolCount(server.httpBase, next.access_token)).toBe(9);
 
       // Replay the ALREADY-ROTATED refresh1 — the breach signal. It is refused AND the family is revoked,
       // so the thief and the victim both lose the grant: access2 stops working too.
@@ -440,7 +440,7 @@ describe('OAuth grant lifecycle (B2)', () => {
     const server = await startTestServer();
     try {
       const { tokens } = await login(server, server.token);
-      expect(await mcpToolCount(server.httpBase, tokens.access_token)).toBe(8);
+      expect(await mcpToolCount(server.httpBase, tokens.access_token)).toBe(9);
       // Present the REFRESH token to /revoke; the ACCESS token in the same family must die with it, or a
       // "revoked" subscription would keep working through its other half.
       const rev = await fetch(`${server.httpBase}/revoke`, {
@@ -488,7 +488,7 @@ describe('OAuth grant lifecycle (B2)', () => {
       });
       expect(right.status).toBe(200);
       const next = (await right.json()) as Record<string, string>;
-      expect(await mcpToolCount(server.httpBase, next.access_token)).toBe(8);
+      expect(await mcpToolCount(server.httpBase, next.access_token)).toBe(9);
     } finally {
       await server.close();
     }

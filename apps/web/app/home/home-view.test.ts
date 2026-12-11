@@ -95,7 +95,7 @@ describe('the home screen', () => {
     expect(html).toContain('github.comment');
     expect(html).toContain('https://github.com/example/example/pull/41');
     expect(html).toContain('In Launch review · asked 4 minutes ago · lapses in 23 hours');
-    expect(html).toContain('href="/r/launch"');
+    expect(html).toContain('href="/r/launch#decision-dec_1"');
   });
 
   it('says who a held summon would wake, by name', () => {

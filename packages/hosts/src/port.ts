@@ -22,12 +22,26 @@ export interface RoomEvent {
   body: string | null;
 }
 
-/** A room read: its identity, roster (ids only), recent transcript, and active briefing. */
+/** Who one member of a room is, in the terms a reader needs to address them. */
+export interface RoomMember {
+  id: string;
+  /** The name shown in the room. */
+  name: string;
+  kind: 'human' | 'agent';
+  /** Whose member this is: the person's own name, or the name of an agent's owner. */
+  owner: string;
+  /** The address to tag, without the `@` (`amara`, `amara/scout`), or null if none is claimed yet. */
+  handle: string | null;
+}
+
+/** A room read: its identity, who is in it, recent transcript, and active briefing. */
 export interface RoomView {
   id: string;
   title: string;
   created_by: string | null;
+  /** Member ids, kept for readers written against the first shape. `roster` says who they are. */
   members: string[];
+  roster: RoomMember[];
   recent: RoomEvent[];
   briefing: { content: string; purpose: string; set_by: string } | null;
 }
@@ -105,8 +119,10 @@ export interface RoomMcpPort {
   readonly memberId: string;
   /** The rooms the member belongs to. */
   listRooms(): Promise<RoomSummary[]>;
-  /** Messages that `@`-mentioned the member since it last acted — the tags no summon answered (B3). */
+  /** Messages that `@`-mentioned the member and are still unanswered — the tags no summon answered (B3). */
   listPendingTags(): Promise<PendingTag[]>;
+  /** Mark tags as seen without replying. Returns how many were newly marked. */
+  acknowledgeTags(input: { roomId: string; seqs: number[] }): Promise<{ acknowledged: number }>;
   /** Read a room the member belongs to; RoomMcpError('room_not_found') otherwise (no existence leak). */
   readRoom(roomId: string): Promise<RoomView>;
   /** Post a message into a room as the member. */
@@ -114,6 +130,8 @@ export interface RoomMcpPort {
     roomId: string;
     body: string;
     clientMsgId?: string;
+    /** The `seq` of each pending tag this message answers. Only those tags are cleared. */
+    answers?: number[];
   }): Promise<PostMessageResult>;
   /** Ask the fabric to rule on an action under the member's badge. Nothing executes; the verdict returns. */
   requestAction(input: {

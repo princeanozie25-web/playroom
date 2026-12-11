@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
-import { loadPrincipals, loadRoster } from '../../roster';
+import type { Metadata } from 'next';
+import { loadPrincipals, loadRoomTitle, loadRoster } from '../../roster';
 import { viewerCredential } from '../../session';
 import { Room } from './Room';
 
@@ -8,6 +9,17 @@ import { Room } from './Room';
 // the read inside the web app's own server layer rather than changing the api: the
 // room-state payload from apps/api is untouched by S-UI (see the report; S1.1 is
 // where roster metadata should join the payload properly).
+// The room's own name in the tab, so several open rooms can be told apart.
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  if ((await viewerCredential()) === undefined) return { title: 'Playroom' };
+  return { title: await loadRoomTitle(id) };
+}
+
 export default async function RoomRoute({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
@@ -25,7 +37,11 @@ export default async function RoomRoute({ params }: { params: Promise<{ id: stri
 
   // Both awaited: the roster is records now, fetched from the API rather than read off the
   // disk. A server component is the right place for that — the browser never makes the call.
-  const [roster, principals] = await Promise.all([loadRoster(id), loadPrincipals(id)]);
+  const [roster, principals, title] = await Promise.all([
+    loadRoster(id),
+    loadPrincipals(id),
+    loadRoomTitle(id),
+  ]);
 
   // NO CREDENTIAL REACHES THIS PAGE (S1.3c).
   //
@@ -35,5 +51,5 @@ export default async function RoomRoute({ params }: { params: Promise<{ id: stri
   // thirty-second single-use ticket instead. The credential stays in the web tier's process.
   //
   // The roster fetch above still uses it, and correctly: that call is made on the server.
-  return <Room roomId={id} roster={roster} principals={principals} />;
+  return <Room roomId={id} title={title} roster={roster} principals={principals} />;
 }

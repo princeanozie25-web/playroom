@@ -229,7 +229,7 @@ export async function signDecisionCommand(
       input.roomId,
       'system',
       `sys-approved-noexec-${input.decisionId}`,
-      `${d.action} was approved. No executor exists yet, so nothing was performed (S2.6).`,
+      `${d.action} was approved. Playroom has nothing wired to carry it out yet, so nothing was sent or run.`,
     );
     deps.bus.publish(input.roomId, notice);
   }

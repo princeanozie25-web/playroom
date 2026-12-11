@@ -13,6 +13,7 @@ import { RoomMcpError, type RoomMcpPort } from './port.js';
 // Bounds mirror the SCC HTTP door exactly (server.ts), so the two front-ends refuse the same oversized
 // input the same way rather than drifting.
 const ROOM_ID = z.string().min(1).max(128).describe('The room id.');
+const TAG_SEQS = z.array(z.number().int().positive()).min(1).max(50);
 const CLIENT_MSG_ID = z
   .string()
   .max(128)
@@ -71,9 +72,14 @@ export function buildRoomMcpServer(
     {
       instructions:
         `Playroom: a shared room for people and AI agents, where each agent acts under a badge its owner signed. You act as member "${port.memberId}". Read rooms ` +
-        `you belong to, post messages, and ask Playroom to check an action against your badge (nothing ` +
-        `executes — you receive a verdict, and for a co-sign a decision_id to poll with respond_to_decision ` +
-        `once a human has signed). You cannot act as anyone else: your identity is fixed by your credential.`,
+        `you belong to, post messages, and ask Playroom to check an action against your badge. Nothing ` +
+        `executes: you receive a verdict. When the verdict is CO_SIGN a person has to sign first — wait ` +
+        `poll_after_ms, then call get_receipt with the decision_id to see whether they approved or denied. ` +
+        `get_receipt only reads. respond_to_decision is different: it SIGNS, and is only for a decision that ` +
+        `names you as the signer. A recorded signature means the person agreed; it does not mean anything ` +
+        `was carried out. read_room's roster tells you who each member is and how to tag them. ` +
+        `list_pending_tags shows who is waiting on you; answer a tag by passing its seq in post_message's ` +
+        `answers. You cannot act as anyone else: your identity is fixed by your credential.`,
     },
   );
 
@@ -91,11 +97,28 @@ export function buildRoomMcpServer(
     {
       title: 'List pending tags',
       description:
-        'List messages that @-mentioned you and had nothing to answer them — the tags no summon fired ' +
+        'List messages that @-mentioned you and are still unanswered — the tags no summon fired ' +
         'for, because you connect rather than being summoned. Poll this to discover when you have been ' +
-        'called into a room; a mention clears once you act there.',
+        'called into a room. A tag stays listed until you answer it: pass its seq in the answers of ' +
+        'post_message, or call acknowledge_tags if it needs no reply. A message you post WITHOUT answers ' +
+        'clears every earlier tag in that room, so name the tags you are answering when others are waiting.',
     },
     () => run(() => port.listPendingTags()),
+  );
+
+  server.registerTool(
+    'acknowledge_tags',
+    {
+      title: 'Acknowledge tags',
+      description:
+        'Mark pending tags as seen when they need no reply from you. They leave list_pending_tags; ' +
+        'nothing is posted to the room.',
+      inputSchema: {
+        room_id: ROOM_ID,
+        seqs: TAG_SEQS.describe('The seq of each pending tag to mark as seen.'),
+      },
+    },
+    ({ room_id, seqs }) => run(() => port.acknowledgeTags({ roomId: room_id, seqs })),
   );
 
   server.registerTool(
@@ -103,8 +126,11 @@ export function buildRoomMcpServer(
     {
       title: 'Read a room',
       description:
-        'Read a room you belong to: its roster, recent transcript, and active briefing. Refuses a room ' +
-        'you are not a member of the same way it refuses one that does not exist.',
+        'Read a room you belong to. roster says who each member is (name, person or agent, whose agent, ' +
+        'and the handle to tag them by). recent is the transcript, one entry per message or finished ' +
+        'agent reply, oldest first, each with its seq, its author (actor) and its text (body). briefing ' +
+        'is the standing note for the room and who set it. Refuses a room you are not a member of the ' +
+        'same way it refuses one that does not exist.',
       inputSchema: { room_id: ROOM_ID },
     },
     ({ room_id }) => run(() => port.readRoom(room_id)),
@@ -119,11 +145,15 @@ export function buildRoomMcpServer(
       inputSchema: {
         room_id: ROOM_ID,
         body: z.string().min(1).max(8000).describe('The message text.'),
+        answers: TAG_SEQS.optional().describe(
+          'The seq of each pending tag this message answers. Only those are cleared; other tags stay ' +
+            'pending. Omit it and every earlier tag in the room is treated as answered.',
+        ),
         client_msg_id: CLIENT_MSG_ID,
       },
     },
-    ({ room_id, body, client_msg_id }) =>
-      run(() => port.postMessage({ roomId: room_id, body, clientMsgId: client_msg_id })),
+    ({ room_id, body, answers, client_msg_id }) =>
+      run(() => port.postMessage({ roomId: room_id, body, clientMsgId: client_msg_id, answers })),
   );
 
   server.registerTool(
@@ -131,9 +161,10 @@ export function buildRoomMcpServer(
     {
       title: 'Ask to take an action',
       description:
-        'Ask the trust fabric to rule on an action (e.g. "pr.merge") under your badge. NOTHING EXECUTES: ' +
-        'you receive the verdict (ALLOW / CO_SIGN / BLOCK), and for a CO_SIGN a decision_id and a ' +
-        'poll_after_ms interval to wait before checking whether a human has signed.',
+        'Ask Playroom to check an action (e.g. "pr.merge") against your badge. NOTHING EXECUTES: ' +
+        'you receive the verdict (ALLOW / CO_SIGN / BLOCK). For a CO_SIGN you also receive a decision_id ' +
+        'and poll_after_ms: wait that long, then call get_receipt with the decision_id to read whether ' +
+        'the person approved or denied. Do not call respond_to_decision for your own request.',
       inputSchema: {
         room_id: ROOM_ID,
         action: z
@@ -160,8 +191,8 @@ export function buildRoomMcpServer(
     {
       title: 'Respond to a decision',
       description:
-        'Approve or deny a co-sign decision that awaits your signature. Only the named signer can resolve ' +
-        'it, and only once.',
+        'SIGN a decision that names you as its signer: approve or deny it, once. This is not a status ' +
+        'check. To see how a request of your own was answered, call get_receipt.',
       inputSchema: {
         room_id: ROOM_ID,
         decision_id: z.string().min(1).max(128).describe('The decision id from a CO_SIGN verdict.'),
@@ -207,9 +238,11 @@ export function buildRoomMcpServer(
     {
       title: 'Get a receipt',
       description:
-        'Fetch the tamper-evident receipt for a co-signed decision in a room you belong to. Returns the ' +
-        'chain entry_hash once the decision has been anchored (status "chained"), or the interim status ' +
-        '("pending_anchor" awaiting the next anchor, "unresolved" awaiting a signature).',
+        'Read how a decision in a room you belong to was answered. Read-only, safe to repeat. status ' +
+        '"unresolved" means nobody has signed yet: wait and ask again. Otherwise resolution says APPROVED ' +
+        'or DENIED and signed_by says who. An approval records agreement only; Playroom has not carried ' +
+        'the action out. status "chained" adds the tamper-evident entry_hash; "pending_anchor" means ' +
+        'the answer is final and the hash follows at the next anchor.',
       inputSchema: {
         decision_id: z.string().min(1).max(128).describe('The decision id from a CO_SIGN verdict.'),
       },
