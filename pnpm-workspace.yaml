@@ -16,3 +16,12 @@ allowBuilds:
 # lockfile. If an urgent fix is younger than that, name it in
 # `minimumReleaseAgeExclude` for that one install.
 minimumReleaseAge: 10080
+
+# Next.js pins postcss at exactly 8.4.31, which carries known advisories about
+# reading attacker-written CSS. Playroom only ever compiles its own stylesheets,
+# so they cannot be reached here — but the pin keeps `pnpm audit` noisy, and a
+# noisy audit hides the next real finding. The override moves Next onto the
+# patched 8.5 line. Checked when it was added: the production build's stylesheet
+# is byte-for-byte identical under both versions. Drop this once Next lifts its pin.
+overrides:
+  'next>postcss': ^8.5.23
