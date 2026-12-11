@@ -41,6 +41,20 @@ COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
 COPY packages/fabric/package.json packages/fabric/
 COPY packages/adapters/package.json packages/adapters/
+# EVERY WORKSPACE PACKAGE THE API IMPORTS MUST BE LISTED HERE, and seven were not. pnpm only installs
+# a package's dependencies if that package's manifest is present when the install runs. These seven
+# arrived in August 2026, after this file was last edited, so the install passed without them and
+# then `COPY . .` delivered their source with nothing to resolve against: `@playroom/hosts` could
+# not find the MCP SDK or zod, `@playroom/receipt` could not find `@playroom/fabric`, and the server
+# died on its first import. Nothing warns about this at build time — a new package under packages/
+# that the api imports needs a line here or the image boots dead.
+COPY packages/hosts/package.json packages/hosts/
+COPY packages/egress/package.json packages/egress/
+COPY packages/receipt/package.json packages/receipt/
+COPY packages/reconcile/package.json packages/reconcile/
+COPY packages/screen/package.json packages/screen/
+COPY packages/write/package.json packages/write/
+COPY packages/x-read/package.json packages/x-read/
 
 # The api's own dependencies plus the workspace packages it imports. NOT `--prod`: `tsx` is a root
 # devDependency and it is the entrypoint, so pruning it would remove the thing that starts.
