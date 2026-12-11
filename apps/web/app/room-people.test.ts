@@ -61,10 +61,12 @@ const roster = [amara, jerry, scout, claudeA, claudeB];
 
 describe('a face', () => {
   it('takes one or two letters from the name', () => {
-    expect(initials('Sam')).toBe('S');
+    expect(initials('Sam')).toBe('Sa');
+    // Two members who share a first letter still get different faces.
+    expect(initials('Sol')).not.toBe(initials('Sam'));
     expect(initials('Claude Code')).toBe('CC');
     expect(initials('  release-notes bot ')).toBe('RB');
-    expect(initials('Élodie')).toBe('É');
+    expect(initials('Élodie')).toBe('Él');
     expect(initials('···')).toBe('?');
   });
 
@@ -94,7 +96,7 @@ describe('a face', () => {
 
   it('falls back to letters from the id for a member the roster does not know', () => {
     const html = renderToStaticMarkup(createElement(Face, { name: 'ghost' }));
-    expect(html).toContain('>G<');
+    expect(html).toContain('>Gh<');
     expect(html).toContain('data-pr-kind="unknown"');
   });
 });

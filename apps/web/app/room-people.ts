@@ -7,16 +7,19 @@ import type { RosterMember } from './roster';
 // header, and the list that appears when someone types `@`. Pure and separate from the room so
 // each can be tested without a socket.
 
-/** One or two letters to stand for a member where there is no picture. */
+/** Two letters to stand for a member where there is no picture. */
 export function initials(name: string): string {
   const words = name
     .trim()
     .split(/[\s._-]+/)
     .filter((w) => /[\p{L}\p{N}]/u.test(w));
   if (words.length === 0) return '?';
-  const first = [...words[0]][0] ?? '?';
-  const second = words.length > 1 ? ([...words[words.length - 1]][0] ?? '') : '';
-  return (first + second).toUpperCase();
+  const letters = [...words[0]];
+  const first = (letters[0] ?? '?').toUpperCase();
+  // Two words give two capitals. One word gives its first two letters, so Sam and Sol, who share
+  // a room more often than not, are "Sa" and "So" and not two identical faces.
+  if (words.length > 1) return first + ([...words[words.length - 1]][0] ?? '').toUpperCase();
+  return first + (letters[1] ?? '').toLowerCase();
 }
 
 /**

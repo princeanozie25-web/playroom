@@ -24,7 +24,12 @@ export function ThemeToggle({
   // Lazy initializer, not a hardcoded 'light': a dark-theme visitor used to see a mislabeled
   // "Switch to dark theme" / aria-pressed=false control on first paint until a post-mount effect
   // corrected it. Reading the resolved theme up front means the very first client render is correct.
-  const [theme, setTheme] = useState<PlayroomTheme>(readLandingTheme);
+  // START FROM WHAT THE SERVER DREW, then read the real theme once mounted. Reading it in the
+  // initializer made the first client render differ from the server's on a dark-theme visit, and
+  // React keeps server attributes it is told not to warn about: the button went on announcing
+  // "Switch to dark theme" on a page that was already dark, and a labelled button threw a
+  // hydration error. The icon is drawn from the page's theme attribute by CSS, so nothing flashes.
+  const [theme, setTheme] = useState<PlayroomTheme>('light');
 
   useEffect(() => {
     // Reconcile once after hydration in case the server's neutral 'light' differed from the theme the
