@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { headline, relativeTime, type AttentionView, type NeedsYouItem } from '../attention';
 import { visibleText } from '../decision-view';
 import { HOOK, pr } from '../hooks';
+import { AgentTools } from './AgentTools';
+import { ClaimHandle } from './ClaimHandle';
 
 // THE HOME SCREEN: NEEDS YOU, WORKING, DONE.
 //
@@ -50,16 +52,36 @@ function Ask({ view, item }: { view: AttentionView; item: NeedsYouItem }) {
   );
 }
 
-export function HomeView({ view, now }: { view: AttentionView; now: Date }) {
+export function HomeView({
+  view,
+  now,
+  doorUrl,
+}: {
+  view: AttentionView;
+  now: Date;
+  /** The address an outside assistant connects to, shown when an agent is created. */
+  doorUrl: string;
+}) {
   const waiting = view.needs_you.length;
   return (
     <div className="hub" {...pr(HOOK.hub)}>
       <header className="hub-head">
-        <p className="hub-kicker">{name(view, view.member_id)}</p>
+        <p className="hub-kicker">
+          {name(view, view.member_id)}
+          {view.handle && (
+            <span className="hub-handle" {...pr(HOOK.hubHandle)}>
+              @{view.handle}
+            </span>
+          )}
+        </p>
         <h1 className="hub-title" {...pr(HOOK.hubHeadline)}>
           {headline(waiting)}
         </h1>
       </header>
+
+      {/* ONE-TIME, AND ONLY FOR SOMEONE WHO CAN: a person with a standing identity and no handle
+          yet. Once claimed it never appears again. */}
+      {view.can_claim_handle && <ClaimHandle agents={view.my_agents} />}
 
       <section className="hub-group" aria-labelledby="hub-needs" {...pr(HOOK.hubNeedsYou)}>
         <h2 id="hub-needs" className="hub-group__title">
@@ -149,6 +171,39 @@ export function HomeView({ view, now }: { view: AttentionView; now: Date }) {
           </ul>
         )}
       </section>
+
+      {(view.my_agents.length > 0 || view.can_create_agents) && (
+        <section className="hub-group" aria-labelledby="hub-agents" {...pr(HOOK.hubAgents)}>
+          <h2 id="hub-agents" className="hub-group__title">
+            Your agents <span className="hub-count">{view.my_agents.length}</span>
+          </h2>
+          {view.can_create_agents ? (
+            // SOMEONE WHO CAN MAKE AGENTS gets the working version: the same list, with the controls
+            // to add one to a room, replace its secret, and create another.
+            <AgentTools
+              agents={view.my_agents}
+              rooms={view.rooms}
+              doorUrl={doorUrl}
+              canClaimHandle={view.can_claim_handle}
+            />
+          ) : (
+            <ul className="hub-agents">
+              {view.my_agents.map((agent) => (
+                <li key={agent.id} className="hub-agents__row">
+                  <div className="hub-agents__who">
+                    <span className="hub-agents__name">{agent.display_name}</span>
+                    {agent.handle ? (
+                      <code className="hub-agents__handle">@{agent.handle}</code>
+                    ) : (
+                      <span className="hub-agents__none">no address yet</span>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section className="hub-group" aria-labelledby="hub-rooms" {...pr(HOOK.hubRooms)}>
         <h2 id="hub-rooms" className="hub-group__title">

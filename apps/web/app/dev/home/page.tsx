@@ -15,6 +15,14 @@ const ago = (minutes: number): string => new Date(NOW.getTime() - minutes * 60_0
 
 const FIXTURE: AttentionView = {
   member_id: 'prince',
+  handle: 'prince',
+  can_claim_handle: false,
+  handles: { prince: 'prince', 'claude-main': 'prince/claude', sol: 'jerry/sol' },
+  my_agents: [
+    { id: 'claude-main', display_name: 'Claude', handle: 'prince/claude', owner_run: false },
+    { id: 'ag-1', display_name: 'Scout', handle: 'prince/scout', owner_run: true },
+  ],
+  can_create_agents: true,
   names: { prince: 'Prince', 'claude-main': 'Claude', sol: 'Sol', jerry: 'Jerry' },
   needs_you: [
     {
@@ -79,14 +87,19 @@ const FIXTURE: AttentionView = {
     },
   ],
   rooms: [
-    { id: 'launch-review', title: 'Launch review', last_activity: ago(4) },
-    { id: 'jerrys-room', title: 'Jerry and Prince', last_activity: ago(0.4) },
-    { id: 'scratch', title: 'Scratch', last_activity: null },
+    { id: 'launch-review', title: 'Launch review', last_activity: ago(4), owned: true },
+    { id: 'jerrys-room', title: 'Jerry and Prince', last_activity: ago(0.4), owned: false },
+    { id: 'scratch', title: 'Scratch', last_activity: null, owned: true },
   ],
 };
 
 const EMPTY: AttentionView = {
   member_id: 'prince',
+  handle: null,
+  can_claim_handle: true,
+  handles: {},
+  my_agents: [{ id: 'claude-main', display_name: 'Claude', handle: null, owner_run: false }],
+  can_create_agents: true,
   names: { prince: 'Prince' },
   needs_you: [],
   working: [],
@@ -107,7 +120,7 @@ export default async function HomeFixture({
         <AppBrand href="/home" />
         <ThemeToggle showLabel={false} />
       </header>
-      <HomeView view={empty ? EMPTY : FIXTURE} now={NOW} />
+      <HomeView view={empty ? EMPTY : FIXTURE} now={NOW} doorUrl="https://api.example.test/mcp" />
     </main>
   );
 }

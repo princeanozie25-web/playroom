@@ -44,10 +44,30 @@ export interface RoomItem {
   id: string;
   title: string;
   last_activity: string | null;
+  /** Whether the viewer created this room, and so may add their agents to it. */
+  owned: boolean;
+}
+
+export interface MyAgent {
+  id: string;
+  display_name: string;
+  handle: string | null;
+  /** True for an agent its owner runs on their own assistant; false for one hosted here. */
+  owner_run: boolean;
 }
 
 export interface AttentionView {
   member_id: string;
+  /** The viewer's own handle, or null if they have not claimed one. */
+  handle: string | null;
+  /** Whether the viewer may claim one now. */
+  can_claim_handle: boolean;
+  /** Full handles of the members this view mentions, by member id. */
+  handles: Record<string, string>;
+  /** The viewer's own agents and the address each answers to. */
+  my_agents: MyAgent[];
+  /** Whether the viewer may create agents of their own. */
+  can_create_agents: boolean;
   names: Record<string, string>;
   needs_you: NeedsYouItem[];
   working: WorkingItem[];

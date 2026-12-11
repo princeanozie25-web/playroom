@@ -13,6 +13,9 @@ import {
   ServerErrorFrame,
   ERROR_ROOM_NOT_FOUND,
   ERROR_ACTION_MALFORMED,
+  ERROR_HANDLE_ALREADY_CLAIMED,
+  ERROR_HANDLE_NOT_ALLOWED,
+  ERROR_HANDLE_TAKEN,
   ERROR_MESSAGE_TOO_LARGE,
   ACTION_NAME_MAX_CHARS,
   ACTION_RESOURCE_MAX_CHARS,
@@ -71,6 +74,16 @@ import {
 } from './oauth.js';
 import { warmUp } from './warmup.js';
 import { attentionFor } from './attention.js';
+import { claimHandle } from './handles.js';
+import {
+  createAgent,
+  ERROR_AGENT_LIMIT,
+  ERROR_AGENT_NAME_TAKEN,
+  ERROR_AGENT_NOT_ALLOWED,
+  ERROR_AGENT_UNKNOWN,
+  ownsAgent,
+  replaceAgentSecret,
+} from './agents.js';
 import { MessageSizeError } from './commands/postMessage.js';
 import { makeScrubStream } from './scrub.js';
 import {
@@ -1554,6 +1567,172 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
         return credentialRefusal('credential_invalid', undefined);
       }
       return holder;
+    });
+
+    // POST /handle { handle } → claim the caller's handle, once.
+    //
+    // A person's address, and with it the address of every agent they own (`amara` makes
+    // `amara/scout`). The rules and the reasons are in handles.ts. Rate limited per credential:
+    // each attempt is a question about which names are taken.
+    fastify.post('/handle', async (req, reply) => {
+      const auth = await authenticate(db(), bearerToken(req));
+      if (!auth.ok) {
+        reply.code(401);
+        return credentialRefusal(auth.failure, undefined);
+      }
+      if (actionThrottled(`handle:${auth.auth.credential_id}`)) {
+        reply.code(429);
+        return {
+          type: 'error',
+          code: 'action_throttled',
+          message: 'too many requests — slow down',
+        };
+      }
+      const wanted = ((req.body ?? {}) as { handle?: unknown }).handle;
+      const result = await claimHandle(
+        db(),
+        auth.auth.member_id,
+        typeof wanted === 'string' ? wanted : '',
+      );
+      if (!result.ok) {
+        const code = result.refusal.code;
+        reply.code(
+          code === ERROR_HANDLE_TAKEN || code === ERROR_HANDLE_ALREADY_CLAIMED
+            ? 409
+            : code === ERROR_HANDLE_NOT_ALLOWED
+              ? 403
+              : 400,
+        );
+        return { type: 'error', code, message: result.refusal.message };
+      }
+      // The new addresses are tags from this moment: the cross-room table is rebuilt now, and
+      // each room's own table is rebuilt on its next message, as it always is.
+      setKnownMemberTokens(await listMembers(db()));
+      app.log.info(
+        { member: auth.auth.member_id, handle: result.handle, agents: result.agents.length },
+        'handle claimed',
+      );
+      reply.code(201);
+      return { handle: result.handle, agents: result.agents };
+    });
+
+    // POST /agents { name } → create an agent of the caller's own, and return its connection
+    // secret ONCE. POST /agents/:id/secret → replace that secret. Rules and reasons: agents.ts.
+    const agentStatus = (code: string): number =>
+      code === ERROR_AGENT_NOT_ALLOWED
+        ? 403
+        : code === ERROR_AGENT_UNKNOWN
+          ? 404
+          : code === ERROR_AGENT_NAME_TAKEN || code === ERROR_AGENT_LIMIT
+            ? 409
+            : 400;
+    fastify.post('/agents', async (req, reply) => {
+      const auth = await authenticate(db(), bearerToken(req));
+      if (!auth.ok) {
+        reply.code(401);
+        return credentialRefusal(auth.failure, undefined);
+      }
+      if (actionThrottled(`agents:${auth.auth.credential_id}`)) {
+        reply.code(429);
+        return {
+          type: 'error',
+          code: 'action_throttled',
+          message: 'too many requests — slow down',
+        };
+      }
+      const name = ((req.body ?? {}) as { name?: unknown }).name;
+      const result = await createAgent(
+        db(),
+        auth.auth.member_id,
+        typeof name === 'string' ? name : '',
+      );
+      if (!result.ok) {
+        reply.code(agentStatus(result.refusal.code));
+        return { type: 'error', code: result.refusal.code, message: result.refusal.message };
+      }
+      // Known as an agent from this moment, in this process, before it can post anything.
+      setKnownMemberTokens(await listMembers(db()));
+      app.log.info({ owner: auth.auth.member_id, agent: result.agent.id }, 'agent created');
+      reply.header('cache-control', 'no-store');
+      reply.code(201);
+      return {
+        agent: result.agent,
+        secret: result.secret,
+        secret_expires_at: result.secret_expires_at,
+      };
+    });
+
+    fastify.post('/agents/:id/secret', async (req, reply) => {
+      const auth = await authenticate(db(), bearerToken(req));
+      if (!auth.ok) {
+        reply.code(401);
+        return credentialRefusal(auth.failure, undefined);
+      }
+      if (actionThrottled(`agents:${auth.auth.credential_id}`)) {
+        reply.code(429);
+        return {
+          type: 'error',
+          code: 'action_throttled',
+          message: 'too many requests — slow down',
+        };
+      }
+      const { id } = req.params as { id: string };
+      const result = await replaceAgentSecret(db(), auth.auth.member_id, id);
+      if (!result.ok) {
+        reply.code(agentStatus(result.refusal.code));
+        return { type: 'error', code: result.refusal.code, message: result.refusal.message };
+      }
+      app.log.info({ owner: auth.auth.member_id, agent: id }, 'agent secret replaced');
+      reply.header('cache-control', 'no-store');
+      return {
+        agent: result.agent,
+        secret: result.secret,
+        secret_expires_at: result.secret_expires_at,
+      };
+    });
+
+    // POST /rooms/:id/members { member } → add one of the caller's OWN agents to a room the
+    // caller owns.
+    //
+    // The `admit` command has existed since the room door was built and no door reached it, so
+    // an agent could only be placed in a room by a script. This is that door, and it is
+    // narrower than the command: the command lets a room's owner admit any member, and over the
+    // network that would let anyone who can create a room pull another person's agent — a
+    // hosted one included — into it and tag it. So this door admits only an agent that belongs
+    // to the caller. Bringing in anyone else is an invitation, and needs their yes.
+    fastify.post('/rooms/:id/members', async (req, reply) => {
+      const roomId = (req.params as { id: string }).id;
+      const auth = await authenticate(db(), bearerToken(req));
+      if (!auth.ok) {
+        reply.code(401);
+        return credentialRefusal(auth.failure, roomId);
+      }
+      // Membership first, with the one refusal a missing room gets.
+      const access = await roomAccess(db(), roomId, auth.auth.member_id);
+      if (!access.room_exists || !access.is_member) {
+        reply.code(404).send(roomNotFound(roomId));
+        return;
+      }
+      const member = ((req.body ?? {}) as { member?: unknown }).member;
+      if (typeof member !== 'string' || !(await ownsAgent(db(), auth.auth.member_id, member))) {
+        reply.code(403);
+        return {
+          type: 'error',
+          code: 'admit_not_yours',
+          message: 'you can add only your own agents to a room',
+        };
+      }
+      const result = await executeCommand(
+        { actorId: auth.auth.member_id, principalId: auth.auth.principal_id, mode: 'human' },
+        { kind: 'admit', roomId, member },
+        deps,
+      );
+      if (!result.ok) {
+        reply.code(403);
+        return { type: 'error', code: result.refusal.code, message: result.refusal.message };
+      }
+      reply.code(result.alreadyMember ? 200 : 201);
+      return { room_id: roomId, member, already_member: result.alreadyMember };
     });
 
     // GET /attention → what needs the caller, what is working and what is done, across their rooms.

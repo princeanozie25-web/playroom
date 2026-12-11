@@ -93,6 +93,7 @@ interface ApiMember {
   policy_version: string | null;
   expires: string | null;
   badge_hash: string | null;
+  handle?: string | null;
 }
 
 /**
