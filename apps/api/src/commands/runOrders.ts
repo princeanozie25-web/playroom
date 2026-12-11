@@ -145,7 +145,7 @@ export async function fireOrderCycle(
   // A pre-check, no retry, out loud — the same refusal a stranger's tag gets (spend.ts), one level up:
   // a loop must not be the thing that runs my provider key past the ceiling while nobody is watching.
   // Paused, not terminal: it can resume once the ceiling resets, and a person can resume it sooner.
-  const spend = await spendToday(deps.pool);
+  const spend = await spendToday(deps.pool, roomId);
   if (spend.exceeded) {
     await stopOrder(
       deps,
@@ -332,9 +332,10 @@ async function orderExpired(pool: CommandDeps['pool'], order: OrderRow): Promise
 
 /** A short phrase naming the ceiling, for the pause sentence. No spend figure — see spend.ts. */
 function ceilingPhrase(spend: SpendState): string {
+  const which = spend.scope === 'room' ? ' for this room' : '';
   return spend.ceiling_usd === null
-    ? "today's spending ceiling"
-    : `today's $${spend.ceiling_usd} spending ceiling`;
+    ? `today's spending ceiling${which}`
+    : `today's $${spend.ceiling_usd} spending ceiling${which}`;
 }
 
 function plural(n: number, word: string): string {

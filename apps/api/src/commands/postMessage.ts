@@ -1,5 +1,5 @@
 import { performance } from 'node:perf_hooks';
-import type { ServerEvent } from '@playroom/shared';
+import { MESSAGE_MAX_CHARS, type ServerEvent } from '@playroom/shared';
 import { appendMessage } from '../events.js';
 import { summonRuling } from '../agent.js';
 import { loadRoomTokens } from '../members.js';
@@ -55,11 +55,30 @@ function refusalSentence(unknown: string[], elsewhere: string[]): string | null 
   return parts.length > 0 ? parts.join(' ') : null;
 }
 
+/**
+ * A message that is empty or over the cap. Thrown by the command so that EVERY door is held to the
+ * same size, including one that forgot to check: the doors refuse politely first, and this is what
+ * stops a door that did not.
+ */
+export class MessageSizeError extends Error {
+  constructor(public readonly length: number) {
+    super(
+      length === 0
+        ? 'a message needs some text'
+        : `a message may be at most ${MESSAGE_MAX_CHARS} characters; this one is ${length}`,
+    );
+    this.name = 'MessageSizeError';
+  }
+}
+
 export async function postMessageCommand(
   deps: CommandDeps,
   ctx: CommandContext,
   input: { roomId: string; clientMsgId: string; body: string },
 ): Promise<ServerEvent> {
+  if (input.body.length === 0 || input.body.length > MESSAGE_MAX_CHARS) {
+    throw new MessageSizeError(input.body.length);
+  }
   const t0 = performance.now(); // S0.3c span boundary: command entry
   // §8 ordering law: persist first, fan out only after COMMIT.
   const event = await appendMessage(

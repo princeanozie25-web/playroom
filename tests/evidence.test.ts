@@ -187,7 +187,10 @@ describe('the corpus is searchable (the failure that hid the rest)', () => {
       return staged.includes('\r\n');
     });
     expect(offenders).toEqual([]);
-  });
+    // One `git show` per tracked source file. That is several hundred process starts, which sits
+    // right at the default five seconds on a laptop and crosses it as the repo grows. The check
+    // is about content, not speed, so it gets room.
+  }, 30_000);
 });
 
 describe('claims a closeout asserted by grep', () => {

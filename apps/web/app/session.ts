@@ -36,19 +36,25 @@ export async function sessionToken(): Promise<string | undefined> {
 /**
  * The credential the BFF should authenticate with, and WHO it belongs to.
  *
- * A REDEEMED SESSION WINS OVER THE DEPLOYMENT'S OWN TOKEN, always. `PLAYROOM_WEB_TOKEN` is mine —
- * it acts as `prince` — so if the fallback took precedence, or applied when a session existed, a
- * tester's acts would be recorded as MINE. That is not a degraded experience; it is the audit log
- * telling a lie, and attribution is the product.
+ * A SESSION, OR NOTHING — on anything that was built to be served. `PLAYROOM_WEB_TOKEN` is the
+ * owner's own credential; it acts as `prince`. It used to be the fallback for every request without
+ * a session, on the reasoning that the only browser without one was mine. On a public URL that is
+ * not who arrives: every visitor who had not redeemed a code read rooms, posted and approved AS THE
+ * OWNER, because the website attached the owner's credential for them.
  *
- * The fallback stays because the capture harness and my own browser depend on it, and because a
- * deployment with no testers yet should still open.
+ * So the fallback now exists only under `next dev` and the test runner, where the one browser
+ * really is the developer's and the bootstrap script has written the variable for exactly that.
+ * A built app (`next build` sets NODE_ENV to `production`) ignores the variable entirely, whether
+ * or not it is set — the owner signs in at `/signin` like anyone else, and gets a cookie.
+ *
+ * A redeemed or signed-in session still wins over the fallback, always: attribution is the product.
  */
 export async function viewerCredential(): Promise<
   { token: string; source: 'session' | 'deployment' } | undefined
 > {
   const session = await sessionToken();
   if (session) return { token: session, source: 'session' };
+  if (process.env.NODE_ENV === 'production') return undefined;
   const deployment = process.env.PLAYROOM_WEB_TOKEN;
   return deployment ? { token: deployment, source: 'deployment' } : undefined;
 }

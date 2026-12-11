@@ -59,9 +59,10 @@ describe('room creation forwards the viewer credential, never the deployment tok
     expect(payload.code).toBe('credential_required');
   });
 
-  it('the deployment token remains a valid credential — prince (no session) is NOT locked out', async () => {
-    // The STOP-gate property, as a test: closing the attribution gap must not make creation unreachable
-    // for the owner, whose browser holds the deployment token and no session.
+  it('a local-development fallback credential is forwarded as given', async () => {
+    // The route sends whatever `viewerCredential` resolves. WHEN that may be the deployment token is
+    // `session.ts`'s decision — under `next dev` only, never in a built app — and is asserted in
+    // `session.test.ts`, not here.
     mockCred.mockResolvedValue({ token: 'DEPLOYMENT-prince-token', source: 'deployment' });
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ id: 'room-2' }), {

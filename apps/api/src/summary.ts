@@ -121,7 +121,7 @@ export async function maintainRoomSummary(
     // A summariser call spends money on a real key, so it answers to the same ceiling a turn does
     // (S-LIVE). When the ceiling is reached no turns run anyway, so nothing needs the summary until
     // it resets — skipping is both the honest cap and the harmless one.
-    const spend = await spendToday(deps.pool);
+    const spend = await spendToday(deps.pool, roomId);
     if (spend.exceeded) {
       deps.log.warn(
         { room_id: roomId, spent_usd: spend.spent_usd, ceiling_usd: spend.ceiling_usd },

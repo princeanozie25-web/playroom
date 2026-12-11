@@ -10,6 +10,7 @@ import {
   type FormEvent,
 } from 'react';
 import {
+  MESSAGE_MAX_CHARS,
   WS_CLOSE_ROOM_NOT_FOUND,
   type ClientSend,
   type DecisionEvent,
@@ -1083,6 +1084,9 @@ export function Room({
             className="what"
             rows={1}
             placeholder="Message the room"
+            // The server refuses a longer message whole; stopping at the cap here means nobody
+            // writes one only to have it refused.
+            maxLength={MESSAGE_MAX_CHARS}
             aria-describedby="composer-hint"
             value={body}
             onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setBody(e.target.value)}
