@@ -54,6 +54,19 @@ function rowToServerEvent(row: EventRow): ServerEvent {
 }
 
 /**
+ * A caller asked to create a room whose id belongs to a room they are not in.
+ *
+ * Typed so the route can answer it as a refusal (409) rather than a crash, and so no caller can
+ * mistake it for success.
+ */
+export class RoomIdTakenError extends Error {
+  constructor(public readonly roomId: string) {
+    super(`room id ${roomId} is already in use`);
+    this.name = 'RoomIdTakenError';
+  }
+}
+
+/**
  * Create a room, or return the existing one if the id is already taken (so a stable slug like
  * `demo-room` is safe to POST repeatedly).
  *
@@ -99,22 +112,41 @@ export async function createRoom(
        RETURNING id, title, created_at, created_by`,
       [id, title, creator],
     );
+    let row = inserted.rows[0];
+    if (!row) {
+      // THE ID IS TAKEN. Re-creating is idempotent ONLY for someone who already belongs here: the
+      // owner, or a member the owner admitted. For anyone else this used to fall through to the
+      // enrolment below, which made "create a room with an id that exists" a way INTO that room —
+      // history, roster and all — for any credential holder, a guest included. A room's membership
+      // changes through `admit` and room codes, and through nothing else.
+      const existing = await client.query<RoomRow & { is_member: boolean }>(
+        `SELECT r.id, r.title, r.created_at, r.created_by,
+                EXISTS (
+                  SELECT 1 FROM room_members WHERE room_id = r.id AND member_id = $2
+                ) AS is_member
+           FROM rooms AS r WHERE r.id = $1`,
+        [id, creator],
+      );
+      const found = existing.rows[0];
+      if (!found || (!found.is_member && found.created_by !== creator)) {
+        throw new RoomIdTakenError(id);
+      }
+      row = {
+        id: found.id,
+        title: found.title,
+        created_at: found.created_at,
+        created_by: found.created_by,
+      };
+    }
     // THE CREATOR, AND ONLY THE CREATOR. This is the whole of the room's initial membership now (ADR-009).
     // A room with no members is unopenable by anyone including its author, so this row is not optional; and
     // it is the ceiling too — no blanket enrol follows it. Everyone else arrives through an explicit admit.
+    // Reached only by the caller who just created the room, or who already owns or belongs to it.
     await client.query(
       `INSERT INTO room_members (room_id, member_id) VALUES ($1, $2)
        ON CONFLICT DO NOTHING`,
       [id, creator],
     );
-    const row =
-      inserted.rows[0] ??
-      (
-        await client.query<RoomRow>(
-          'SELECT id, title, created_at, created_by FROM rooms WHERE id = $1',
-          [id],
-        )
-      ).rows[0];
     await client.query('COMMIT');
     return row;
   } catch (err) {

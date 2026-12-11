@@ -110,6 +110,8 @@ export async function startTestServer(
     oauthRateWindowMs?: number;
     // A3: run the in-process audit anchor on a short interval so a test can watch a commitment get chained.
     anchorIntervalMs?: number;
+    // Stand the server behind a pretend proxy that reports the caller's address in this header.
+    clientIpHeader?: string;
   } = {},
 ): Promise<TestServer> {
   const app = buildServer({
@@ -124,6 +126,7 @@ export async function startTestServer(
     oauthRateMax: opts.oauthRateMax,
     oauthRateWindowMs: opts.oauthRateWindowMs,
     anchorIntervalMs: opts.anchorIntervalMs,
+    clientIpHeader: opts.clientIpHeader,
   });
   await app.listen({ port: 0, host: '127.0.0.1' });
   // Narrow, don't cast: a port-0 TCP listen returns an AddressInfo object, never
