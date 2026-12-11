@@ -5,6 +5,10 @@ import {
   ERROR_DOCUMENT_ROOM_FULL,
   ERROR_DOCUMENT_TOO_LARGE,
   ERROR_DOCUMENT_UNKNOWN,
+  DOCUMENT_PROVENANCE_MAX_CHARS,
+  DOCUMENT_PURPOSE_MAX_CHARS,
+  DOCUMENT_TITLE_MAX_CHARS,
+  DOCUMENT_TYPE_MAX_CHARS,
 } from '@playroom/shared';
 import { screen as classifyText, summarize } from '@playroom/screen';
 import { appendDocumentAdded, appendDocumentRemoved } from '../events.js';
@@ -87,6 +91,33 @@ export async function uploadDocumentCommand(
       ERROR_DOCUMENT_MALFORMED,
       'a document needs a title, a purpose, a provenance and some content — the purpose is what ' +
         'lets a reader decide whether it is relevant to them',
+    );
+  }
+
+  // 2b. THE LABELS HAVE A SIZE TOO. The body was capped and these were not — and the title and the
+  //     purpose are the two parts of a document every agent is shown on every turn, whether or not
+  //     the body fits. An uncapped purpose was a second, larger body with a friendlier name.
+  if (
+    title.length > DOCUMENT_TITLE_MAX_CHARS ||
+    purpose.length > DOCUMENT_PURPOSE_MAX_CHARS ||
+    provenance.length > DOCUMENT_PROVENANCE_MAX_CHARS ||
+    input.declaredType.length > DOCUMENT_TYPE_MAX_CHARS
+  ) {
+    deps.log.warn(
+      {
+        ...base,
+        title: title.length,
+        purpose: purpose.length,
+        provenance: provenance.length,
+        code: ERROR_DOCUMENT_MALFORMED,
+      },
+      'upload refused: a label is over its cap',
+    );
+    return refuse(
+      ERROR_DOCUMENT_MALFORMED,
+      `a document's title may be at most ${DOCUMENT_TITLE_MAX_CHARS} characters, its purpose ` +
+        `${DOCUMENT_PURPOSE_MAX_CHARS} and its provenance ${DOCUMENT_PROVENANCE_MAX_CHARS} — ` +
+        'the detail belongs in the document itself',
     );
   }
 

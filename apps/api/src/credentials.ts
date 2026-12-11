@@ -208,6 +208,8 @@ export interface CredentialHolder {
   /** True for a guest principal — a seat a room code created, not a standing identity. */
   guest: boolean;
   expires_at: string | null;
+  /** The handle of the person this member belongs to, or null if none is claimed yet. */
+  owner_handle: string | null;
 }
 
 /**
@@ -226,8 +228,10 @@ export async function credentialHolder(
     kind: 'human' | 'agent';
     guest: boolean;
     expires_at: Date | null;
+    owner_handle: string | null;
   }>(
-    `SELECT m.id AS member_id, m.display_name, m.kind, p.guest, c.expires_at
+    `SELECT m.id AS member_id, m.display_name, m.kind, p.guest, c.expires_at,
+            p.handle AS owner_handle
        FROM member_credentials AS c
        JOIN members AS m ON m.id = c.member_id
        JOIN principals AS p ON p.id = m.principal_id
@@ -242,5 +246,6 @@ export async function credentialHolder(
     kind: row.kind,
     guest: row.guest === true,
     expires_at: row.expires_at ? row.expires_at.toISOString() : null,
+    owner_handle: row.owner_handle,
   };
 }

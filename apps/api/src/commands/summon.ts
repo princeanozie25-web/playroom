@@ -1,3 +1,4 @@
+import { CONNECTED_ADAPTER_ID } from '../agents.js';
 import { randomUUID } from 'node:crypto';
 import { evaluate, type Verdict } from '@playroom/fabric';
 import { isAgentActor, SUMMON_INITIATE_ACTION } from '../agent.js';
@@ -267,6 +268,15 @@ export interface FireSummonInput {
  * co-signed summon would return CO_SIGN again and it would never fire. THE ONLY PLACE A SUMMON IS
  * BUILT stays true: the authority decision happens before these two entrances, never inside this one.
  */
+/** Is this member an agent its owner runs on their own assistant (created in the product)? */
+async function isOwnerRun(pool: CommandDeps['pool'], memberId: string): Promise<boolean> {
+  const { rows } = await pool.query<{ adapter_id: string | null }>(
+    'SELECT adapter_id FROM members WHERE id = $1',
+    [memberId],
+  );
+  return rows[0]?.adapter_id === CONNECTED_ADAPTER_ID;
+}
+
 export async function fireSummon(deps: CommandDeps, input: FireSummonInput): Promise<void> {
   // ── IS THIS MEMBER REACHABLE? ─────────────────────────────────────────────────────────
   //
@@ -337,7 +347,12 @@ export async function fireSummon(deps: CommandDeps, input: FireSummonInput): Pro
       input.roomId,
       'system',
       `sys-noroute-${input.causeSeq}-${input.member}`,
-      `${input.member} cannot be reached: ${selection.failed_constraint}.`,
+      (await isOwnerRun(deps.pool, input.member))
+        ? // AN OWNER-RUN AGENT IS NOT WOKEN FROM HERE, and that is not a fault. Its owner's own
+          // assistant reads its tags when it next checks in, so the room is told that, instead of
+          // being told the agent is unreachable.
+          `${input.member} runs on its owner's own assistant, so Playroom does not wake it. It will see this the next time that assistant checks in.`
+        : `${input.member} cannot be reached: ${selection.failed_constraint}.`,
     );
     deps.bus.publish(input.roomId, notice);
     return;
