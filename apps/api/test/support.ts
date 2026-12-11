@@ -148,6 +148,16 @@ export async function startTestServer(
     close: async () => {
       // Closed FIRST: a socket still authenticating against this credential while the row
       // disappears would fail for a reason that has nothing to do with what a test was asserting.
+      //
+      // EVERY CONNECTION IS DROPPED BEFORE THE CLOSE, not only the idle ones. `app.close()` waits
+      // for any connection that is not idle, and Node counts a connection that was opened but has
+      // never sent a request as not idle. The MCP client's HTTP layer sometimes opens one of those
+      // and abandons it; the close then waits on a socket nobody will ever use. That surfaced as a
+      // 5-second timeout in about half the runs of one OAuth test once Fastify stopped cutting such
+      // connections off on close (5.11.1; it had done so up to 5.11.0). Nothing is worth waiting
+      // for at a test server's teardown, so it drops them all. The real entry point never calls
+      // `close()`, so this is a property of the test harness and not of the deployed server.
+      app.server.closeAllConnections();
       await app.close();
       await deleteTestCredential(credential.id);
     },

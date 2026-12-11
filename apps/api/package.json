@@ -7,8 +7,8 @@
     "dev": "tsx watch src/index.ts"
   },
   "dependencies": {
-    "@fastify/websocket": "^11.0.0",
-    "@modelcontextprotocol/sdk": "^1.30.0",
+    "@fastify/websocket": "^11.3.8",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@playroom/adapters": "workspace:*",
     "@playroom/egress": "workspace:*",
     "@playroom/fabric": "workspace:*",
@@ -19,13 +19,13 @@
     "@playroom/shared": "workspace:*",
     "@playroom/write": "workspace:*",
     "@playroom/x-read": "workspace:*",
-    "fastify": "^5.2.0",
-    "pg": "^8.13.0",
+    "fastify": "^5.12.8",
+    "pg": "^8.23.1",
     "web-push": "3.6.7"
   },
   "devDependencies": {
-    "@types/pg": "^8.11.10",
-    "@types/ws": "^8.5.12",
-    "ws": "^8.18.0"
+    "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
+    "ws": "^8.23.1"
   }
 }

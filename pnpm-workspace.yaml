@@ -9,3 +9,10 @@ packages:
 allowBuilds:
   esbuild: true
   sharp: true
+
+# Cool-off for new releases: never resolve a version that has been on the
+# registry for less than 7 days (the value is minutes). A hijacked release is
+# usually caught and pulled within days, so waiting keeps it out of the
+# lockfile. If an urgent fix is younger than that, name it in
+# `minimumReleaseAgeExclude` for that one install.
+minimumReleaseAge: 10080
