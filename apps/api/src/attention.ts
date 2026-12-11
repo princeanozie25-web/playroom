@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import { fullHandle } from '@playroom/shared';
+import { CONNECTED_ADAPTER_ID } from './agents.js';
 import { decisionExpiryMs } from './decisions.js';
 import { memberRecord, principalOf } from './members.js';
 
@@ -63,6 +64,8 @@ export interface RoomItem {
   title: string;
   /** The newest event in the room, or null for a room nothing has happened in. */
   last_activity: string | null;
+  /** Whether the caller created this room, and so may add their agents to it. */
+  owned: boolean;
 }
 
 export interface AttentionView {
@@ -74,7 +77,15 @@ export interface AttentionView {
   /** The full handle of every member this view mentions that has one, by member id. */
   handles: Record<string, string>;
   /** The agents that belong to the caller's own principal, with the address each answers to. */
-  my_agents: Array<{ id: string; display_name: string; handle: string | null }>;
+  my_agents: Array<{
+    id: string;
+    display_name: string;
+    handle: string | null;
+    /** True for an agent its owner runs on their own assistant; false for one hosted here. */
+    owner_run: boolean;
+  }>;
+  /** Whether the caller may create agents: a person with a standing identity. */
+  can_create_agents: boolean;
   needs_you: NeedsYouItem[];
   working: WorkingItem[];
   done: DoneItem[];
@@ -211,9 +222,10 @@ export async function attentionFor(pool: Pool, memberId: string): Promise<Attent
   const rooms = await pool.query<{
     id: string;
     title: string;
+    created_by: string | null;
     last_activity: Date | string | null;
   }>(
-    `SELECT r.id, r.title,
+    `SELECT r.id, r.title, r.created_by,
             (SELECT max(e.ts) FROM events AS e WHERE e.room_id = r.id) AS last_activity
        FROM rooms AS r
        JOIN room_members AS rm ON rm.room_id = r.id AND rm.member_id = $1
@@ -250,6 +262,7 @@ export async function attentionFor(pool: Pool, memberId: string): Promise<Attent
   const handles: Record<string, string> = {};
   let ownHandle: string | null = null;
   let canClaim = false;
+  let canOwnAgents = false;
   for (const row of named.rows) {
     names[row.id] = row.display_name;
     const full =
@@ -260,6 +273,7 @@ export async function attentionFor(pool: Pool, memberId: string): Promise<Attent
     if (row.id === memberId) {
       ownHandle = row.owner_handle;
       canClaim = row.kind === 'human' && !row.guest && row.owner_handle === null;
+      canOwnAgents = row.kind === 'human' && !row.guest;
     }
   }
 
@@ -270,8 +284,10 @@ export async function attentionFor(pool: Pool, memberId: string): Promise<Attent
         display_name: string;
         owner_handle: string | null;
         member_handle: string | null;
+        adapter_id: string | null;
       }>(
-        `SELECT m.id, m.display_name, p.handle AS owner_handle, m.handle AS member_handle
+        `SELECT m.id, m.display_name, p.handle AS owner_handle, m.handle AS member_handle,
+                m.adapter_id
            FROM members AS m JOIN principals AS p ON p.id = m.principal_id
           WHERE m.principal_id = $1 AND m.kind = 'agent'
           ORDER BY m.display_name, m.id
@@ -287,7 +303,9 @@ export async function attentionFor(pool: Pool, memberId: string): Promise<Attent
       id: row.id,
       display_name: row.display_name,
       handle: fullHandle(row.owner_handle, row.member_handle),
+      owner_run: row.adapter_id === CONNECTED_ADAPTER_ID,
     })),
+    can_create_agents: canOwnAgents,
     can_claim_handle: canClaim,
     handles,
     names,
@@ -321,6 +339,7 @@ export async function attentionFor(pool: Pool, memberId: string): Promise<Attent
       id: row.id,
       title: row.title,
       last_activity: row.last_activity === null ? null : iso(row.last_activity),
+      owned: row.created_by === memberId,
     })),
   };
 }
