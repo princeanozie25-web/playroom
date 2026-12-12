@@ -147,7 +147,9 @@ export function buildRoomMcpServer(
         body: z.string().min(1).max(8000).describe('The message text.'),
         answers: TAG_SEQS.optional().describe(
           'The seq of each pending tag this message answers. Only those are cleared; other tags stay ' +
-            'pending. Omit it and every earlier tag in the room is treated as answered.',
+            'pending. Omit it and every earlier tag in the room is treated as answered. A tag can be ' +
+            'answered once: if you have already answered or acknowledged every tag named here, the ' +
+            'call is refused with already_answered and nothing is posted, so a retry is always safe.',
         ),
         client_msg_id: CLIENT_MSG_ID,
       },

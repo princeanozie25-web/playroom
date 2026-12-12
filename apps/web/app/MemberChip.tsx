@@ -3,7 +3,7 @@ import type { RosterMember } from './roster';
 // there pulls node:fs and node:crypto into the browser bundle and breaks `next build`.
 import { badgeSummary } from './badge';
 import { Face } from './Face';
-import { ownerLine } from './room-people';
+import { ownerLine, ownerTag } from './room-people';
 import { BadgeSurface } from './BadgeSurface';
 import { Panel } from './Panel';
 import { HOOK, pr } from './hooks';
@@ -152,6 +152,12 @@ export function MemberChip({ member, name }: { member?: RosterMember; name: stri
       <span className="chip-who">
         <span className="chip-name" {...pr(HOOK.author)}>
           {member ? member.display_name : name}
+          {member && ownerTag(member) !== '' && (
+            <span className="chip-owner" aria-hidden="true">
+              {' '}
+              {ownerTag(member)}
+            </span>
+          )}
         </span>
         {member && ownerLine(member) !== '' && (
           <span className="chip-sub">{ownerLine(member)}</span>

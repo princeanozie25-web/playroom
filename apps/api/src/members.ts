@@ -30,7 +30,7 @@ export interface MemberRecord {
   /** Null for a human member. Never a provider or a model — §6. */
   adapter_id: string | null;
   /**
-   * The address others tag, without the `@`: `amara` for a person, `amara/scout` for an agent
+   * The address others tag, without the `@`: `amara` for a person, `scout[amara]` for an agent
    * (its owner's handle, then its own). Null until the owner has claimed a handle.
    */
   handle: string | null;

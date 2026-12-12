@@ -54,7 +54,7 @@ export interface RosterMember {
   /** Which accent this member inherits from its principal. */
   accent: number | null;
   /**
-   * The address others tag, without the `@`: `amara` for a person, `amara/scout` for an agent.
+   * The address others tag, without the `@`: `amara` for a person, `scout[amara]` for an agent.
    * Null or absent until the owner has claimed a handle.
    */
   handle?: string | null;

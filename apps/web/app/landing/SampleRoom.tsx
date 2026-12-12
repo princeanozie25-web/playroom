@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Face } from '../Face';
-import { ownerLine, peopleLine } from '../room-people';
+import { ownerLine, ownerTag, peopleLine } from '../room-people';
 import {
   ASKABLE,
   CAST,
@@ -188,7 +188,11 @@ export function SampleRoom() {
               <div className="meet-line__main">
                 <p className="meet-line__by">
                   <span className="meet-line__name">{who.display_name}</span>
-                  <span className="meet-line__sub">{ownerLine(who)}</span>
+                  {ownerTag(who) !== '' ? (
+                    <span className="meet-line__owner">{ownerTag(who)}</span>
+                  ) : (
+                    <span className="meet-line__sub">{ownerLine(who)}</span>
+                  )}
                   {helped >= stepOf(line.id) && stepOf(line.id) > 0 && (
                     <span className="meet-step">
                       {stepOf(line.id)}

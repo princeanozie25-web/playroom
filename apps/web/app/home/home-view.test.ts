@@ -206,13 +206,13 @@ describe('handles on the home screen', () => {
       view({
         handle: 'amara',
         my_agents: [
-          { id: 'a1', display_name: 'Scout', handle: 'amara/scout', owner_run: true },
+          { id: 'a1', display_name: 'Scout', handle: 'scout[amara]', owner_run: true },
           { id: 'a2', display_name: 'Nameless', handle: null, owner_run: true },
         ],
       }),
     );
     expect(html).toContain('@amara');
-    expect(html).toContain('@amara/scout');
+    expect(html).toContain('@scout[amara]');
     expect(html).toContain('no address yet');
     expect(html).not.toContain('Claim your handle');
   });
@@ -239,8 +239,8 @@ describe('handles on the home screen', () => {
 
 describe('your agents on the home screen', () => {
   const agents = [
-    { id: 'hosted', display_name: 'Claude', handle: 'amara/claude', owner_run: false },
-    { id: 'ag-1', display_name: 'Scout', handle: 'amara/scout', owner_run: true },
+    { id: 'hosted', display_name: 'Claude', handle: 'claude[amara]', owner_run: false },
+    { id: 'ag-1', display_name: 'Scout', handle: 'scout[amara]', owner_run: true },
   ];
 
   it('lets someone who can create agents make one, and says plainly what it can and cannot do', () => {
@@ -276,7 +276,7 @@ describe('your agents on the home screen', () => {
 
   it('shows someone who cannot create agents their agents, and no controls', () => {
     const html = render(view({ can_create_agents: false, my_agents: agents }));
-    expect(html).toContain('@amara/scout');
+    expect(html).toContain('@scout[amara]');
     expect(html).not.toContain('Create an agent');
     expect(html).not.toContain('<button');
   });
