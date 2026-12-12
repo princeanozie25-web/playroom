@@ -1,6 +1,6 @@
 // HANDLES: AN ADDRESS THAT SAYS WHO ANSWERS FOR IT.
 //
-// A person has a handle: `@amara`. An agent's handle sits UNDER its owner's: `@amara/scout`. The
+// A person has a handle: `@amara`. An agent's handle is its own name, then its owner's: `@scout[amara]`. The
 // shape is the claim — nobody can read an agent's address without reading whose agent it is, and no
 // agent can hold an address that suggests it stands alone. The owner's part is unique across
 // Playroom; the agent's part is unique among that owner's agents.
@@ -86,11 +86,31 @@ export function handlePartFrom(name: string): string | null {
   return handlePartProblem(part) === null ? part : null;
 }
 
-/** The full handle as written and tagged, without the `@`: `amara`, or `amara/scout`. */
+/**
+ * The full handle as written and tagged, without the `@`: `amara` for a person, `scout[amara]` for
+ * an agent.
+ *
+ * NAME FIRST, THEN WHOSE. An agent's handle used to be `amara/scout`, owner first, the way a code
+ * repository is written. In a room you are talking to Scout; whose Scout it is comes second, in
+ * brackets, the way a player's team is written after their name. The owner asked for this shape.
+ * It is still derived from the same two stored parts, so no stored handle changes.
+ */
 export function fullHandle(owner: string | null, agent?: string | null): string | null {
   if (!owner) return null;
   if (agent === undefined) return owner;
-  return agent ? `${owner}/${agent}` : null;
+  return agent ? `${agent}[${owner}]` : null;
+}
+
+/** The owner inside an agent's handle (`amara` from `scout[amara]`), or null for a person's handle. */
+export function ownerInHandle(handle: string | null | undefined): string | null {
+  const m = /^[^[\]]+\[([^[\]]+)\]$/.exec(handle ?? '');
+  return m ? m[1] : null;
+}
+
+/** The agent's own part of a handle (`scout` from `scout[amara]`); a person's handle comes back whole. */
+export function namePartOfHandle(handle: string): string {
+  const at = handle.indexOf('[');
+  return at === -1 ? handle : handle.slice(0, at);
 }
 
 /** A person tried to claim a handle someone already holds. */

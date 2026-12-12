@@ -30,7 +30,7 @@ export interface RoomMember {
   kind: 'human' | 'agent';
   /** Whose member this is: the person's own name, or the name of an agent's owner. */
   owner: string;
-  /** The address to tag, without the `@` (`amara`, `amara/scout`), or null if none is claimed yet. */
+  /** The address to tag, without the `@` (`amara`, `scout[amara]`), or null if none is claimed yet. */
   handle: string | null;
 }
 

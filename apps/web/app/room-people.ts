@@ -41,14 +41,30 @@ export function tagFor(member: Pick<RosterMember, 'id' | 'handle'>): string {
   return `@${member.handle ?? member.id}`;
 }
 
-/** The line under a name: whose agent this is, and the handle if one is claimed. */
+/**
+ * Whose agent this is, as it is written after the name: `[jerry]`. Empty for a person, and for an
+ * agent whose owner has not claimed a handle yet.
+ *
+ * "Sol [jerry]" is how an agent is named everywhere: the one you are talking to first, whose it is
+ * second. It is also exactly what is typed to tag it, `@sol[jerry]`, so what is read and what is
+ * written are one thing.
+ */
+export function ownerTag(member: Pick<RosterMember, 'kind' | 'handle'>): string {
+  if (member.kind !== 'agent') return '';
+  const m = /\[([^[\]]+)\]$/.exec(member.handle ?? '');
+  return m ? `[${m[1]}]` : '';
+}
+
+/**
+ * The line under a name, in ordinary words: whose agent this is, or a person's own handle. An
+ * agent's handle is not repeated here, because it is already beside its name.
+ */
 export function ownerLine(member: RosterMember): string {
-  const parts: string[] = [];
-  if (member.kind === 'agent' && member.principal_name) {
-    parts.push(`${member.principal_name}${member.principal_name.endsWith('s') ? '’' : '’s'} agent`);
+  if (member.kind === 'agent') {
+    if (!member.principal_name) return '';
+    return `${member.principal_name}${member.principal_name.endsWith('s') ? '’' : '’s'} agent`;
   }
-  if (member.handle) parts.push(`@${member.handle}`);
-  return parts.join(' · ');
+  return member.handle ? `@${member.handle}` : '';
 }
 
 /** "2 people · 3 agents", with the singulars right and an empty side left out. */
@@ -62,7 +78,7 @@ export function peopleLine(members: Array<Pick<RosterMember, 'kind'>>): string {
 }
 
 /** The characters a tag is made of. The same set the server reads an address from. */
-const TAG_CHAR = /[a-z0-9_/-]/i;
+const TAG_CHAR = /[a-z0-9_[\]-]/i;
 
 /**
  * If the caret sits inside a tag being typed, where that tag starts and what has been typed of it.
@@ -96,8 +112,8 @@ export function tagMatches(
       member.display_name.toLowerCase(),
       member.id.toLowerCase(),
       (member.handle ?? '').toLowerCase(),
-      // The agent's own part of a full handle, so `@sco` finds `amara/scout`.
-      (member.handle ?? '').split('/').pop()?.toLowerCase() ?? '',
+      // The owner inside an agent's handle, so `@ama` also finds `scout[amara]`.
+      /\[([^[\]]+)\]$/.exec(member.handle ?? '')?.[1]?.toLowerCase() ?? '',
     ];
     let score = -1;
     if (q === '') score = 0;

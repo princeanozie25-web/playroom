@@ -23,6 +23,7 @@ import { Face } from '../../Face';
 import {
   insertTag,
   ownerLine,
+  ownerTag,
   peopleLine,
   tagFor,
   tagMatches,
@@ -409,9 +410,26 @@ async function fetchHistory(
   };
 }
 
-/** The quiet line beside a speaker's name: whose agent this is, and the handle if there is one. */
+/**
+ * What follows a speaker's name. An agent is "Sol [jerry]": the bracket says whose it is, in its
+ * owner's colour. An agent whose owner has no handle yet falls back to words ("Jerry's agent"),
+ * and a person shows their own handle.
+ */
 function BylineSub({ member }: { member?: RosterMember }) {
-  const line = member ? ownerLine(member) : '';
+  if (!member) return null;
+  const tag = ownerTag(member);
+  if (tag !== '') {
+    // Read aloud as words. "Sol, bracket, jerry, bracket" tells a listener nothing.
+    return (
+      <span className="byline-owner">
+        <span aria-hidden="true">{tag}</span>
+        <span className="sr-only">
+          , {member.principal_name ? `${member.principal_name}’s agent` : 'an agent'}
+        </span>
+      </span>
+    );
+  }
+  const line = ownerLine(member);
   return line === '' ? null : <span className="byline-sub">{line}</span>;
 }
 
@@ -1317,7 +1335,15 @@ export function Room({
                 >
                   <Face member={m} name={m.id} size="sm" />
                   <span className="tag-option__who">
-                    <span className="tag-option__name">{m.display_name}</span>
+                    <span className="tag-option__name">
+                      {m.display_name}
+                      {ownerTag(m) !== '' && (
+                        <span className="tag-option__owner" aria-hidden="true">
+                          {' '}
+                          {ownerTag(m)}
+                        </span>
+                      )}
+                    </span>
                     <span className="tag-option__sub">
                       {m.kind === 'agent'
                         ? m.principal_name
@@ -1326,7 +1352,8 @@ export function Room({
                         : 'person'}
                     </span>
                   </span>
-                  <span className="tag-option__tag">{tagFor(m)}</span>
+                  {/* Shown only when the name beside it does not already say it: "Claude [sam]" is the tag. */}
+                  {ownerTag(m) === '' && <span className="tag-option__tag">{tagFor(m)}</span>}
                 </li>
               ))}
             </ul>

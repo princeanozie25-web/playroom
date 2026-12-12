@@ -45,8 +45,8 @@ function member(
 export const CAST: Record<CastId, RosterMember> = {
   sam: member('sam', 'human', 'Sam', 'Sam', 0, 'sam', false),
   jerry: member('jerry', 'human', 'Jerry', 'Jerry', 1, 'jerry', false),
-  samsAgent: member('samsAgent', 'agent', 'Claude', 'Sam', 0, 'sam/claude', true),
-  jerrysAgent: member('jerrysAgent', 'agent', 'Sol', 'Jerry', 1, 'jerry/sol', true),
+  samsAgent: member('samsAgent', 'agent', 'Claude', 'Sam', 0, 'claude[sam]', true),
+  jerrysAgent: member('jerrysAgent', 'agent', 'Sol', 'Jerry', 1, 'sol[jerry]', true),
 };
 
 /** People first, then agents: the order the real room lists its members in. */
@@ -154,7 +154,7 @@ export const HELPED: Array<{ line: string; by: CastId; what: string }> = [
 export const HELPED_SUMMARY =
   'Sol caught Mum, Jerry remembered Dad, Claude drafted it, and Sam decided.';
 
-/** A member's tag as it is typed, with its `@`. An agent's sits under its owner's. */
+/** A member's tag as it is typed, with its `@`. An agent's is its name, then whose it is. */
 export function tagOf(id: CastId): string {
   return `@${CAST[id].handle}`;
 }
@@ -165,12 +165,12 @@ export const WORKDAY = {
   cast: {
     amara: member('amara', 'human', 'Amara', 'Amara', 3, 'amara', false),
     dev: member('dev', 'human', 'Dev', 'Dev', 2, 'dev', false),
-    scout: member('scout', 'agent', 'Scout', 'Amara', 3, 'amara/scout', true),
-    reed: member('reed', 'agent', 'Reed', 'Dev', 2, 'dev/reed', true),
+    scout: member('scout', 'agent', 'Scout', 'Amara', 3, 'scout[amara]', true),
+    reed: member('reed', 'agent', 'Reed', 'Dev', 2, 'reed[dev]', true),
   },
   lines: [
-    { by: 'amara', text: '@amara/scout draft the launch post for Thursday.' },
-    { by: 'scout', text: 'Drafted. @dev/reed does Thursday match the release plan?' },
+    { by: 'amara', text: '@scout[amara] draft the launch post for Thursday.' },
+    { by: 'scout', text: 'Drafted. @reed[dev] does Thursday match the release plan?' },
     {
       by: 'reed',
       text: 'The plan says Tuesday. The changelog says Thursday. One of them is wrong.',

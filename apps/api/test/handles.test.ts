@@ -109,7 +109,7 @@ describe('the shape of a handle', () => {
 
   it('joins an agent under its owner, and has no handle without an owner', () => {
     expect(fullHandle('amara')).toBe('amara');
-    expect(fullHandle('amara', 'scout')).toBe('amara/scout');
+    expect(fullHandle('amara', 'scout')).toBe('scout[amara]');
     expect(fullHandle(null, 'scout')).toBeNull();
     expect(fullHandle('amara', null)).toBeNull();
   });
@@ -147,8 +147,8 @@ describe('claiming a handle', () => {
     expect(body.handle).toBe(handle);
     // Two agents called "Scout": the first takes the name, the second falls back to its own id.
     expect(body.agents).toEqual([
-      { id: scout, handle: `${handle}/scout` },
-      { id: twin, handle: `${handle}/${twin}` },
+      { id: scout, handle: `scout[${handle}]` },
+      { id: twin, handle: `${twin}[${handle}]` },
     ]);
   });
 
@@ -179,7 +179,7 @@ describe('claiming a handle', () => {
     await admitMember(pool, roomId, scout);
     const members = await listRoomMembers(pool, roomId);
     expect(members.find((m) => m.id === person)?.handle).toBe(handle);
-    expect(members.find((m) => m.id === scout)?.handle).toBe(`${handle}/scout`);
+    expect(members.find((m) => m.id === scout)?.handle).toBe(`scout[${handle}]`);
 
     const view = await fetch(`${server.httpBase}/attention`, {
       headers: { authorization: `Bearer ${personToken}` },
@@ -202,8 +202,13 @@ describe('a full handle is a tag', () => {
       payload: { client_msg_id: 'm', body },
     });
 
-  it('reads @owner/agent as one address and leaves every other form as it was', () => {
-    expect(addressTokens('hey @amara/scout, look')).toEqual(['@amara/scout']);
+  it('reads @agent[owner] as one address and leaves every other form as it was', () => {
+    expect(addressTokens('hey @scout[amara], look')).toEqual(['@scout[amara]']);
+    expect(addressTokens('(@scout[amara])')).toEqual(['@scout[amara]']);
+    expect(addressTokens('[see @sol]')).toEqual(['@sol']);
+    expect(addressTokens('@Scout[Amara] and @scout')).toEqual(['@scout[amara]', '@scout']);
+    // Only a well-formed owner is taken into the address. Anything else leaves the plain tag.
+    expect(addressTokens('@scout[] @scout[a b]')).toEqual(['@scout', '@scout']);
     expect(addressTokens('@claude and @sol')).toEqual(['@claude', '@sol']);
     expect(addressTokens('see/@sol')).toEqual(['@sol']);
     expect(addressTokens('@claude/@sol')).toEqual(['@claude', '@sol']);
@@ -212,19 +217,19 @@ describe('a full handle is a tag', () => {
 
   it('wakes the agent that holds the handle, in a room it is in', async () => {
     await loadRoomTokens(pool, roomId);
-    const ruling = summonRuling(message(`@${handle}/scout can you check this`));
+    const ruling = summonRuling(message(`@scout[${handle}] can you check this`));
     expect(ruling).toMatchObject({ rule: 'ACTIVATED', members: [scout] });
   });
 
   it('says "not in this room" for a real handle whose agent is elsewhere', () => {
-    setRoomTokens(roomId, [{ id: 'here', display_name: 'Here', kind: 'agent', handle: 'x/here' }]);
+    setRoomTokens(roomId, [{ id: 'here', display_name: 'Here', kind: 'agent', handle: 'here[x]' }]);
     setKnownMemberTokens([
-      { id: 'here', display_name: 'Here', kind: 'agent', handle: 'x/here' },
-      { id: 'away', display_name: 'Away', kind: 'agent', handle: 'y/away' },
+      { id: 'here', display_name: 'Here', kind: 'agent', handle: 'here[x]' },
+      { id: 'away', display_name: 'Away', kind: 'agent', handle: 'away[y]' },
     ]);
-    expect(summonRuling(message('@y/away hello'))).toMatchObject({
+    expect(summonRuling(message('@away[y] hello'))).toMatchObject({
       rule: 'NOT_IN_ROOM',
-      elsewhere: ['@y/away'],
+      elsewhere: ['@away[y]'],
     });
   });
 
@@ -232,6 +237,11 @@ describe('a full handle is a tag', () => {
     setRoomTokens(roomId, [{ id: 'claude-main', display_name: 'Claude', kind: 'agent' }]);
     setKnownMemberTokens([{ id: 'claude-main', display_name: 'Claude', kind: 'agent' }]);
     expect(summonRuling(message('@claude/sol please'))).toMatchObject({
+      rule: 'ACTIVATED',
+      members: ['claude-main'],
+    });
+    // The same for a bracket nobody's handle carries: the name before it is still a tag.
+    expect(summonRuling(message('@claude[notes] please'))).toMatchObject({
       rule: 'ACTIVATED',
       members: ['claude-main'],
     });

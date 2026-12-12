@@ -92,7 +92,7 @@ beforeAll(async () => {
   if (!made.ok) throw new Error(made.refusal.message);
   agentId = made.agent.id;
   agentHandle = made.agent.handle ?? '';
-  expect(agentHandle).toBe(`${ownerHandle}/scout-${tag}`);
+  expect(agentHandle).toBe(`scout-${tag}[${ownerHandle}]`);
   await createRoom(pool, roomId, 'Reading room', person);
   await admitMember(pool, roomId, agentId);
   await admitMember(pool, roomId, 'claude-main');

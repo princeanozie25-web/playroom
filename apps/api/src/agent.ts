@@ -161,7 +161,7 @@ export interface SummonableMember {
   id: string;
   display_name: string;
   kind: 'human' | 'agent';
-  /** The agent's full handle (`owner/agent`), when its owner has claimed one. */
+  /** The agent's full handle (`agent[owner]`), when its owner has claimed one. */
   handle?: string | null;
 }
 
@@ -179,7 +179,7 @@ export function setRoomTokens(roomId: string, members: SummonableMember[]): void
     agentMemberIds.add(m.id);
     table.set(`@${m.display_name.toLowerCase()}`, m.id);
     table.set(`@${m.id.toLowerCase()}`, m.id);
-    // THE FULL HANDLE IS AN ADDRESS TOO: `@amara/scout`. Unlike a display name it cannot
+    // THE FULL HANDLE IS AN ADDRESS TOO: `@scout[amara]`. Unlike a display name it cannot
     // collide with another owner's agent, so it is the one form that means the same agent in
     // every room.
     if (m.handle) table.set(`@${m.handle}`, m.id);
@@ -278,24 +278,17 @@ const MODEL_GENERATED_EVENT_TYPES: ReadonlySet<string> = new Set([
  * (a connected/pull member) that it was mentioned — agrees, token for token, with what WOULD have
  * addressed it, rather than maintaining a second tokenizer that could drift from this one.
  */
-/** `@owner/agent`: one address, written in full. */
-const FULL_HANDLE_TAG = /^@[a-z0-9-]+\/[a-z0-9-]+$/;
+/**
+ * One address: `@name`, optionally followed by whose it is in brackets, `@scout[amara]`.
+ *
+ * The `@` has to begin a word. `a@b` is an email address and names nobody, which is what the
+ * lookbehind is for. The bracketed owner is part of the SAME token, so `@scout[amara]` arrives
+ * as one address and cannot be read as `@scout` with some stray punctuation after it.
+ */
+const ADDRESS = /(?<![a-z0-9@_-])@[a-z0-9_-]+(?:\[[a-z0-9-]+\])?/g;
 
 export function addressTokens(text: string): string[] {
-  const out: string[] = [];
-  // `/` no longer ends a word outright, so `@amara/scout` can arrive as ONE address. A chunk is
-  // kept whole only when it has exactly that shape; anything else is cut at its slashes and
-  // read the way it always was, so `see/@sol` still names `@sol`.
-  for (const chunk of text.toLowerCase().split(/[^a-z0-9@_/-]+/)) {
-    if (FULL_HANDLE_TAG.test(chunk)) {
-      out.push(chunk);
-      continue;
-    }
-    for (const word of chunk.split('/')) {
-      if (word.length >= 2 && word.startsWith('@')) out.push(word);
-    }
-  }
-  return out;
+  return [...text.toLowerCase().matchAll(ADDRESS)].map((m) => m[0]);
 }
 
 /**
@@ -385,12 +378,12 @@ export function summonRuling(event: ServerEvent): SummonRuling {
   const unknown: string[] = [];
   const elsewhere: string[] = [];
   for (const written of addressTokens(text)) {
-    // `@claude/sol` used to read as `@claude` followed by a stray word, and it still must when
-    // no agent holds that full handle here: the part before the slash is tried as the plain
-    // tag it always was. A full handle that IS known, here or elsewhere, is never cut down.
+    // `@claude[notes]` names nobody as a full handle unless an agent holds exactly that one. When
+    // none does, the part before the bracket is tried as the plain tag it would otherwise have
+    // been. A full handle that IS known, here or elsewhere, is never cut down.
     const word =
-      written.includes('/') && !table.has(written) && !knownMemberTokens.has(written)
-        ? written.slice(0, written.indexOf('/'))
+      written.includes('[') && !table.has(written) && !knownMemberTokens.has(written)
+        ? written.slice(0, written.indexOf('['))
         : written;
     const id = table.get(word);
     if (id) {
