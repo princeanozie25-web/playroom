@@ -5308,3 +5308,336 @@ html[data-landing-theme='dark'] .composer-field {
     padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* ══ AFTER SIGNING IN: THREE PLACES AND YOURSELF ══
+   Rooms, Activity and Agents share one frame. On a wide screen it is a slim column on the left
+   with your own face at its foot; on a phone it is a bar at the bottom, where a thumb is. */
+.app-shell {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+  background: var(--paper);
+  color: var(--ink);
+}
+.app-shell :focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 2px;
+}
+.app-top {
+  display: none;
+}
+.app-nav {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: 18px 12px 14px;
+  border-right: 1px solid var(--line);
+  background: var(--paper-2);
+}
+.app-nav__brand {
+  padding: 4px 10px 8px;
+}
+.app-nav__tabs {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.app-nav__tab {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--ink-2);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.app-nav__tab:hover {
+  background: var(--paper);
+  color: var(--ink);
+}
+.app-nav__tab[aria-current='page'] {
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+  font-weight: 650;
+}
+/* The one mark in the frame: something is waiting on your signature. Never a number. */
+.app-nav__dot {
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--warn);
+}
+.app-nav__me {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding: 12px 6px 0;
+  border-top: 1px solid var(--line);
+}
+.app-nav__who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.app-nav__who strong,
+.app-nav__who span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-nav__who span {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.app-main {
+  min-width: 0;
+  padding: clamp(20px, 4vw, 44px) clamp(16px, 5vw, 56px) 72px;
+}
+.app-main .hub {
+  width: min(100%, 680px);
+  margin: 0 auto;
+}
+.app-main .hub-head {
+  padding-top: 0;
+}
+
+/* ── rooms, as a list of conversations ── */
+.rooms-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding-bottom: 14px;
+}
+.rooms-head h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.rooms-new {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+}
+.rooms-new__main {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--indigo);
+  color: var(--paper);
+  font-size: 15px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.rooms-new__join {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.rooms-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The rule between two rooms starts at the words, not at the faces, as a contact list does. */
+.rooms-row + .rooms-row {
+  background: linear-gradient(var(--line), var(--line)) no-repeat 58px 0 / 100% 1px;
+}
+.rooms-row__open {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 76px;
+  padding: 12px 0;
+  color: inherit;
+  text-decoration: none;
+}
+/* Up to four faces in a small square, so a room of four takes no more room than a room of one. */
+.rooms-row__faces {
+  display: grid;
+  grid-template-columns: repeat(2, 22px);
+  justify-content: center;
+  align-content: center;
+  gap: 2px;
+}
+.rooms-row__text {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.rooms-row__top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.rooms-row__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rooms-row__time {
+  flex: none;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.rooms-row__dot {
+  flex: none;
+  align-self: center;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+/* Two lines of the last thing said, so its end is not lost on a phone. */
+.rooms-row__last {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.rooms-row__last b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.rooms-row[data-unread] .rooms-row__last {
+  color: var(--ink);
+}
+.rooms-row__ask {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 10px 58px;
+  color: var(--warn);
+  font-size: 14px;
+  font-weight: 600;
+}
+.rooms-row__diamond {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--warn);
+  transform: rotate(45deg);
+}
+.rooms-row__review {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 650;
+  text-decoration: none;
+}
+.rooms-row__review:hover {
+  border-color: var(--ink-3);
+}
+.rooms-empty {
+  margin: var(--s-5) 0;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+@media (max-width: 760px) {
+  .app-shell {
+    display: block;
+    padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+  }
+  .app-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 56px;
+    padding: 0 16px;
+  }
+  .app-top__right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .app-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    height: auto;
+    flex-direction: row;
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
+    border-top: 1px solid var(--line);
+    border-right: 0;
+    background: var(--paper);
+  }
+  .app-nav__brand,
+  .app-nav__me {
+    display: none;
+  }
+  .app-nav__tabs {
+    flex: 1;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0;
+  }
+  .app-nav__tab {
+    position: relative;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-height: 60px;
+    padding: 0;
+    border-radius: 0;
+    font-size: 11px;
+  }
+  .app-nav__tab:hover,
+  .app-nav__tab[aria-current='page'] {
+    background: transparent;
+    box-shadow: none;
+  }
+  .app-nav__dot {
+    position: absolute;
+    top: 12px;
+    left: calc(50% + 9px);
+    margin: 0;
+  }
+  .app-main {
+    padding: 6px 16px 24px;
+  }
+  .rooms-new {
+    gap: 10px;
+  }
+  .rooms-new__join {
+    font-size: 13px;
+  }
+}

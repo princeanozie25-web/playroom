@@ -1,7 +1,6 @@
 import { notFound } from 'next/navigation';
-import { AppBrand } from '../../AppBrand';
-import { ThemeToggle } from '../../ThemeToggle';
-import type { AttentionView } from '../../attention';
+import type { AttentionView, RoomFace } from '../../attention';
+import { HomeShell, type HomeTab } from '../../home/HomeShell';
 import { HomeView } from '../../home/HomeView';
 
 // DEV FIXTURE for the home screen, in the manner of /dev/decision-card: the layout can be looked at
@@ -13,8 +12,32 @@ export const dynamic = 'force-dynamic';
 const NOW = new Date('2026-12-11T15:00:00.000Z');
 const ago = (minutes: number): string => new Date(NOW.getTime() - minutes * 60_000).toISOString();
 
+const ME: RoomFace = {
+  id: 'prince',
+  kind: 'human',
+  display_name: 'Prince',
+  face: null,
+  ordinal: 0,
+};
+const JERRY: RoomFace = {
+  id: 'jerry',
+  kind: 'human',
+  display_name: 'Jerry',
+  face: null,
+  ordinal: 1,
+};
+const CLAUDE: RoomFace = {
+  id: 'claude-main',
+  kind: 'agent',
+  display_name: 'Claude',
+  face: null,
+  ordinal: 0,
+};
+const SOL: RoomFace = { id: 'sol', kind: 'agent', display_name: 'Sol', face: null, ordinal: 1 };
+
 const FIXTURE: AttentionView = {
   member_id: 'prince',
+  ordinal: 0,
   handle: 'prince',
   can_claim_handle: false,
   handles: { prince: 'prince', 'claude-main': 'claude[prince]', sol: 'sol[jerry]' },
@@ -87,14 +110,40 @@ const FIXTURE: AttentionView = {
     },
   ],
   rooms: [
-    { id: 'launch-review', title: 'Launch review', last_activity: ago(4), owned: true },
-    { id: 'jerrys-room', title: 'Jerry and Prince', last_activity: ago(0.4), owned: false },
-    { id: 'scratch', title: 'Scratch', last_activity: null, owned: true },
+    {
+      id: 'mums-60th',
+      title: 'Mum’s surprise 60th',
+      last_activity: ago(18),
+      owned: true,
+      members: [ME, JERRY, CLAUDE, SOL],
+      last: { seq: 41, author: 'jerry', text: 'She’s ordered six bags of compost.', at: ago(18) },
+      unread: true,
+    },
+    {
+      id: 'launch-review',
+      title: 'Launch review',
+      last_activity: ago(4),
+      owned: true,
+      members: [ME, CLAUDE],
+      last: { seq: 12, author: 'claude-main', text: 'The new fixtures are ready.', at: ago(102) },
+      unread: false,
+    },
+    {
+      id: 'jerrys-room',
+      title: 'Sunday dinner',
+      last_activity: ago(0.4),
+      owned: false,
+      members: [JERRY, ME, SOL],
+      last: { seq: 7, author: 'jerry', text: 'Is Nan coming?', at: ago(1500) },
+      unread: false,
+    },
+    { id: 'scratch', title: 'Scratch', last_activity: null, owned: true, members: [ME] },
   ],
 };
 
 const EMPTY: AttentionView = {
   member_id: 'prince',
+  ordinal: 0,
   handle: null,
   can_claim_handle: true,
   handles: {},
@@ -110,17 +159,15 @@ const EMPTY: AttentionView = {
 export default async function HomeFixture({
   searchParams,
 }: {
-  searchParams: Promise<{ empty?: string }>;
+  searchParams: Promise<{ empty?: string; tab?: string }>;
 }) {
   if (process.env.NODE_ENV === 'production') notFound();
-  const { empty } = await searchParams;
+  const { empty, tab: asked } = await searchParams;
+  const tab: HomeTab = asked === 'activity' || asked === 'agents' ? asked : 'rooms';
+  const view = empty ? EMPTY : FIXTURE;
   return (
-    <main className="hub-page">
-      <header className="hub-topbar">
-        <AppBrand href="/home" />
-        <ThemeToggle showLabel={false} />
-      </header>
-      <HomeView view={empty ? EMPTY : FIXTURE} now={NOW} doorUrl="https://api.example.test/mcp" />
-    </main>
+    <HomeShell view={view} tab={tab}>
+      <HomeView view={view} now={NOW} doorUrl="https://api.example.test/mcp" tab={tab} />
+    </HomeShell>
   );
 }
