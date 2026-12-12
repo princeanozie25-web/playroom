@@ -96,15 +96,38 @@ test('public front door is operable, responsive, persistent, and reduced-motion 
   );
   await expectNoSeriousAxeViolations(page);
 
+  // THE ARGUMENT IS ON SCREEN ON ARRIVAL, on a phone: one person's agent asks another person's
+  // agent, and that agent catches the mistake. Nothing has to be pressed to read it.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: 'Open navigation' }).click();
   await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Open navigation' })).toBeFocused();
+  await expect(page.getByText('You’ve got one too many. Mum’s on it.')).toBeInViewport();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
   );
   expect(overflow).toBe(false);
+
+  // THE VISITOR'S TURN, played to the end: ask, watch the question find who knows, approve, and see
+  // who helped. Nothing in it leaves the page.
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (!request.url().startsWith('http://127.0.0.1:3210')) requests.push(request.url());
+  });
+  await page.getByRole('button', { name: /^Ask Claude/ }).click();
+  // Asked the one who does not know: it hands the question to the one who does.
+  await expect(page.getByText('you checked it, who’s left?')).toBeVisible({ timeout: 15_000 });
+  await expect(
+    page
+      .locator('.meet-waiting')
+      .getByText('Claude needs Sam’s approval to email Jo, Nan and Leo.'),
+  ).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Approve once' }).click();
+  await expect(page.locator('.meet-settled')).toContainText('Sam approved once.');
+  await page.getByRole('button', { name: 'Who helped?' }).click();
+  await expect(
+    page.getByText('Sol caught Mum, Jerry remembered Dad, Claude drafted it, and Sam decided.'),
+  ).toBeVisible({ timeout: 15_000 });
+  expect(requests, `the sample room made outside requests: ${requests.join(', ')}`).toEqual([]);
+  await expectNoSeriousAxeViolations(page);
 
   await page.reload();
   await page.keyboard.press('Tab');
@@ -112,7 +135,6 @@ test('public front door is operable, responsive, persistent, and reduced-motion 
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#main-content$/);
 
-  await page.getByRole('button', { name: 'Open navigation' }).click();
   await page.getByRole('button', { name: 'Switch to light theme' }).click();
   await page.goto('/start');
   await expect(page.locator('html')).toHaveAttribute('data-landing-theme', 'light');
@@ -125,12 +147,16 @@ test('public front door is operable, responsive, persistent, and reduced-motion 
     route.fulfill({
       status: 500,
       contentType: 'application/json',
-      body: JSON.stringify({ code: 'credential_required', message: 'not configured' }),
+      // A failure that is not about who is asking. A missing sign-in is handled before this form is
+      // shown at all, and sends the visitor to sign in, so it is no longer an error to display here.
+      body: JSON.stringify({ code: 'unavailable', message: 'The room service is unavailable.' }),
     }),
   );
   await page.getByLabel('Room name').fill('Unavailable local room');
   await page.getByRole('button', { name: 'Create room' }).click();
-  await expect(page.locator('#create-room-error')).toContainText(/run the local bootstrap/i);
+  await expect(page.locator('#create-room-error')).toContainText(
+    'The room service is unavailable.',
+  );
   await page.unroute('**/api/rooms');
   expect(problems).toHaveLength(1);
   expect(problems[0]).toContain('/api/rooms');
@@ -142,7 +168,8 @@ test('public front door is operable, responsive, persistent, and reduced-motion 
   const reducedProblems = observeBrowserProblems(reducedPage);
   await reducedPage.goto('/');
   const animationName = await reducedPage
-    .locator('.landing-product-demo')
+    .locator('.meet-line')
+    .first()
     .evaluate((node) => getComputedStyle(node).animationName);
   expect(animationName).toBe('none');
   expectNoBrowserProblems(reducedProblems);

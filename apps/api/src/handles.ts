@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import {
+  fullHandle,
   ERROR_HANDLE_ALREADY_CLAIMED,
   ERROR_HANDLE_INVALID,
   ERROR_HANDLE_NOT_ALLOWED,
@@ -13,7 +14,7 @@ import {
  * CLAIMING A HANDLE.
  *
  * A person claims one handle for themselves, once. In the same act every agent they own gets its
- * place under it: `amara` makes `amara/scout`. The agent's own part is taken from its display name,
+ * name after theirs: `amara` makes `scout[amara]`. The agent's own part is taken from its display name,
  * because that is the name the room already calls it by; where two of one owner's agents would
  * land on the same part, or the name yields nothing usable, the agent's member id is used instead,
  * so the claim never fails on an agent and never invents a name.
@@ -104,7 +105,8 @@ export async function claimHandle(pool: Pool, memberId: string, raw: string): Pr
       if (!part) continue;
       taken.add(part);
       await client.query('UPDATE members SET handle = $1 WHERE id = $2', [part, agent.id]);
-      agents.push({ id: agent.id, handle: `${wanted}/${part}` });
+      // Built by the one function that knows the shape, so a claim and a roster can never disagree.
+      agents.push({ id: agent.id, handle: fullHandle(wanted, part) ?? part });
     }
     await client.query('COMMIT');
     return { ok: true, handle: wanted, agents };

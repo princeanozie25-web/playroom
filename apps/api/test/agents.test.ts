@@ -187,7 +187,7 @@ describe('creating an agent', () => {
     const view = (await (
       await fetch(`${server.httpBase}/attention`, { headers: json(token) })
     ).json()) as { my_agents: Array<{ id: string; handle: string | null }> };
-    expect(view.my_agents.find((a) => a.id === agentId)?.handle).toBe(`${handle}/scout-${tag}`);
+    expect(view.my_agents.find((a) => a.id === agentId)?.handle).toBe(`scout-${tag}[${handle}]`);
   });
 });
 

@@ -17,7 +17,7 @@ const FIXTURE: AttentionView = {
   member_id: 'prince',
   handle: 'prince',
   can_claim_handle: false,
-  handles: { prince: 'prince', 'claude-main': 'prince/claude', sol: 'jerry/sol' },
+  handles: { prince: 'prince', 'claude-main': 'claude[prince]', sol: 'sol[jerry]' },
   my_agents: [
     { id: 'claude-main', display_name: 'Claude', handle: 'prince/claude', owner_run: false },
     { id: 'ag-1', display_name: 'Scout', handle: 'prince/scout', owner_run: true },
