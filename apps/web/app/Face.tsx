@@ -33,6 +33,8 @@ export function Face({
   size?: 'sm' | 'md';
 }) {
   const agent = member?.kind === 'agent';
+  // A person wears the colour their agents are tinted with, so the two read as belonging together.
+  const tint = member?.accent ?? member?.colour ?? null;
   return (
     <span
       className={`face face--${agent ? 'agent' : 'human'} face--${size}`}
@@ -41,7 +43,7 @@ export function Face({
       data-pr-kind={member?.kind ?? 'unknown'}
       {...(agent ? { 'data-face-mark': faceMark(member.id) } : {})}
       {...(agent && member.badge_hash != null ? { 'data-face-badged': '' } : {})}
-      {...(member?.accent != null ? { 'data-accent': member.accent } : {})}
+      {...(tint != null ? { 'data-accent': tint } : {})}
     >
       {agent ? (
         <span className="face__pic">{agentFace(member.face)}</span>

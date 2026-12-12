@@ -5116,3 +5116,195 @@ html[data-landing-theme='dark'] .composer button:disabled {
 html[data-landing-theme='dark'] .composer textarea {
   border-color: var(--indigo-line);
 }
+
+/* ══ THE CONVERSATION, AS A GROUP CHAT ══
+   The room reads like the group chats people already use: a face, a name, the time, and the words
+   under them, everyone on the same side. The pieces below are the ones that design asked for and
+   the room did not have: a person in their own colour, a time on every line, a mark where a day
+   begins, tags in the colour of whoever they point at, and a message box with nothing around it. */
+
+/* A person and their agents share a colour: the person a solid circle, each agent a tinted square.
+   Who belongs with whom can be read before a name is. */
+.face--human[data-accent] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--paper);
+}
+.transcript > li.speech {
+  grid-template-columns: 34px minmax(0, 1fr);
+}
+.speech > .face {
+  width: 34px;
+  height: 34px;
+}
+/* The name is ink for everyone. Colour is on the face and on the bracket that says whose agent. */
+.byline-name,
+.speech[data-accent] .byline-name {
+  color: var(--ink);
+  font-size: 15px;
+}
+.byline-time {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.transcript > li.day-mark {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+/* A tag takes the colour of the member it points at, over a faint wash of the same colour. */
+.tag {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--accent-soft, var(--paper-2));
+  color: var(--accent, var(--ink));
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* The room itself speaking: a quiet centred line, never a speaker with a face. */
+.transcript > li.room-note {
+  max-width: 56ch;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* The way back to the list of rooms, on a phone. */
+.room-back {
+  display: none;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-left: -10px;
+  border-radius: 12px;
+  color: var(--ink);
+}
+.room-back:hover {
+  background: var(--paper-2);
+}
+
+/* ── the message box ── one line that grows, a plus for the room's tools, an @, and send. */
+.room-dock {
+  background: var(--paper);
+}
+.room-dock .room-tools:not([open]) {
+  display: none;
+}
+.room-dock .composer.composer--chat {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px 16px 4px;
+}
+.composer-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--paper);
+}
+.composer-field:focus-within {
+  border-color: var(--ink-3);
+  box-shadow: 0 0 0 3px var(--paper-2);
+}
+/* 16px and no smaller: a phone zooms the whole page in on a smaller box the moment it is tapped. */
+.room-dock .composer--chat textarea.what {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 168px;
+  padding: 11px 2px 11px 16px;
+  border: 0;
+  border-radius: 22px;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 16px;
+  line-height: 1.4;
+  resize: none;
+}
+html[data-landing-theme='dark'] .composer-field {
+  border-color: var(--indigo-line);
+}
+.room-dock .composer--chat button.composer-at,
+.room-dock .composer--chat button.composer-plus,
+.room-dock .composer--chat button.composer-send {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+.room-dock .composer--chat button.composer-at {
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 18px;
+  font-weight: 600;
+}
+.room-dock .composer--chat button.composer-at:hover:not(:disabled) {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+}
+.room-dock .composer--chat button.composer-plus {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-2);
+}
+.room-dock .composer--chat button.composer-plus:hover,
+.room-dock .composer--chat button.composer-plus[aria-expanded='true'] {
+  border-color: var(--ink-3);
+  background: var(--paper-2);
+  color: var(--ink);
+}
+.room-dock .composer--chat button.composer-send {
+  border: 0;
+  background: var(--indigo);
+  color: var(--paper);
+}
+.room-dock .composer--chat button.composer-send:disabled {
+  background: var(--line);
+  color: var(--ink-3);
+}
+.room-dock .composer-hint {
+  padding: 0 24px 8px 76px;
+}
+.waiting-strip button {
+  min-height: 44px;
+}
+
+@media (max-width: 700px) {
+  .room-back {
+    display: inline-grid;
+  }
+  .room-header--bar .app-brand {
+    display: none;
+  }
+  .room-people__panel {
+    left: -46px;
+  }
+  .transcript > li.speech {
+    grid-template-columns: 30px minmax(0, 1fr);
+  }
+  .speech > .face {
+    width: 30px;
+    height: 30px;
+  }
+  .room-dock .composer.composer--chat {
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+}
