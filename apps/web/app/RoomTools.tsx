@@ -29,6 +29,8 @@ export function RoomTools({
   send,
   refusal,
   onClear,
+  open,
+  onToggle,
 }: {
   /** Send a client frame over the room socket. The parent owns the socket; this owns the forms. */
   send: (frame: Record<string, unknown>) => void;
@@ -36,6 +38,12 @@ export function RoomTools({
   refusal: ServerErrorFrame | null;
   /** Clear the notice — called before each submit so a stale refusal never lingers over a new try. */
   onClear: () => void;
+  /**
+   * Whether the tools are laid open, when the room decides that (its plus button beside the message
+   * box). Left out, the tools open and close themselves.
+   */
+  open?: boolean;
+  onToggle?: (open: boolean) => void;
 }) {
   const [brief, setBrief] = useState({ content: '', purpose: '' });
   const [doc, setDoc] = useState({ title: '', purpose: '', provenance: '', content: '' });
@@ -92,7 +100,12 @@ export function RoomTools({
   };
 
   return (
-    <details className="room-tools" {...pr(HOOK.roomTools)}>
+    <details
+      className="room-tools"
+      {...pr(HOOK.roomTools)}
+      {...(open === undefined ? {} : { open })}
+      onToggle={(e) => onToggle?.(e.currentTarget.open)}
+    >
       <summary>
         <span className="room-tools-summary__title">Room tools</span>
         <span className="room-tools-summary__meta">Briefing and documents</span>

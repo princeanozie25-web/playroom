@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Fragment,
   useCallback,
   useEffect,
   useMemo,
@@ -18,7 +19,7 @@ import {
   type ServerEvent,
   type ServerHello,
 } from '@playroom/shared';
-import { MemberChip, MemberName } from '../../MemberChip';
+import { MemberChip } from '../../MemberChip';
 import { Face } from '../../Face';
 import {
   insertTag,
@@ -51,6 +52,7 @@ import { AppBrand } from '../../AppBrand';
 import { ThemeToggle } from '../../ThemeToggle';
 import { isCommandRefusal } from '../../refusals';
 import type { Principal, RosterMember } from '../../roster';
+import { clockTime, dayMarks, splitTags, systemNote, tagIndex } from '../../room-talk';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
@@ -63,11 +65,13 @@ type Status = 'connecting' | 'open' | 'closed';
 // from the member's side those are the same situation.
 type Conn = 'connected' | 'reconnecting' | 'refused';
 
-type MessageItem = { kind: 'message'; key: string; author: string; body: string };
+type MessageItem = { kind: 'message'; key: string; author: string; body: string; ts: string };
 type AgentItem = {
   kind: 'agent';
   key: string;
   adapter_id: string;
+  /** When the turn began, so a reply carries the time it was asked for, not when it finished. */
+  ts: string;
   text: string;
   streaming: boolean;
   success?: boolean;
@@ -150,6 +154,7 @@ function buildItems(events: ServerEvent[], agentIds: Set<string>): Item[] {
         key: `m${ev.seq}`,
         author: ev.actor_id,
         body: ev.payload.body,
+        ts: ev.ts,
       });
     } else if (ev.event_type === 'summon') {
       // ONLY agent-initiated summons: a human tag is already the visible @-mention. `depth` and
@@ -322,6 +327,7 @@ function buildItems(events: ServerEvent[], agentIds: Set<string>): Item[] {
         kind: 'agent',
         key: `t${ev.payload.turn_id}`,
         adapter_id: ev.payload.adapter_id,
+        ts: ev.ts,
         text: '',
         streaming: true,
       };
@@ -338,6 +344,7 @@ function buildItems(events: ServerEvent[], agentIds: Set<string>): Item[] {
           kind: 'agent',
           key: `t${p.turn_id}`,
           adapter_id: p.adapter_id,
+          ts: ev.ts,
           text: '',
           streaming: false,
         };
@@ -434,6 +441,26 @@ function BylineSub({ member }: { member?: RosterMember }) {
 }
 
 /** Who is speaking in a row, or null for a row that is not somebody speaking. */
+/**
+ * A line of talk with the tags in it coloured as the member each points at. Still text and only
+ * text: nothing in it is read as markup, and a tag that points at nobody here is left plain.
+ */
+function Tagged({ text, index }: { text: string; index: Map<string, RosterMember> }) {
+  return (
+    <>
+      {splitTags(text, index).map((part, i) => {
+        if (!part.member) return part.text;
+        const tint = part.member.accent ?? part.member.colour ?? null;
+        return (
+          <span key={i} className="tag" {...(tint != null ? { 'data-accent': tint } : {})}>
+            {part.text}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 function speakerOf(it: Item | undefined): string | null {
   if (!it) return null;
   if (it.kind === 'message') return `m:${it.author}`;
@@ -470,6 +497,16 @@ export function Room({
   // A NON-FATAL command refusal (an over-cap document, a not-owner briefing). Distinct from `refusal`,
   // which is the dead-socket banner: a command refusal leaves the room open — only the action failed.
   const [commandRefusal, setCommandRefusal] = useState<ServerErrorFrame | null>(null);
+  // Whether the room's tools (a briefing, a document) are laid open by the plus beside the box.
+  const [toolsOpen, setToolsOpen] = useState(false);
+  // THE BOX GROWS WITH WHAT IS TYPED, up to a few lines, then scrolls. One fixed line hid the
+  // start of a longer message from the person writing it.
+  useEffect(() => {
+    const box = inputRef.current;
+    if (!box) return;
+    box.style.height = 'auto';
+    box.style.height = `${Math.min(box.scrollHeight, 168)}px`;
+  }, [body]);
   // WHICH MEMBER THIS SOCKET IS, from `hello`. Used only to decide whether to draw a control the
   // server would accept — the authorisation itself is the socket's, never this value.
   const [viewer, setViewer] = useState<string | null>(null);
@@ -959,6 +996,13 @@ export function Room({
   // non-human by kind and a non-owner briefing by identity regardless of what is drawn.
   const viewerMember = roster.find((m) => m.id === viewer);
   const viewerIsHuman = viewerMember?.kind === 'human';
+  // Where each day begins, and who each tag in the talk points at.
+  const days = dayMarks(
+    items.map((it) => (it.kind === 'message' || it.kind === 'agent' ? { ts: it.ts } : {})),
+    new Date(),
+  );
+  const tags = tagIndex(present);
+  const toolsShown = toolsOpen || commandRefusal !== null;
 
   return (
     <main className="room" {...pr(HOOK.room)}>
@@ -977,6 +1021,20 @@ export function Room({
           who is in it. Everything else about the room is one tap away under that line. */}
       <header className="room-header room-header--bar">
         <div className="room-topbar">
+          {/* ON A PHONE THE WAY OUT IS A BACK ARROW, where a thumb expects it; the brand takes its
+              place on a wider screen. Both go to the same list of rooms. */}
+          <a className="room-back" href="/home" aria-label="Back to your rooms">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path
+                d="M15 5l-7 7 7 7"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </a>
           <AppBrand href="/home" />
           <div className="room-heading">
             <h1 className="room-title">{title}</h1>
@@ -1149,30 +1207,41 @@ export function Room({
           </li>
         )}
         {items.map((it, i) =>
-          it.kind === 'message' ? (
+          it.kind === 'message' && it.author === 'system' ? (
+            // THE ROOM ITSELF SPEAKING is a quiet line, not a speaker with a face: it has no name to
+            // tag and nothing to reply to. A member's id at its start is said as their name.
+            <li key={it.key} className="room-note" {...pr(HOOK.message)} data-pr-author="system">
+              <span {...pr(HOOK.body)}>{systemNote(it.body, roster)}</span>
+            </li>
+          ) : it.kind === 'message' ? (
             // A SPEAKER HAS A PLACE: a face in a fixed column, then the name, whose agent it is and
             // its handle. A row that carries on from the same speaker repeats neither.
-            <li
-              key={it.key}
-              className={continues(items, i) ? 'speech is-continued' : 'speech'}
-              {...pr(HOOK.message)}
-              data-pr-author={it.author}
-            >
-              <Face member={byId.get(it.author)} name={it.author} />
-              <div className="speech-main">
-                <div className="turn-head byline" {...pr(HOOK.byline)}>
-                  {/* A human's byline is the same shape an agent gets — the face and the absence
+            <Fragment key={it.key}>
+              {days.has(i) && <li className="day-mark">{days.get(i)}</li>}
+              <li
+                className={continues(items, i) && !days.has(i) ? 'speech is-continued' : 'speech'}
+                {...pr(HOOK.message)}
+                data-pr-author={it.author}
+              >
+                <Face member={byId.get(it.author)} name={it.author} />
+                <div className="speech-main">
+                  <div className="turn-head byline" {...pr(HOOK.byline)}>
+                    {/* A human's byline is the same shape an agent gets — the face and the absence
                       of an accent are what distinguish them, not a word. */}
-                  <span className="byline-name" {...pr(HOOK.author)}>
-                    {byId.get(it.author)?.display_name ?? it.author}
-                  </span>
-                  <BylineSub member={byId.get(it.author)} />
+                    <span className="byline-name" {...pr(HOOK.author)}>
+                      {byId.get(it.author)?.display_name ?? it.author}
+                    </span>
+                    <BylineSub member={byId.get(it.author)} />
+                    <time className="byline-time" dateTime={it.ts}>
+                      {clockTime(it.ts)}
+                    </time>
+                  </div>
+                  <div className="msg-body" {...pr(HOOK.body)}>
+                    <Tagged text={it.body} index={tags} />
+                  </div>
                 </div>
-                <div className="msg-body" {...pr(HOOK.body)}>
-                  {it.body}
-                </div>
-              </div>
-            </li>
+              </li>
+            </Fragment>
           ) : it.kind === 'decision' ? (
             // Addressable, so Home's "Review" can land on this card and not merely in this room.
             <li
@@ -1227,55 +1296,60 @@ export function Room({
           ) : (
             /* `data-accent` on the ROW, so the caret and the working indicator inherit the
                speaking member's colour — custom properties cascade, a class would not. */
-            <li
-              key={it.key}
-              className={continues(items, i) ? 'speech is-continued' : 'speech'}
-              {...pr(HOOK.turn)}
-              data-pr-member={it.adapter_id}
-              {...(byId.get(it.adapter_id)?.accent != null
-                ? { 'data-accent': byId.get(it.adapter_id)?.accent }
-                : {})}
-            >
-              <Face member={byId.get(it.adapter_id)} name={it.adapter_id} />
-              <div className="speech-main">
-                <div className="turn-head byline">
-                  <span className="byline-name" {...pr(HOOK.author)}>
-                    {byId.get(it.adapter_id)?.display_name ?? it.adapter_id}
-                  </span>
-                  <BylineSub member={byId.get(it.adapter_id)} />
-                  {/* SAID WHERE THE ANSWER WILL APPEAR, in words: "is replying", not a bare
+            <Fragment key={it.key}>
+              {days.has(i) && <li className="day-mark">{days.get(i)}</li>}
+              <li
+                className={continues(items, i) && !days.has(i) ? 'speech is-continued' : 'speech'}
+                {...pr(HOOK.turn)}
+                data-pr-member={it.adapter_id}
+                {...(byId.get(it.adapter_id)?.accent != null
+                  ? { 'data-accent': byId.get(it.adapter_id)?.accent }
+                  : {})}
+              >
+                <Face member={byId.get(it.adapter_id)} name={it.adapter_id} />
+                <div className="speech-main">
+                  <div className="turn-head byline">
+                    <span className="byline-name" {...pr(HOOK.author)}>
+                      {byId.get(it.adapter_id)?.display_name ?? it.adapter_id}
+                    </span>
+                    <BylineSub member={byId.get(it.adapter_id)} />
+                    <time className="byline-time" dateTime={it.ts}>
+                      {clockTime(it.ts)}
+                    </time>
+                    {/* SAID WHERE THE ANSWER WILL APPEAR, in words: "is replying", not a bare
                       status word that could have meant anything. */}
-                  {it.streaming && <span className="working">is replying…</span>}
-                </div>
-                {/* Agent output is rendered as TEXT with whitespace preserved and
+                    {it.streaming && <span className="working">is replying…</span>}
+                  </div>
+                  {/* Agent output is rendered as TEXT with whitespace preserved and
                   markdown left unparsed (.turn-body sets white-space: pre-wrap).
                   This is deliberate and closes A4-F8 in the direction §13 requires:
                   rendering model output as markup is an injection surface, while
                   preserving newlines is not. Do NOT "improve" this into a markdown
                   renderer — that needs a sanitisation story and an ADR first. */}
-                {/* aria-busy while streaming: a screen reader is told the body is mid-update and holds
+                  {/* aria-busy while streaming: a screen reader is told the body is mid-update and holds
                   off reading the churning text, deferring to the discrete milestone announcer above. */}
-                <div className="turn-body" {...pr(HOOK.body)} aria-busy={it.streaming}>
-                  {it.text}
-                  {it.streaming && (
-                    <span className="caret" aria-hidden="true" {...pr(HOOK.caret)}>
-                      {'▌'}
-                    </span>
+                  <div className="turn-body" {...pr(HOOK.body)} aria-busy={it.streaming}>
+                    <Tagged text={it.text} index={tags} />
+                    {it.streaming && (
+                      <span className="caret" aria-hidden="true" {...pr(HOOK.caret)}>
+                        {'▌'}
+                      </span>
+                    )}
+                  </div>
+                  {!it.streaming && it.success === false && (
+                    <div className="turn-error">Turn failed.</div>
+                  )}
+                  {!it.streaming && (it.tokens_in != null || it.cost_usd != null) && (
+                    <div className="meter" {...pr(HOOK.spend)}>
+                      {/* toFixed(4), matching the room meter: the quiet tier must not go loud on a long
+                      float (SHELL-B1). Formatting only — the value is the event's, untouched. */}
+                      {it.tokens_in != null ? `${it.tokens_in}→${it.tokens_out} tok` : ''}
+                      {it.cost_usd != null ? ` · $${it.cost_usd.toFixed(4)}` : ''}
+                    </div>
                   )}
                 </div>
-                {!it.streaming && it.success === false && (
-                  <div className="turn-error">Turn failed.</div>
-                )}
-                {!it.streaming && (it.tokens_in != null || it.cost_usd != null) && (
-                  <div className="meter" {...pr(HOOK.spend)}>
-                    {/* toFixed(4), matching the room meter: the quiet tier must not go loud on a long
-                      float (SHELL-B1). Formatting only — the value is the event's, untouched. */}
-                    {it.tokens_in != null ? `${it.tokens_in}→${it.tokens_out} tok` : ''}
-                    {it.cost_usd != null ? ` · $${it.cost_usd.toFixed(4)}` : ''}
-                  </div>
-                )}
-              </div>
-            </li>
+              </li>
+            </Fragment>
           ),
         )}
         <li ref={tailRef} className="transcript-tail" aria-hidden="true" />
@@ -1292,20 +1366,19 @@ export function Room({
             </button>
           </div>
         )}
+        {/* THE TOOLS ARE BEHIND THE PLUS beside the message box, not a row of their own: a briefing or
+            a document is given now and then, and the conversation is read all the time. A refusal
+            lays them open, so what went wrong is never out of sight. */}
         {viewerIsHuman && (
           <RoomTools
             send={sendFrame}
             refusal={commandRefusal}
             onClear={() => setCommandRefusal(null)}
+            open={toolsShown}
+            onToggle={setToolsOpen}
           />
         )}
-        {viewerMember && (
-          <div className="room-dock__identity">
-            <span>Posting as</span>
-            <MemberName member={viewerMember} name={viewerMember.id} />
-          </div>
-        )}
-        <form className="composer" onSubmit={onSubmit} {...pr(HOOK.composer)}>
+        <form className="composer composer--chat" onSubmit={onSubmit} {...pr(HOOK.composer)}>
           {/* TAGGING IS THE GESTURE THE ROOM IS BUILT ON, so it has its own control. Typing `@`
               opens the same list. Each row says who the member is and whose agent, and choosing
               one writes an address that means that member and no other: the handle when there is
@@ -1358,87 +1431,123 @@ export function Room({
               ))}
             </ul>
           )}
-          <button
-            type="button"
-            className="composer-at"
-            aria-label="Tag someone"
-            onClick={startTag}
-            disabled={conn === 'refused'}
-          >
-            @
-          </button>
-          {/* THE `you` INPUT IS GONE. It let a sender type their own name, which the server
+          {viewerIsHuman && (
+            <button
+              type="button"
+              className="composer-plus"
+              aria-label="Give the room a document or a briefing"
+              aria-expanded={toolsShown}
+              onClick={() => setToolsOpen(!toolsShown)}
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <path
+                  d="M12 5v14M5 12h14"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+          )}
+          <div className="composer-field">
+            {/* THE `you` INPUT IS GONE. It let a sender type their own name, which the server
             wrote down — the claim S1.2 exists to delete. Identity now comes from the
             credential on the socket, so a box labelled "you" would control nothing, and a
             control that changes nothing is a UI telling a lie about itself. */}
-          <label className="sr-only" htmlFor="room-message">
-            Message the room
-          </label>
-          {/* A TEXTAREA, not an input: agent output, briefings and order objectives all preserve
+            <label className="sr-only" htmlFor="room-message">
+              Message the room
+            </label>
+            {/* A TEXTAREA, not an input: agent output, briefings and order objectives all preserve
               whitespace on principle ("a person's line breaks are theirs"), so the one box a human types
               into must be able to make a line break too. Enter sends; Shift+Enter breaks. */}
-          <textarea
-            id="room-message"
-            className="what"
-            rows={1}
-            placeholder="Message the room"
-            // The server refuses a longer message whole; stopping at the cap here means nobody
-            // writes one only to have it refused.
-            maxLength={MESSAGE_MAX_CHARS}
-            aria-describedby="composer-hint"
-            aria-autocomplete="list"
-            {...(pick && pickOptions.length > 0
-              ? {
-                  'aria-controls': 'tag-picker',
-                  'aria-activedescendant': `tag-option-${Math.min(pick.index, pickOptions.length - 1)}`,
+            <textarea
+              id="room-message"
+              className="what"
+              rows={1}
+              placeholder="Message the room"
+              // The server refuses a longer message whole; stopping at the cap here means nobody
+              // writes one only to have it refused.
+              maxLength={MESSAGE_MAX_CHARS}
+              aria-describedby="composer-hint"
+              aria-autocomplete="list"
+              {...(pick && pickOptions.length > 0
+                ? {
+                    'aria-controls': 'tag-picker',
+                    'aria-activedescendant': `tag-option-${Math.min(pick.index, pickOptions.length - 1)}`,
+                  }
+                : {})}
+              ref={inputRef}
+              value={body}
+              onChange={(e: ChangeEvent<HTMLTextAreaElement>) => {
+                const text = e.target.value;
+                setBody(text);
+                const typing = tagQueryAt(text, e.target.selectionStart ?? text.length);
+                setPick(typing ? { ...typing, index: 0 } : null);
+              }}
+              onBlur={() => setPick(null)}
+              onKeyDown={(e) => {
+                // WHILE THE LIST IS OPEN the arrow keys move through it, Enter or Tab takes the
+                // highlighted member, and Escape closes it and leaves the text as typed.
+                if (pick && pickOptions.length > 0) {
+                  const last = pickOptions.length - 1;
+                  const at = Math.min(pick.index, last);
+                  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    const step = e.key === 'ArrowDown' ? 1 : -1;
+                    setPick({ ...pick, index: (at + step + last + 1) % (last + 1) });
+                    return;
+                  }
+                  if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
+                    e.preventDefault();
+                    chooseTag(pickOptions[at]);
+                    return;
+                  }
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    setPick(null);
+                    return;
+                  }
                 }
-              : {})}
-            ref={inputRef}
-            value={body}
-            onChange={(e: ChangeEvent<HTMLTextAreaElement>) => {
-              const text = e.target.value;
-              setBody(text);
-              const typing = tagQueryAt(text, e.target.selectionStart ?? text.length);
-              setPick(typing ? { ...typing, index: 0 } : null);
-            }}
-            onBlur={() => setPick(null)}
-            onKeyDown={(e) => {
-              // WHILE THE LIST IS OPEN the arrow keys move through it, Enter or Tab takes the
-              // highlighted member, and Escape closes it and leaves the text as typed.
-              if (pick && pickOptions.length > 0) {
-                const last = pickOptions.length - 1;
-                const at = Math.min(pick.index, last);
-                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
-                  const step = e.key === 'ArrowDown' ? 1 : -1;
-                  setPick({ ...pick, index: (at + step + last + 1) % (last + 1) });
-                  return;
+                  submitMessage();
                 }
-                if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
-                  e.preventDefault();
-                  chooseTag(pickOptions[at]);
-                  return;
-                }
-                if (e.key === 'Escape') {
-                  e.preventDefault();
-                  setPick(null);
-                  return;
-                }
-              }
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                submitMessage();
-              }
-            }}
-          />
-          <button type="submit" disabled={conn === 'refused' || body.trim() === ''}>
-            Send
+              }}
+            />
+            <button
+              type="button"
+              className="composer-at"
+              aria-label="Tag someone"
+              onClick={startTag}
+              disabled={conn === 'refused'}
+            >
+              @
+            </button>
+          </div>
+          <button
+            type="submit"
+            className="composer-send"
+            aria-label="Send"
+            disabled={conn === 'refused' || body.trim() === ''}
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path
+                d="M12 19V5M6 11l6-6 6 6"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
           </button>
         </form>
         {/* The @-convention as a PERSISTENT hint, not placeholder-only: a placeholder vanishes on focus
             and many screen readers skip it, so the instruction that matters lives here and is tied to the
             textarea with aria-describedby. */}
         <p id="composer-hint" className="composer-hint">
+          {viewerMember && <span>Posting as {viewerMember.display_name} · </span>}
           Enter sends · Shift+Enter for a line break · @ to tag someone
         </p>
       </footer>
