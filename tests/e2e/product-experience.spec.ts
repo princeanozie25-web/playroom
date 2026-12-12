@@ -362,7 +362,7 @@ test('entry, fixture, 404, and theme surfaces remain accessible', async ({ page 
 
 test('an agent wears a robot until its owner picks it another face', async ({ page }) => {
   const problems = observeBrowserProblems(page);
-  await page.goto('/home');
+  await page.goto('/home/agents');
   const row = page.locator('[data-pr="hub-agents"] .hub-agents__row').first();
   const face = row.locator('.hub-agents__face');
   const change = row.getByRole('button', { name: 'Change face' });
@@ -387,6 +387,44 @@ test('an agent wears a robot until its owner picks it another face', async ({ pa
   await expect(row.getByRole('button', { name: 'Fox' })).toHaveAttribute('aria-pressed', 'true');
   await row.getByRole('button', { name: 'Robot' }).click();
   await expect(face).toHaveText('🤖');
+  expectNoBrowserProblems(problems);
+});
+
+test('rooms is a list of conversations, with tabs to activity and agents', async ({ page }) => {
+  const problems = observeBrowserProblems(page);
+  const id = `rooms-${randomUUID().slice(0, 8)}`;
+  await createRoomFromBrowser(page, id);
+  await page.getByLabel('Message the room').fill('Is Nan coming?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.locator('[data-pr="message"]')).toHaveCount(1);
+
+  await page.goto('/home');
+  await expect(page.getByRole('heading', { level: 1, name: 'Rooms' })).toBeVisible();
+  const row = page.locator('.rooms-row').filter({ has: page.locator(`a[href="/r/${id}"]`) });
+  // The viewer's own words are theirs, and are never marked as new to them.
+  await expect(row.locator('.rooms-row__last')).toHaveText('You: Is Nan coming?');
+  await expect(row.locator('.rooms-row__dot')).toHaveCount(0);
+  await expectNoSeriousAxeViolations(page);
+
+  const nav = page.getByRole('navigation', { name: 'Playroom' });
+  await expect(nav.getByRole('link', { name: 'Rooms' })).toHaveAttribute('aria-current', 'page');
+  await nav.getByRole('link', { name: /Activity/ }).click();
+  await expect(page).toHaveURL(/\/home\/activity$/);
+  await expect(page.locator('[data-pr="hub-needs-you"]')).toBeVisible();
+  await expectNoSeriousAxeViolations(page);
+  await nav.getByRole('link', { name: 'Agents' }).click();
+  await expect(page).toHaveURL(/\/home\/agents$/);
+  await expect(page.locator('[data-pr="hub-agents"]')).toBeVisible();
+  await expectNoSeriousAxeViolations(page);
+
+  // On a phone the same three sit in a bar at the bottom, and the room has a way back to them.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/home');
+  await expect(nav).toBeVisible();
+  await row.locator('a').first().click();
+  await expect(page).toHaveURL(new RegExp(`/r/${id}$`));
+  await page.getByRole('link', { name: 'Back to your rooms' }).click();
+  await expect(page).toHaveURL(/\/home$/);
   expectNoBrowserProblems(problems);
 });
 

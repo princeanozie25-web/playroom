@@ -35,6 +35,15 @@ export function dayLabel(ts: string, now: Date): string {
   });
 }
 
+/** The time beside a room in the list: the clock today, "Yesterday", then a short date. */
+export function listTime(ts: string, now: Date): string {
+  const label = dayLabel(ts, now);
+  if (label === '') return '';
+  if (label === 'Today') return clockTime(ts);
+  if (label === 'Yesterday') return label;
+  return new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+
 /**
  * Where a new day starts in a list of things said: the index of the first one on each day, with the
  * words to show above it. Things with no time of their own (a card, a chip) never start a day.
