@@ -418,7 +418,17 @@ async function fetchHistory(
 function BylineSub({ member }: { member?: RosterMember }) {
   if (!member) return null;
   const tag = ownerTag(member);
-  if (tag !== '') return <span className="byline-owner">{tag}</span>;
+  if (tag !== '') {
+    // Read aloud as words. "Sol, bracket, jerry, bracket" tells a listener nothing.
+    return (
+      <span className="byline-owner">
+        <span aria-hidden="true">{tag}</span>
+        <span className="sr-only">
+          , {member.principal_name ? `${member.principal_name}’s agent` : 'an agent'}
+        </span>
+      </span>
+    );
+  }
   const line = ownerLine(member);
   return line === '' ? null : <span className="byline-sub">{line}</span>;
 }
@@ -1328,7 +1338,10 @@ export function Room({
                     <span className="tag-option__name">
                       {m.display_name}
                       {ownerTag(m) !== '' && (
-                        <span className="tag-option__owner"> {ownerTag(m)}</span>
+                        <span className="tag-option__owner" aria-hidden="true">
+                          {' '}
+                          {ownerTag(m)}
+                        </span>
                       )}
                     </span>
                     <span className="tag-option__sub">
@@ -1339,7 +1352,8 @@ export function Room({
                         : 'person'}
                     </span>
                   </span>
-                  <span className="tag-option__tag">{tagFor(m)}</span>
+                  {/* Shown only when the name beside it does not already say it: "Claude [sam]" is the tag. */}
+                  {ownerTag(m) === '' && <span className="tag-option__tag">{tagFor(m)}</span>}
                 </li>
               ))}
             </ul>

@@ -12,7 +12,13 @@ import { MESSAGE_MAX_CHARS } from '@playroom/shared';
 import { executeCommand, type CommandDeps } from './commands/index.js';
 import { MessageSizeError } from './commands/postMessage.js';
 import { getRoom, eventsAfter, roomWindowFloor, listRoomsForMember } from './events.js';
-import { acknowledgeTags, pendingTagsForMember } from './mentions.js';
+import {
+  acknowledgeTags,
+  claimTags,
+  pendingTagsForMember,
+  releaseClaim,
+  settleClaim,
+} from './mentions.js';
 import { receiptForDecision } from './audit.js';
 import { isRoomMember, listRoomMembers } from './members.js';
 import { activeBriefing } from './briefings.js';
@@ -150,14 +156,34 @@ export function roomMcpPortFor(identity: McpIdentity, deps: CommandDeps): RoomMc
       if (body.length === 0 || body.length > MESSAGE_MAX_CHARS) {
         throw new Error(new MessageSizeError(body.length).message);
       }
-      const ev = await executeCommand(
-        ctx,
-        { kind: 'postMessage', roomId, clientMsgId: clientMsg(clientMsgId), body },
-        deps,
-      );
-      // A reply that names the tags it answers clears exactly those, and is not a watermark for the rest.
+      // ONE ANSWER PER TAG, PER AGENT. The tags are claimed before anything is posted. If every tag
+      // named was already answered or marked as seen by this member, nothing is posted: a second
+      // copy of the same assistant, or a retry after a crash, cannot answer the same question twice.
+      let claimed: number[] = [];
       if (answers && answers.length > 0) {
-        await acknowledgeTags(pool, identity.memberId, roomId, answers, ev.seq);
+        claimed = await claimTags(pool, identity.memberId, roomId, answers);
+        if (claimed.length === 0) {
+          throw new RoomMcpError(
+            'already_answered',
+            'you have already answered or acknowledged every tag named in answers; nothing was posted',
+          );
+        }
+      }
+      let ev;
+      try {
+        ev = await executeCommand(
+          ctx,
+          { kind: 'postMessage', roomId, clientMsgId: clientMsg(clientMsgId), body },
+          deps,
+        );
+      } catch (err) {
+        // The reply did not land, so the tags are still unanswered: give the claim back.
+        if (claimed.length > 0) await releaseClaim(pool, identity.memberId, roomId, claimed);
+        throw err;
+      }
+      // A reply that names the tags it answers clears exactly those, and is not a watermark for the rest.
+      if (claimed.length > 0) {
+        await settleClaim(pool, identity.memberId, roomId, claimed, ev.seq);
       }
       return { seq: ev.seq };
     },

@@ -153,7 +153,10 @@ export function MemberChip({ member, name }: { member?: RosterMember; name: stri
         <span className="chip-name" {...pr(HOOK.author)}>
           {member ? member.display_name : name}
           {member && ownerTag(member) !== '' && (
-            <span className="chip-owner"> {ownerTag(member)}</span>
+            <span className="chip-owner" aria-hidden="true">
+              {' '}
+              {ownerTag(member)}
+            </span>
           )}
         </span>
         {member && ownerLine(member) !== '' && (
