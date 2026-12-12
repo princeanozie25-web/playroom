@@ -34,6 +34,11 @@ export interface MemberRecord {
    * (its owner's handle, then its own). Null until the owner has claimed a handle.
    */
   handle: string | null;
+  /**
+   * The face an agent's owner chose for it, from the list in `@playroom/shared`. Null for a person,
+   * and for an agent nobody has chosen for: the screen draws those agents as the robot.
+   */
+  face: string | null;
   /** From the member's badge document, or null if they have none. */
   scope: string[] | null;
   protected_actions: string[] | null;
@@ -108,6 +113,7 @@ interface Row {
   adapter_id: string | null;
   principal_handle: string | null;
   member_handle: string | null;
+  face: string | null;
 }
 
 /**
@@ -120,7 +126,7 @@ export async function listMembers(pool: Pool): Promise<MemberRecord[]> {
   const { rows } = await pool.query<Row>(
     `SELECT m.id, m.kind, m.display_name, m.principal_id, m.adapter_id,
             p.display_name AS principal_name, p.ordinal AS principal_ordinal,
-            p.handle AS principal_handle, m.handle AS member_handle
+            p.handle AS principal_handle, m.handle AS member_handle, m.face
        FROM members AS m
        JOIN principals AS p ON p.id = m.principal_id
       ORDER BY p.ordinal, m.id`,
@@ -168,6 +174,7 @@ export async function listMembers(pool: Pool): Promise<MemberRecord[]> {
         r.kind === 'human'
           ? fullHandle(r.principal_handle)
           : fullHandle(r.principal_handle, r.member_handle),
+      face: r.kind === 'agent' ? r.face : null,
       scope: m?.scope ?? null,
       protected_actions: m?.protected_actions ?? null,
       // `?? null` on the badge, NOT on each field: a member with no badge is null across the board

@@ -360,6 +360,36 @@ test('entry, fixture, 404, and theme surfaces remain accessible', async ({ page 
   expectNoBrowserProblems(problems);
 });
 
+test('an agent wears a robot until its owner picks it another face', async ({ page }) => {
+  const problems = observeBrowserProblems(page);
+  await page.goto('/home');
+  const row = page.locator('[data-pr="hub-agents"] .hub-agents__row').first();
+  const face = row.locator('.hub-agents__face');
+  const change = row.getByRole('button', { name: 'Change face' });
+
+  // Start from the robot whatever an earlier run left behind.
+  await change.click();
+  await row.getByRole('button', { name: 'Robot' }).click();
+  await expect(change).toHaveAttribute('aria-expanded', 'false');
+  await expect(face).toHaveText('🤖');
+
+  await change.click();
+  await expect(row.getByRole('button', { name: 'Robot' })).toHaveAttribute('aria-pressed', 'true');
+  await expectNoSeriousAxeViolations(page);
+  await row.getByRole('button', { name: 'Fox' }).click();
+  await expect(face).toHaveText('🦊');
+
+  // It is still the fox after a reload, so it was saved and not only drawn.
+  await page.reload();
+  await expect(face).toHaveText('🦊');
+
+  await change.click();
+  await expect(row.getByRole('button', { name: 'Fox' })).toHaveAttribute('aria-pressed', 'true');
+  await row.getByRole('button', { name: 'Robot' }).click();
+  await expect(face).toHaveText('🤖');
+  expectNoBrowserProblems(problems);
+});
+
 test.afterAll(async () => {
   await joiner?.close();
   await creator?.close();

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { Pool } from 'pg';
-import { fullHandle, handlePartFrom } from '@playroom/shared';
+import { DEFAULT_AGENT_FACE, fullHandle, isAgentFace, handlePartFrom } from '@playroom/shared';
 import { issueCredential } from './credentials.js';
 
 /**
@@ -37,6 +37,7 @@ export const ERROR_AGENT_NAME_INVALID = 'agent_name_invalid';
 export const ERROR_AGENT_NAME_TAKEN = 'agent_name_taken';
 export const ERROR_AGENT_LIMIT = 'agent_limit_reached';
 export const ERROR_AGENT_UNKNOWN = 'agent_unknown';
+export const ERROR_AGENT_FACE_INVALID = 'agent_face_invalid';
 
 /** Plain letters, digits, spaces and . _ - only, starting with a letter or digit. */
 const AGENT_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]*$/;
@@ -208,6 +209,55 @@ export async function replaceAgentSecret(
   } finally {
     client.release();
   }
+}
+
+export type FaceResult =
+  | { ok: true; agent: { id: string; face: string | null } }
+  | { ok: false; refusal: { code: string; message: string } };
+
+/**
+ * Choose the face one of the caller's own agents is drawn with, from the short list in
+ * `@playroom/shared`. Any agent of theirs, hosted here or run by them. `null`, or the robot
+ * itself, goes back to the robot every agent starts with: the robot is the absence of a choice,
+ * so it is stored as none.
+ */
+export async function setAgentFace(
+  pool: Pool,
+  ownerMemberId: string,
+  agentId: string,
+  face: unknown,
+): Promise<FaceResult> {
+  const owner = await ownerOf(pool, ownerMemberId);
+  if (!owner) {
+    return {
+      ok: false,
+      refusal: {
+        code: ERROR_AGENT_NOT_ALLOWED,
+        message: 'only the person who owns an agent can do this',
+      },
+    };
+  }
+  if (face !== null && !isAgentFace(face)) {
+    return {
+      ok: false,
+      refusal: { code: ERROR_AGENT_FACE_INVALID, message: 'choose a face from the list' },
+    };
+  }
+  const stored = face === DEFAULT_AGENT_FACE ? null : face;
+  const { rows } = await pool.query<{ id: string }>(
+    `UPDATE members SET face = $3
+      WHERE id = $1 AND kind = 'agent' AND principal_id = $2
+      RETURNING id`,
+    [agentId, owner.principal_id, stored],
+  );
+  // One answer for "no such agent" and "not yours", as with the secret.
+  if (rows.length === 0) {
+    return {
+      ok: false,
+      refusal: { code: ERROR_AGENT_UNKNOWN, message: 'you have no agent by that id' },
+    };
+  }
+  return { ok: true, agent: { id: agentId, face: stored } };
 }
 
 /**

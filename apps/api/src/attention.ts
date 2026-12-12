@@ -81,6 +81,8 @@ export interface AttentionView {
     id: string;
     display_name: string;
     handle: string | null;
+    /** The face its owner chose, or null for the robot every agent starts with. */
+    face: string | null;
     /** True for an agent its owner runs on their own assistant; false for one hosted here. */
     owner_run: boolean;
   }>;
@@ -285,9 +287,10 @@ export async function attentionFor(pool: Pool, memberId: string): Promise<Attent
         owner_handle: string | null;
         member_handle: string | null;
         adapter_id: string | null;
+        face: string | null;
       }>(
         `SELECT m.id, m.display_name, p.handle AS owner_handle, m.handle AS member_handle,
-                m.adapter_id
+                m.adapter_id, m.face
            FROM members AS m JOIN principals AS p ON p.id = m.principal_id
           WHERE m.principal_id = $1 AND m.kind = 'agent'
           ORDER BY m.display_name, m.id
@@ -303,6 +306,7 @@ export async function attentionFor(pool: Pool, memberId: string): Promise<Attent
       id: row.id,
       display_name: row.display_name,
       handle: fullHandle(row.owner_handle, row.member_handle),
+      face: row.face,
       owner_run: row.adapter_id === CONNECTED_ADAPTER_ID,
     })),
     can_create_agents: canOwnAgents,

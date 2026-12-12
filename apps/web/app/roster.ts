@@ -58,6 +58,11 @@ export interface RosterMember {
    * Null or absent until the owner has claimed a handle.
    */
   handle?: string | null;
+  /**
+   * The face an agent's owner chose for it. Null or absent means nobody chose, and the agent is
+   * drawn as the robot every agent starts with. Never set for a person.
+   */
+  face?: string | null;
   // ── THE BADGE SURFACE FIELDS (UI3-3) ────────────────────────────────────────────────
   //
   // Carried verbatim from the API. Each is `null` when the member has NO badge — which the surface
@@ -99,6 +104,7 @@ interface ApiMember {
   expires: string | null;
   badge_hash: string | null;
   handle?: string | null;
+  face?: string | null;
 }
 
 /**
@@ -181,6 +187,7 @@ export async function loadRoster(roomId: string): Promise<RosterMember[]> {
     principal_name: m.kind === 'agent' ? m.principal_name : null,
     accent: m.kind === 'agent' ? principalAccent(m.principal_ordinal) : null,
     handle: m.handle ?? null,
+    face: m.kind === 'agent' ? (m.face ?? null) : null,
     scope: m.scope,
     protected_actions: m.protected_actions,
     // Carried straight through — null/absent for a member with no badge, real (incl. empty) for one
