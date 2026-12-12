@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { MessageEvent } from '@playroom/shared';
+import { AGENT_FACES, DEFAULT_AGENT_FACE, MessageEvent, agentFace } from '@playroom/shared';
 import { summonRuling } from '../src/agent.js';
 import { AGENTS_PER_OWNER_MAX } from '../src/agents.js';
 import { issueCredential } from '../src/credentials.js';
@@ -263,6 +263,81 @@ describe('adding an agent to a room', () => {
 
   it('an agent cannot add itself anywhere', async () => {
     expect((await add(secret, roomId, agentId)).status).toBe(403);
+  });
+});
+
+describe("an agent's face", () => {
+  const choose = (t: string, id: string, face: unknown): Promise<Response> =>
+    fetch(`${server.httpBase}/agents/${id}/face`, {
+      method: 'POST',
+      headers: json(t),
+      body: JSON.stringify({ face }),
+    });
+
+  /** The face the room and Home each report for the agent, which must always agree. */
+  async function faceShown(): Promise<string | null> {
+    const room = (await (
+      await fetch(`${server.httpBase}/rooms/${roomId}/members`, { headers: json(token) })
+    ).json()) as { members: Array<{ id: string; face: string | null }> };
+    const home = (await (
+      await fetch(`${server.httpBase}/attention`, { headers: json(token) })
+    ).json()) as { my_agents: Array<{ id: string; face: string | null }> };
+    const inRoom = room.members.find((m) => m.id === agentId);
+    const onHome = home.my_agents.find((m) => m.id === agentId);
+    expect(inRoom).toBeDefined();
+    expect(onHome?.face ?? null).toBe(inRoom?.face ?? null);
+    return inRoom?.face ?? null;
+  }
+
+  it('is nothing until its owner chooses one, which the screen draws as the robot', async () => {
+    expect(await faceShown()).toBeNull();
+    expect(agentFace(await faceShown())).toBe(DEFAULT_AGENT_FACE);
+  });
+
+  it("is its owner's to change, to any face on the list", async () => {
+    const other = AGENT_FACES.find((f) => f !== DEFAULT_AGENT_FACE)!;
+    const res = await choose(token, agentId, other);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { agent: { face: string } }).agent.face).toBe(other);
+    expect(await faceShown()).toBe(other);
+  });
+
+  it('refuses anything that is not on the list, and keeps the face it had', async () => {
+    const before = await faceShown();
+    for (const notAFace of ['💩', 'A', '<b>', 42, '🤖🤖', '']) {
+      const res = await choose(token, agentId, notAFace);
+      expect(res.status, String(notAFace)).toBe(400);
+      expect(((await res.json()) as { code: string }).code).toBe('agent_face_invalid');
+    }
+    expect(await faceShown()).toBe(before);
+  });
+
+  it('cannot be changed by anyone else, who learns nothing about whose agent it is', async () => {
+    const before = await faceShown();
+    const res = await choose(otherToken, agentId, DEFAULT_AGENT_FACE);
+    expect(res.status).toBe(404);
+    const missing = await choose(otherToken, 'ag-does-not-exist', DEFAULT_AGENT_FACE);
+    expect(await res.text()).toBe(await missing.text());
+    // A hosted agent that belongs to somebody else is not theirs either.
+    expect((await choose(token, 'claude-main', AGENT_FACES[1])).status).toBe(404);
+    // Nor can the agent change its own.
+    expect((await choose(secret, agentId, AGENT_FACES[2])).status).toBe(403);
+    expect(await faceShown()).toBe(before);
+  });
+
+  it('goes back to the robot when the robot, or nothing, is chosen', async () => {
+    expect((await choose(token, agentId, DEFAULT_AGENT_FACE)).status).toBe(200);
+    expect(await faceShown()).toBeNull();
+    expect((await choose(token, agentId, AGENT_FACES[3])).status).toBe(200);
+    expect(await faceShown()).toBe(AGENT_FACES[3]);
+    expect((await choose(token, agentId, null)).status).toBe(200);
+    expect(await faceShown()).toBeNull();
+  });
+
+  it('a person has no face to set: the database refuses one on a human member', async () => {
+    await expect(
+      pool.query('UPDATE members SET face = $2 WHERE id = $1', [person, DEFAULT_AGENT_FACE]),
+    ).rejects.toThrow(/members_face_shape/);
   });
 });
 

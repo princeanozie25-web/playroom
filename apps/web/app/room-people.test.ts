@@ -3,6 +3,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import {
+  AGENT_FACES,
+  AGENT_FACE_NAMES,
+  DEFAULT_AGENT_FACE,
+  agentFace,
+  isAgentFace,
+} from '@playroom/shared';
 import { Face } from './Face';
 import { MemberChip } from './MemberChip';
 import {
@@ -93,6 +100,40 @@ describe('a face', () => {
     const css = readFileSync(resolve(__dirname, 'globals.css'), 'utf8');
     expect(css).toMatch(/\.face--human \{[^}]*border-radius: 50%/);
     expect(css).toMatch(/\.face--agent \{[^}]*border-radius: 9px/);
+  });
+
+  it('draws an agent as the robot until its owner chooses another face, and a person as letters', () => {
+    const draw = (m: RosterMember): string =>
+      renderToStaticMarkup(createElement(Face, { member: m, name: m.id }));
+    // Nobody chose: the robot. No letters, so "Scout" is not also spelled on its face.
+    expect(draw(scout)).toContain(`<span class="face__pic">${DEFAULT_AGENT_FACE}</span>`);
+    expect(draw(scout)).not.toContain('>Sc<');
+    expect(draw(claudeA)).toContain(DEFAULT_AGENT_FACE);
+    // Its owner chose: that face, and not the robot.
+    const fox = draw({ ...scout, face: AGENT_FACES[1] });
+    expect(fox).toContain(`<span class="face__pic">${AGENT_FACES[1]}</span>`);
+    expect(fox).not.toContain(DEFAULT_AGENT_FACE);
+    // Anything that is not on the list is drawn as the robot, never as itself.
+    expect(draw({ ...scout, face: '<b>x</b>' })).toContain(DEFAULT_AGENT_FACE);
+    expect(draw({ ...scout, face: '<b>x</b>' })).not.toContain('<b>');
+    // A person keeps their letters whatever the record says.
+    const person = draw({ ...amara, face: AGENT_FACES[1] });
+    expect(person).toContain('>Am<');
+    expect(person).not.toContain(AGENT_FACES[1]);
+  });
+
+  it('offers a short list of faces, each one character with a name a screen reader can say', () => {
+    expect(AGENT_FACES[0]).toBe(DEFAULT_AGENT_FACE);
+    expect(new Set(AGENT_FACES).size).toBe(AGENT_FACES.length);
+    const one = new Intl.Segmenter('en', { granularity: 'grapheme' });
+    for (const face of AGENT_FACES) {
+      expect([...one.segment(face)], face).toHaveLength(1);
+      expect(AGENT_FACE_NAMES[face], face).toMatch(/^[A-Z][a-z]+$/);
+      expect(isAgentFace(face)).toBe(true);
+    }
+    for (const no of ['', 'robot', '🤖🤖', null, undefined, 7]) expect(isAgentFace(no)).toBe(false);
+    expect(agentFace(null)).toBe(DEFAULT_AGENT_FACE);
+    expect(agentFace('nope')).toBe(DEFAULT_AGENT_FACE);
   });
 
   it('falls back to letters from the id for a member the roster does not know', () => {

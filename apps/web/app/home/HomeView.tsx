@@ -1,3 +1,4 @@
+import { agentFace } from '@playroom/shared';
 import Link from 'next/link';
 import { headline, relativeTime, type AttentionView, type NeedsYouItem } from '../attention';
 import { visibleText } from '../decision-view';
@@ -190,6 +191,9 @@ export function HomeView({
             <ul className="hub-agents">
               {view.my_agents.map((agent) => (
                 <li key={agent.id} className="hub-agents__row">
+                  <span className="hub-agents__face" aria-hidden="true">
+                    {agentFace(agent.face)}
+                  </span>
                   <div className="hub-agents__who">
                     <span className="hub-agents__name">{agent.display_name}</span>
                     {agent.handle ? (

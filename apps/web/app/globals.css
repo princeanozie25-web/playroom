@@ -3644,6 +3644,52 @@ html[data-landing-theme='dark'] .system-action--primary {
   font-size: var(--t-md);
   font-weight: 620;
 }
+/* The agent's face on Home, and the short list its owner picks another from. */
+.hub-agents__face {
+  flex: none;
+  align-self: center;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1.5px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper-2);
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  font-size: 18px;
+  line-height: 1;
+}
+.hub-faces {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.hub-faces__choice {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 11px;
+  background: var(--paper);
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.hub-faces__choice:hover:not(:disabled) {
+  border-color: var(--ink-3);
+}
+.hub-faces__choice[aria-pressed='true'] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.hub-faces__choice:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
 .hub-agents__handle {
   overflow-wrap: anywhere;
   text-align: right;
@@ -4002,6 +4048,18 @@ html[data-landing-theme='dark'] .system-action--primary {
 }
 .face--agent.face--sm {
   border-radius: 6px;
+}
+/* An agent's picture: the robot, or the face its owner chose. Named emoji fonts first, so it is
+   drawn in colour and at one size on every system rather than as a thin outline glyph. */
+.face__pic {
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1;
+}
+.face--sm .face__pic {
+  font-size: 13px;
 }
 .face--agent::before {
   content: '';

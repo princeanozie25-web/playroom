@@ -83,6 +83,7 @@ import {
   ERROR_AGENT_UNKNOWN,
   ownsAgent,
   replaceAgentSecret,
+  setAgentFace,
 } from './agents.js';
 import { MessageSizeError } from './commands/postMessage.js';
 import { makeScrubStream } from './scrub.js';
@@ -1689,6 +1690,32 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
         secret: result.secret,
         secret_expires_at: result.secret_expires_at,
       };
+    });
+
+    // POST /agents/:id/face { face } → choose the face one of the caller's own agents is drawn
+    // with. `null` goes back to the robot. The list and the reasons: packages/shared/src/faces.ts.
+    fastify.post('/agents/:id/face', async (req, reply) => {
+      const auth = await authenticate(db(), bearerToken(req));
+      if (!auth.ok) {
+        reply.code(401);
+        return credentialRefusal(auth.failure, undefined);
+      }
+      if (actionThrottled(`agents:${auth.auth.credential_id}`)) {
+        reply.code(429);
+        return {
+          type: 'error',
+          code: 'action_throttled',
+          message: 'too many requests — slow down',
+        };
+      }
+      const { id } = req.params as { id: string };
+      const face = (req.body as { face?: unknown } | null)?.face ?? null;
+      const result = await setAgentFace(db(), auth.auth.member_id, id, face);
+      if (!result.ok) {
+        reply.code(agentStatus(result.refusal.code));
+        return { type: 'error', code: result.refusal.code, message: result.refusal.message };
+      }
+      return { agent: result.agent };
     });
 
     // POST /rooms/:id/members { member } → add one of the caller's OWN agents to a room the

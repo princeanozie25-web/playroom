@@ -52,6 +52,8 @@ export interface MyAgent {
   id: string;
   display_name: string;
   handle: string | null;
+  /** The face its owner chose, or null for the robot every agent starts with. */
+  face?: string | null;
   /** True for an agent its owner runs on their own assistant; false for one hosted here. */
   owner_run: boolean;
 }

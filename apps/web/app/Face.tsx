@@ -1,3 +1,4 @@
+import { agentFace } from '@playroom/shared';
 import type { RosterMember } from './roster';
 import { faceMark, initials } from './room-people';
 import { HOOK, pr } from './hooks';
@@ -8,6 +9,10 @@ import { HOOK, pr } from './hooks';
 // followed by reading names. A face is the same information at a size the eye can track: a circle
 // for a person, a rounded square for an agent. SHAPE carries the difference, never colour alone,
 // which is the rule the glyph already followed.
+//
+// A PERSON SHOWS THEIR LETTERS; AN AGENT SHOWS A ROBOT, unless its owner chose it another face
+// from the short list in `@playroom/shared`. So an agent reads as an agent before a word of it is
+// read, and nobody has to set anything up for that to be true.
 //
 // An agent takes its owner's accent, so two people's agents are told apart at a glance and one
 // person's agents read as a set. The small corner mark differs per agent (from its id), so two of
@@ -38,7 +43,11 @@ export function Face({
       {...(agent && member.badge_hash != null ? { 'data-face-badged': '' } : {})}
       {...(member?.accent != null ? { 'data-accent': member.accent } : {})}
     >
-      {initials(member?.display_name ?? name)}
+      {agent ? (
+        <span className="face__pic">{agentFace(member.face)}</span>
+      ) : (
+        initials(member?.display_name ?? name)
+      )}
     </span>
   );
 }
