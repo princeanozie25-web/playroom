@@ -6,10 +6,11 @@ import { AppBrand } from '../../AppBrand';
 import type { AttentionView } from '../../attention';
 import { principalAccent } from '../../badge';
 import { visibleText } from '../../decision-view';
-import { Face, type FaceMember } from '../../Face';
+import type { FaceMember } from '../../Face';
 import { HOOK, pr } from '../../hooks';
 import { AccountMenu } from '../../home/AccountMenu';
-import { faceOf, nameOf, speaker } from '../../home/room-rows';
+import { RoomFaces } from '../../home/RoomFaces';
+import { nameOf, speaker } from '../../home/room-rows';
 
 // YOUR OTHER ROOMS, BESIDE THE ONE YOU ARE IN. Wide screens only.
 //
@@ -97,11 +98,7 @@ export function RoomRail({ initial, current }: { initial: AttentionView; current
                 href={`/r/${room.id}`}
                 aria-current={here ? 'page' : undefined}
               >
-                <span className="rooms-row__faces" aria-hidden="true">
-                  {(room.members ?? []).slice(0, 4).map((m) => (
-                    <Face key={m.id} member={faceOf(m)} name={m.display_name} size="sm" />
-                  ))}
-                </span>
+                <RoomFaces members={room.members ?? []} />
                 <span className="room-rail__text">
                   <span className="room-rail__top">
                     <span className="room-rail__name">{room.title}</span>

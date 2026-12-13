@@ -8,7 +8,8 @@ import type { MyAgent, RoomItem } from '../attention';
 import { Face, type FaceMember } from '../Face';
 import { HOOK, pr } from '../hooks';
 import { peopleLine } from '../room-people';
-import { faceOf, ownerTagOf } from './room-rows';
+import { RoomFaces } from './RoomFaces';
+import { ownerTagOf } from './room-rows';
 import { SecretPanel, type ShownSecret } from './SecretPanel';
 
 // ONE OF YOUR AGENTS, AS A CONTACT.
@@ -71,16 +72,18 @@ export function AgentProfile({
   const [shown, setShown] = useState<ShownSecret | null>(null);
   const [copied, setCopied] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
-  const faces = useRef<HTMLDivElement>(null);
+  const controls = useRef<HTMLDivElement>(null);
   const tag = ownerTagOf(agent.handle);
-  const room = addable.find((r) => r.id === picked) ?? addable[0];
+  // NO ROOM IS CHOSEN FOR YOU. Putting an agent in a conversation is the owner's choice, so the
+  // button that does it stays off until they have made one.
+  const room = addable.find((r) => r.id === picked);
   const ownerName = owner.display_name;
 
   // The faces close when you click away from them or press Escape, as any small menu does.
   useEffect(() => {
     if (open !== 'faces') return;
     const away = (e: MouseEvent): void => {
-      if (faces.current && !faces.current.contains(e.target as Node)) setOpen(null);
+      if (controls.current && !controls.current.contains(e.target as Node)) setOpen(null);
     };
     const escape = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') setOpen(null);
@@ -255,17 +258,17 @@ export function AgentProfile({
         </div>
       </header>
 
-      <div className="profile-acts">
-        <button
-          type="button"
-          className="profile-act profile-act--main"
-          aria-expanded={open === 'add'}
-          aria-controls="profile-add"
-          onClick={() => setOpen(open === 'add' ? null : 'add')}
-        >
-          Add to room
-        </button>
-        <div className="profile-faces-anchor" ref={faces}>
+      <div className="profile-controls" ref={controls}>
+        <div className="profile-acts">
+          <button
+            type="button"
+            className="profile-act profile-act--main"
+            aria-expanded={open === 'add'}
+            aria-controls="profile-add"
+            onClick={() => setOpen(open === 'add' ? null : 'add')}
+          >
+            Add to room
+          </button>
           <button
             type="button"
             className="profile-act"
@@ -275,87 +278,88 @@ export function AgentProfile({
           >
             Change face
           </button>
-          {open === 'faces' && (
-            <div
-              id="profile-faces"
-              className="profile-faces"
-              role="group"
-              aria-label={`A face for ${agent.display_name}`}
-            >
-              {AGENT_FACES.map((face) => (
-                <button
-                  key={face}
-                  type="button"
-                  className="profile-faces__choice"
-                  aria-label={AGENT_FACE_NAMES[face]}
-                  aria-pressed={agentFace(agent.face) === face}
-                  disabled={busy}
-                  onClick={() => void chooseFace(face)}
-                >
-                  <span aria-hidden="true">{face}</span>
-                </button>
-              ))}
-            </div>
-          )}
         </div>
-      </div>
+        {/* IN THE FLOW OF THE PAGE, under the buttons: the faces push the rest down and cover nothing. */}
+        {open === 'faces' && (
+          <div
+            id="profile-faces"
+            className="profile-faces"
+            role="group"
+            aria-label={`A face for ${agent.display_name}`}
+          >
+            {AGENT_FACES.map((face) => (
+              <button
+                key={face}
+                type="button"
+                className="profile-faces__choice"
+                aria-label={AGENT_FACE_NAMES[face]}
+                aria-pressed={agentFace(agent.face) === face}
+                disabled={busy}
+                onClick={() => void chooseFace(face)}
+              >
+                <span aria-hidden="true">{face}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
-      {open === 'add' && (
-        <section id="profile-add" className="profile-add" aria-labelledby="profile-add-title">
-          <h2 id="profile-add-title" className="profile-add__title">
-            Add {agent.display_name} to a room
-          </h2>
-          {addable.length === 0 ? (
-            <>
-              <p className="profile-add__none">
-                {rooms.length > 0
-                  ? `${agent.display_name} is already in every room you started.`
-                  : 'You can add an agent to a room you started. You have not started one yet.'}
-              </p>
-              <div className="profile-add__acts">
-                <button type="button" className="profile-act" onClick={() => setOpen(null)}>
-                  Close
-                </button>
-                <Link className="profile-act profile-act--main" href="/start">
-                  New room
-                </Link>
-              </div>
-            </>
-          ) : (
-            <>
-              <ul className="profile-add__rooms">
-                {addable.map((r) => (
-                  <li key={r.id}>
-                    <label className="profile-add__room">
-                      <input
-                        type="radio"
-                        name="profile-add-room"
-                        value={r.id}
-                        checked={room?.id === r.id}
-                        onChange={() => setPicked(r.id)}
-                      />
-                      <span>{r.title}</span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-              <div className="profile-add__acts">
-                <button type="button" className="profile-act" onClick={() => setOpen(null)}>
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="profile-act profile-act--main"
-                  disabled={busy}
-                  onClick={() => void addToRoom()}
-                >
-                  Add to room
-                </button>
-              </div>
-            </>
-          )}
-        </section>
-      )}
+        {open === 'add' && (
+          <section id="profile-add" className="profile-add" aria-labelledby="profile-add-title">
+            <h2 id="profile-add-title" className="profile-add__title">
+              Add {agent.display_name} to a room
+            </h2>
+            {addable.length === 0 ? (
+              <>
+                <p className="profile-add__none">
+                  {rooms.length > 0
+                    ? `${agent.display_name} is already in every room you started.`
+                    : 'You can add an agent to a room you started. You have not started one yet.'}
+                </p>
+                <div className="profile-add__acts">
+                  <button type="button" className="profile-act" onClick={() => setOpen(null)}>
+                    Close
+                  </button>
+                  <Link className="profile-act profile-act--main" href="/start">
+                    New room
+                  </Link>
+                </div>
+              </>
+            ) : (
+              <>
+                <ul className="profile-add__rooms">
+                  {addable.map((r) => (
+                    <li key={r.id}>
+                      <label className="profile-add__room">
+                        <input
+                          type="radio"
+                          name="profile-add-room"
+                          value={r.id}
+                          checked={room?.id === r.id}
+                          onChange={() => setPicked(r.id)}
+                        />
+                        <span>{r.title}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+                <div className="profile-add__acts">
+                  <button type="button" className="profile-act" onClick={() => setOpen(null)}>
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="profile-act profile-act--main"
+                    disabled={busy || !room}
+                    onClick={() => void addToRoom()}
+                  >
+                    Add to room
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
+        )}
+      </div>
 
       {note && (
         <p
@@ -378,11 +382,7 @@ export function AgentProfile({
             {rooms.map((r) => (
               <li key={r.id}>
                 <Link className="profile-room" href={`/r/${r.id}`}>
-                  <span className="rooms-row__faces" aria-hidden="true">
-                    {(r.members ?? []).slice(0, 4).map((m) => (
-                      <Face key={m.id} member={faceOf(m)} name={m.display_name} size="sm" />
-                    ))}
-                  </span>
+                  <RoomFaces members={r.members ?? []} />
                   <span className="profile-room__text">
                     <span className="profile-room__title">{r.title}</span>
                     <span className="profile-room__count">{peopleLine(r.members ?? [])}</span>

@@ -256,7 +256,7 @@ describe('your agents on the home screen', () => {
     const html = render(view({ can_create_agents: true, handle: 'amara' }));
     expect(html).toContain('Create an agent');
     expect(html).toContain('It runs on your own assistant, not on Playroom.');
-    expect(html).toContain('It cannot take actions that need a badge yet.');
+    expect(html).toContain('It cannot do anything else yet, such as sending an email or a post.');
   });
 
   it('lists each agent as a row that opens its own page, and keeps the controls off the list', () => {

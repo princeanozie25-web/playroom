@@ -159,8 +159,8 @@ export function AgentTools({
           </button>
         </div>
         <p className="hub-create-agent__fine">
-          It runs on your own assistant, not on Playroom. It can read and speak in rooms you add it
-          to. It cannot take actions that need a badge yet.
+          It runs on your own assistant, not on Playroom. It can read and speak in the rooms you add
+          it to. It cannot do anything else yet, such as sending an email or a post.
         </p>
       </form>
 

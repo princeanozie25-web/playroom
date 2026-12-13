@@ -3,12 +3,12 @@ import Link from 'next/link';
 import { headline, relativeTime, type AttentionView, type NeedsYouItem } from '../attention';
 import { visibleText } from '../decision-view';
 import { HOOK, pr } from '../hooks';
-import { Face } from '../Face';
 import { principalAccent } from '../badge';
 import { AgentTools } from './AgentTools';
 import type { HomeTab } from './HomeShell';
 import { RoomTime } from './RoomTime';
-import { faceOf, speaker } from './room-rows';
+import { RoomFaces } from './RoomFaces';
+import { speaker } from './room-rows';
 import { ClaimHandle } from './ClaimHandle';
 
 // THE HOME SCREEN: NEEDS YOU, WORKING, DONE.
@@ -91,11 +91,7 @@ function Rooms({ view }: { view: AttentionView }) {
                 {...(room.unread ? { 'data-unread': '' } : {})}
               >
                 <Link className="rooms-row__open" href={`/r/${room.id}`}>
-                  <span className="rooms-row__faces" aria-hidden="true">
-                    {(room.members ?? []).slice(0, 4).map((m) => (
-                      <Face key={m.id} member={faceOf(m)} name={m.display_name} size="sm" />
-                    ))}
-                  </span>
+                  <RoomFaces members={room.members ?? []} />
                   <span className="rooms-row__text">
                     <span className="rooms-row__top">
                       <span className="rooms-row__title">{room.title}</span>

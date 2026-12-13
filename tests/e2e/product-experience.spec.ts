@@ -415,6 +415,16 @@ test('an agent has a page of its own, where its owner picks it another face', as
     profile.getByRole('heading', { level: 2, name: /^Add .+ to a room$/ }),
   ).toBeVisible();
   await expectNoSeriousAxeViolations(page);
+  // No room is chosen for you: the button that adds stays off until one is picked.
+  const choices = profile.getByRole('radio');
+  if ((await choices.count()) > 0) {
+    const confirm = profile
+      .locator('.profile-add__acts')
+      .getByRole('button', { name: 'Add to room' });
+    await expect(confirm).toBeDisabled();
+    await choices.first().check();
+    await expect(confirm).toBeEnabled();
+  }
   await profile.getByRole('button', { name: /^(Cancel|Close)$/ }).click();
   await expect(add).toHaveAttribute('aria-expanded', 'false');
 

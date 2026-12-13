@@ -103,10 +103,13 @@ export function AccountMenu({
         </summary>
       )}
       <div className="acct__panel">
-        <p className="acct__who">
-          <strong>{me.display_name}</strong>
-          <span>{handle ? `@${handle}` : 'Signed in on this browser'}</span>
-        </p>
+        {/* At the foot of a column the name is already on screen beside the face. */}
+        {placement === 'top' && (
+          <p className="acct__who">
+            <strong>{me.display_name}</strong>
+            <span>{handle ? `@${handle}` : 'Signed in on this browser'}</span>
+          </p>
+        )}
         {guest && (
           <p className="acct__fine">
             You joined with a code. If you sign out here, you will need a new code to come back.

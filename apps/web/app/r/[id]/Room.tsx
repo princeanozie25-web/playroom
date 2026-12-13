@@ -1567,10 +1567,14 @@ export function Room({
         </form>
         {/* The @-convention as a PERSISTENT hint, not placeholder-only: a placeholder vanishes on focus
             and many screen readers skip it, so the instruction that matters lives here and is tied to the
-            textarea with aria-describedby. */}
+            textarea with aria-describedby. On screen it is only who you are posting as: the keys have
+            buttons beside the box that say the same thing, and four standing instructions under every
+            message box were clutter. */}
         <p id="composer-hint" className="composer-hint">
-          {viewerMember && <span>Posting as {viewerMember.display_name} · </span>}
-          Enter sends · Shift+Enter for a line break · @ to tag someone
+          {viewerMember && <span>Posting as {viewerMember.display_name}</span>}
+          <span className="sr-only">
+            {viewerMember ? '. ' : ''}Enter sends. Shift+Enter for a line break. @ to tag someone.
+          </span>
         </p>
       </footer>
     </main>
