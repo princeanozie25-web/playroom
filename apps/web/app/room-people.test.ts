@@ -255,7 +255,10 @@ describe('the room page', () => {
 
   it('gives each speaker a face and repeats neither face nor name for the same speaker', () => {
     expect(
-      room.match(/className=\{continues\(items, i\) \? 'speech is-continued' : 'speech'\}/g),
+      // A new day starts a speaker afresh, even when the same one carries on.
+      room.match(
+        /className=\{continues\(items, i\) && !days\.has\(i\) \? 'speech is-continued' : 'speech'\}/g,
+      ),
     ).toHaveLength(2);
     expect(room).toContain('<Face member={byId.get(it.author)} name={it.author} />');
     expect(room).toContain('<Face member={byId.get(it.adapter_id)} name={it.adapter_id} />');

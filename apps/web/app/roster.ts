@@ -54,6 +54,12 @@ export interface RosterMember {
   /** Which accent this member inherits from its principal. */
   accent: number | null;
   /**
+   * The colour a person shares with their agents, by the same numbering as `accent`. Set for
+   * people as well as agents, so a face and a tag can show who belongs with whom. `accent` stays
+   * agent-only, because the chips and cards that read it mean "an agent acting for someone".
+   */
+  colour?: number | null;
+  /**
    * The address others tag, without the `@`: `amara` for a person, `scout[amara]` for an agent.
    * Null or absent until the owner has claimed a handle.
    */
@@ -186,6 +192,7 @@ export async function loadRoster(roomId: string): Promise<RosterMember[]> {
     // inherit it. Null renders nothing, rather than falling back to an identifier.
     principal_name: m.kind === 'agent' ? m.principal_name : null,
     accent: m.kind === 'agent' ? principalAccent(m.principal_ordinal) : null,
+    colour: principalAccent(m.principal_ordinal),
     handle: m.handle ?? null,
     face: m.kind === 'agent' ? (m.face ?? null) : null,
     scope: m.scope,

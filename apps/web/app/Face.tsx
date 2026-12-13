@@ -22,17 +22,23 @@ import { HOOK, pr } from './hooks';
 //
 // Decorative: the name beside it is the accessible label, so the face is hidden from a screen
 // reader and never the only place a member is identified.
+/** As much of a member as a face needs. The roster's record fits, and so does a lighter one. */
+export type FaceMember = Pick<RosterMember, 'id' | 'kind' | 'display_name'> &
+  Partial<Pick<RosterMember, 'accent' | 'colour' | 'face' | 'badge_hash'>>;
+
 export function Face({
   member,
   name,
   size = 'md',
 }: {
-  member?: RosterMember;
+  member?: FaceMember;
   /** Shown as letters when the roster does not know this member. */
   name: string;
   size?: 'sm' | 'md';
 }) {
   const agent = member?.kind === 'agent';
+  // A person wears the colour their agents are tinted with, so the two read as belonging together.
+  const tint = member?.accent ?? member?.colour ?? null;
   return (
     <span
       className={`face face--${agent ? 'agent' : 'human'} face--${size}`}
@@ -41,7 +47,7 @@ export function Face({
       data-pr-kind={member?.kind ?? 'unknown'}
       {...(agent ? { 'data-face-mark': faceMark(member.id) } : {})}
       {...(agent && member.badge_hash != null ? { 'data-face-badged': '' } : {})}
-      {...(member?.accent != null ? { 'data-accent': member.accent } : {})}
+      {...(tint != null ? { 'data-accent': tint } : {})}
     >
       {agent ? (
         <span className="face__pic">{agentFace(member.face)}</span>
