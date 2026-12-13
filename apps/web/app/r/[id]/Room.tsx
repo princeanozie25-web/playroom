@@ -497,6 +497,28 @@ export function Room({
   // A NON-FATAL command refusal (an over-cap document, a not-owner briefing). Distinct from `refusal`,
   // which is the dead-socket banner: a command refusal leaves the room open — only the action failed.
   const [commandRefusal, setCommandRefusal] = useState<ServerErrorFrame | null>(null);
+  // HOW FAR THIS PERSON HAS READ, told to the server a moment after the room goes quiet and only
+  // while the page is actually in front of them. It is what lets the list of rooms show a dot
+  // where something is new, and nowhere else.
+  const topSeq = events.length > 0 ? events[events.length - 1].seq : 0;
+  useEffect(() => {
+    if (topSeq === 0) return;
+    const tell = (): void => {
+      if (document.visibilityState !== 'visible') return;
+      void fetch(`/api/rooms/${encodeURIComponent(roomId)}/read`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ seq: topSeq }),
+        keepalive: true,
+      }).catch(() => {});
+    };
+    const soon = window.setTimeout(tell, 800);
+    document.addEventListener('visibilitychange', tell);
+    return () => {
+      window.clearTimeout(soon);
+      document.removeEventListener('visibilitychange', tell);
+    };
+  }, [roomId, topSeq]);
   // Whether the room's tools (a briefing, a document) are laid open by the plus beside the box.
   const [toolsOpen, setToolsOpen] = useState(false);
   // THE BOX GROWS WITH WHAT IS TYPED, up to a few lines, then scrolls. One fixed line hid the

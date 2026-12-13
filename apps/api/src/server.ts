@@ -73,7 +73,7 @@ import {
   protectedResourceMetadata,
 } from './oauth.js';
 import { warmUp } from './warmup.js';
-import { attentionFor } from './attention.js';
+import { attentionFor, markRoomRead } from './attention.js';
 import { claimHandle } from './handles.js';
 import {
   createAgent,
@@ -1690,6 +1690,28 @@ export function buildServer(opts: BuildOptions = {}): FastifyInstance {
         secret: result.secret,
         secret_expires_at: result.secret_expires_at,
       };
+    });
+
+    // POST /rooms/:id/read { seq } → the caller has seen the room up to `seq`. Feeds the unread dot
+    // on the list of rooms. A room the caller is not in answers exactly as one that does not exist.
+    fastify.post('/rooms/:id/read', async (req, reply) => {
+      const { id } = req.params as { id: string };
+      const auth = await authenticate(db(), bearerToken(req));
+      if (!auth.ok) {
+        reply.code(401);
+        return credentialRefusal(auth.failure, id);
+      }
+      const access = await roomAccess(db(), id, auth.auth.member_id);
+      if (!access.room_exists || !access.is_member) {
+        reply.code(404);
+        return roomNotFound(id);
+      }
+      const seq = (req.body as { seq?: unknown } | null)?.seq;
+      if (typeof seq !== 'number' || !Number.isSafeInteger(seq) || seq < 0) {
+        reply.code(400);
+        return { type: 'error', code: 'read_seq_invalid', message: 'seq must be a whole number' };
+      }
+      return { seq: await markRoomRead(db(), auth.auth.member_id, id, seq) };
     });
 
     // POST /agents/:id/face { face } → choose the face one of the caller's own agents is drawn
