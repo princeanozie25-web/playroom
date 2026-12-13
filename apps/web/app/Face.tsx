@@ -34,7 +34,8 @@ export function Face({
   member?: FaceMember;
   /** Shown as letters when the roster does not know this member. */
   name: string;
-  size?: 'sm' | 'md';
+  /** `lg` is the one on a profile. */
+  size?: 'sm' | 'md' | 'lg';
 }) {
   const agent = member?.kind === 'agent';
   // A person wears the colour their agents are tinted with, so the two read as belonging together.

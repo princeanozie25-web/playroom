@@ -248,15 +248,15 @@ test('create, join, live messaging, reconnect, and co-sign work end to end', asy
     const creatorMessage = `creator message ${randomUUID()}`;
     await creatorPage.getByLabel('Message the room').fill(creatorMessage);
     await creatorPage.getByRole('button', { name: 'Send' }).click();
-    await expect(joinerPage.getByText(creatorMessage)).toBeVisible();
+    await expect(joinerPage.locator('#room-transcript').getByText(creatorMessage)).toBeVisible();
 
     const joinerMessage = `joiner message ${randomUUID()}`;
     await joinerPage.getByLabel('Message the room').fill(joinerMessage);
     await joinerPage.getByRole('button', { name: 'Send' }).click();
-    await expect(creatorPage.getByText(joinerMessage)).toBeVisible();
+    await expect(creatorPage.locator('#room-transcript').getByText(joinerMessage)).toBeVisible();
     await joinerPage.reload();
-    await expect(joinerPage.getByText(creatorMessage)).toHaveCount(1);
-    await expect(joinerPage.getByText(joinerMessage)).toHaveCount(1);
+    await expect(joinerPage.locator('#room-transcript').getByText(creatorMessage)).toHaveCount(1);
+    await expect(joinerPage.locator('#room-transcript').getByText(joinerMessage)).toHaveCount(1);
     await expect(joinerPage.getByLabel('Message the room')).toBeInViewport();
 
     const agent = await issueCredential(pool, 'claude-code', 'browser e2e agent', 1);
@@ -360,33 +360,114 @@ test('entry, fixture, 404, and theme surfaces remain accessible', async ({ page 
   expectNoBrowserProblems(problems);
 });
 
-test('an agent wears a robot until its owner picks it another face', async ({ page }) => {
+test('an agent has a page of its own, where its owner picks it another face', async ({ page }) => {
   const problems = observeBrowserProblems(page);
   await page.goto('/home/agents');
-  const row = page.locator('[data-pr="hub-agents"] .hub-agents__row').first();
-  const face = row.locator('.hub-agents__face');
-  const change = row.getByRole('button', { name: 'Change face' });
+  // The list names each agent and opens its page; what can be done with it is on that page.
+  const first = page.locator('[data-pr="hub-agents"] .hub-agents__open').first();
+  await expect(page.locator('[data-pr="hub-agents"]').getByRole('button')).toHaveCount(1);
+  await first.click();
+  await expect(page).toHaveURL(/\/home\/agents\/[^/]+$/);
+
+  const profile = page.locator('[data-pr="agent-profile"]');
+  const face = profile.locator('.face--lg .face__pic');
+  const change = profile.getByRole('button', { name: 'Change face' });
+  await expect(profile.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(profile.getByRole('heading', { level: 2, name: 'Rooms' })).toBeVisible();
 
   // Start from the robot whatever an earlier run left behind.
   await change.click();
-  await row.getByRole('button', { name: 'Robot' }).click();
+  await profile.getByRole('button', { name: 'Robot' }).click();
   await expect(change).toHaveAttribute('aria-expanded', 'false');
   await expect(face).toHaveText('🤖');
 
   await change.click();
-  await expect(row.getByRole('button', { name: 'Robot' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(profile.getByRole('button', { name: 'Robot' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expectNoSeriousAxeViolations(page);
-  await row.getByRole('button', { name: 'Fox' }).click();
+  await profile.getByRole('button', { name: 'Fox' }).click();
   await expect(face).toHaveText('🦊');
 
   // It is still the fox after a reload, so it was saved and not only drawn.
   await page.reload();
   await expect(face).toHaveText('🦊');
 
+  // The faces close when you press Escape, and nothing is changed by looking.
   await change.click();
-  await expect(row.getByRole('button', { name: 'Fox' })).toHaveAttribute('aria-pressed', 'true');
-  await row.getByRole('button', { name: 'Robot' }).click();
+  await expect(profile.getByRole('button', { name: 'Fox' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.keyboard.press('Escape');
+  await expect(change).toHaveAttribute('aria-expanded', 'false');
+  await expect(face).toHaveText('🦊');
+
+  await change.click();
+  await profile.getByRole('button', { name: 'Robot' }).click();
   await expect(face).toHaveText('🤖');
+
+  // Adding it to a room is asked for, and can be backed out of.
+  const add = profile.getByRole('button', { name: 'Add to room' }).first();
+  await add.click();
+  await expect(
+    profile.getByRole('heading', { level: 2, name: /^Add .+ to a room$/ }),
+  ).toBeVisible();
+  await expectNoSeriousAxeViolations(page);
+  await profile.getByRole('button', { name: /^(Cancel|Close)$/ }).click();
+  await expect(add).toHaveAttribute('aria-expanded', 'false');
+
+  await profile.getByRole('link', { name: 'Agents', exact: true }).click();
+  await expect(page).toHaveURL(/\/home\/agents$/);
+  // An agent that is not yours, or does not exist, is simply not found.
+  await page.goto('/home/agents/no-such-agent');
+  await expect(page.getByText(/404 · Route not found/)).toBeVisible();
+  expectNoBrowserProblems(problems.filter((problem) => !problem.includes('404')));
+});
+
+test('a wide screen keeps your rooms beside the conversation, and your face signs you out', async ({
+  page,
+}) => {
+  const problems = observeBrowserProblems(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const id = `rail-${randomUUID().slice(0, 8)}`;
+  await createRoomFromBrowser(page, id);
+  await page.getByLabel('Message the room').fill('Who is bringing the cake?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.locator('[data-pr="message"]')).toHaveCount(1);
+  await page.reload();
+
+  const rail = page.locator('[data-pr="room-rail"]');
+  await expect(rail).toBeVisible();
+  const here = rail.locator(`a[href="/r/${id}"]`);
+  await expect(here).toHaveAttribute('aria-current', 'page');
+  // The room you are looking at is never marked as new to you.
+  await expect(here.locator('.room-rail__dot')).toHaveCount(0);
+  await expect(here.locator('.room-rail__last')).toHaveText('You: Who is bringing the cake?');
+  await expect(rail.getByRole('link', { name: /Activity/ })).toBeVisible();
+  await expect(rail.getByRole('link', { name: 'Agents', exact: true })).toBeVisible();
+  await expectNoSeriousAxeViolations(page);
+
+  // On anything narrower the conversation is the whole screen.
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await expect(rail).toBeHidden();
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // Your own face says who is signed in and offers the way out.
+  const account = rail.locator('[data-pr="account-menu"]');
+  await account.locator('summary').click();
+  await expect(account.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(account.getByRole('button', { name: 'Sign out' })).toBeHidden();
+
+  await rail.getByRole('link', { name: 'Agents', exact: true }).click();
+  await expect(page).toHaveURL(/\/home\/agents$/);
+  const menu = page.locator('.app-nav [data-pr="account-menu"]');
+  await menu.locator('summary').click();
+  await expectNoSeriousAxeViolations(page);
+  await menu.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/$/);
   expectNoBrowserProblems(problems);
 });
 

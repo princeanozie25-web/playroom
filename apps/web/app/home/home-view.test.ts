@@ -236,7 +236,7 @@ describe('handles on the home screen', () => {
     );
     expect(html).toContain('Claim your handle');
     expect(html).toContain('It cannot be changed later.');
-    expect(html).toContain('gets an address when you claim your handle');
+    expect(html).toContain('Gets an address when you claim your handle');
   });
 
   it('offers no claim to someone who cannot make one', () => {
@@ -259,22 +259,15 @@ describe('your agents on the home screen', () => {
     expect(html).toContain('It cannot take actions that need a badge yet.');
   });
 
-  it('offers "add to room" only for rooms the viewer owns, and a new secret only for owner-run agents', () => {
-    const html = render(
-      view({
-        can_create_agents: true,
-        my_agents: agents,
-        rooms: [
-          { id: 'mine', title: 'My room', last_activity: null, owned: true },
-          { id: 'theirs', title: 'Their room', last_activity: null, owned: false },
-        ],
-      }),
-    );
-    expect(html).toContain('<option value="mine"');
-    expect(html).not.toContain('<option value="theirs"');
-    // Two agents, one "New secret": the hosted one has no secret to replace.
-    expect(html.match(/New secret/g)).toHaveLength(1);
-    expect(html.match(/Add to room/g)).toHaveLength(2);
+  it('lists each agent as a row that opens its own page, and keeps the controls off the list', () => {
+    const html = tab(view({ can_create_agents: true, my_agents: agents }), 'agents');
+    for (const agent of agents) {
+      expect(html).toContain(`href="/home/agents/${agent.id}"`);
+    }
+    // What can be done with an agent is on its page, not repeated on every row here.
+    expect(html).not.toContain('New secret');
+    expect(html).not.toContain('Add to room');
+    expect(html).not.toContain('Change face');
   });
 
   it('shows no secret until one has just been issued, and never in the page it was rendered from', () => {

@@ -109,16 +109,22 @@ function accentAttr(member?: RosterMember): { 'data-accent'?: number } {
 }
 
 /**
- * The name as the binding: `Claude (Prince)` for an agent, `Prince` for a person.
+ * The name as the binding: `Sol [jerry]` for an agent, `Jerry` for a person.
  *
- * A human is NOT rendered as `Prince (Prince)`. In this room a human IS their principal, so the
- * parenthetical would be tautology — the same reasoning that kept `for Prince` off human chips in
- * UI2. A missing principal name renders nothing rather than falling back to an identifier.
+ * The same words the byline, the list of people and the tag itself use, so an agent is named one
+ * way everywhere in a room. An agent whose owner has not claimed a handle yet has no `[jerry]` to
+ * show, and falls back to the owner's name in brackets, `Sol (Jerry)`, so whose agent it is can
+ * still be read. A person is only ever their own name. A missing owner name renders nothing rather
+ * than falling back to an identifier.
  */
 function boundName(member: RosterMember | undefined, fallback: string): string {
   if (!member) return fallback;
-  if (!isAgent(member) || !member.principal_name) return member.display_name;
-  return `${member.display_name} (${member.principal_name})`;
+  if (!isAgent(member)) return member.display_name;
+  const tag = ownerTag(member);
+  if (tag !== '') return `${member.display_name} ${tag}`;
+  return member.principal_name
+    ? `${member.display_name} (${member.principal_name})`
+    : member.display_name;
 }
 
 /**
@@ -147,7 +153,7 @@ export function MemberChip({ member, name }: { member?: RosterMember; name: stri
       <Face member={member} name={name} />
       {/* WHO, THEN WHOSE. The roster row is where a member is introduced, so the name stands alone
           and the line under it says whose agent this is and how to tag it. In running text the
-          binding still travels inside the name ("Sol (Jerry)"), because a sentence has no second
+          binding still travels inside the name ("Sol [jerry]"), because a sentence has no second
           line to put it on. */}
       <span className="chip-who">
         <span className="chip-name" {...pr(HOOK.author)}>

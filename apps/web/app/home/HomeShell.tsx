@@ -1,20 +1,22 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AppBrand } from '../AppBrand';
-import { Face, type FaceMember } from '../Face';
+import type { FaceMember } from '../Face';
 import { ThemeToggle } from '../ThemeToggle';
 import { headline, type AttentionView } from '../attention';
 import { principalAccent } from '../badge';
+import { AccountMenu } from './AccountMenu';
 
 // THE FRAME AROUND EVERYTHING YOU SEE AFTER SIGNING IN: three places and yourself.
 //
 // Rooms is where the conversations are, Activity is what is waiting on you or happening without
 // you, Agents is the assistants you have brought. On a phone the three sit in a bar at the bottom,
 // where a thumb is; on a wider screen they are a slim column on the left with your own face at its
-// foot. A conversation has neither: inside a room there is only the room.
+// foot. A conversation has neither on a phone: there, inside a room there is only the room. On a
+// wide screen the room keeps a column of its own beside it (RoomRail).
 //
 // Activity carries one amber dot while something is waiting on your signature. That is the only
-// mark in this frame, and it is never a number.
+// mark in this frame, and it is never a number. Your own face opens who is signed in and the way out.
 
 export type HomeTab = 'rooms' | 'activity' | 'agents';
 
@@ -62,13 +64,15 @@ export function HomeShell({
     colour: view.ordinal == null ? null : principalAccent(view.ordinal),
   };
   const waiting = view.needs_you.length;
+  // Someone with no standing identity came in with a room code, which works once.
+  const guest = !view.can_create_agents;
   return (
     <div className="app-shell">
       <header className="app-top">
         <AppBrand href="/home" />
         <span className="app-top__right">
           <ThemeToggle showLabel={false} />
-          <Face member={me} name={me.display_name} />
+          <AccountMenu me={me} handle={view.handle} guest={guest} placement="top" />
         </span>
       </header>
       <nav className="app-nav" aria-label="Playroom">
@@ -107,11 +111,7 @@ export function HomeShell({
           ))}
         </ul>
         <div className="app-nav__me">
-          <Face member={me} name={me.display_name} />
-          <span className="app-nav__who">
-            <strong>{me.display_name}</strong>
-            {view.handle && <span>@{view.handle}</span>}
-          </span>
+          <AccountMenu me={me} handle={view.handle} guest={guest} placement="foot" />
           <ThemeToggle showLabel={false} />
         </div>
       </nav>

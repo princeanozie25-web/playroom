@@ -2,6 +2,9 @@ import { notFound } from 'next/navigation';
 import type { AttentionView, RoomFace } from '../../attention';
 import { HomeShell, type HomeTab } from '../../home/HomeShell';
 import { HomeView } from '../../home/HomeView';
+import { AgentProfile } from '../../home/AgentProfile';
+import { nameOf, roomsToAdd, roomsWith } from '../../home/room-rows';
+import { principalAccent } from '../../badge';
 
 // DEV FIXTURE for the home screen, in the manner of /dev/decision-card: the layout can be looked at
 // with every group populated, without building a room for each case. Dev-only; 404s in production.
@@ -34,6 +37,13 @@ const CLAUDE: RoomFace = {
   ordinal: 0,
 };
 const SOL: RoomFace = { id: 'sol', kind: 'agent', display_name: 'Sol', face: null, ordinal: 1 };
+const SCOUT: RoomFace = {
+  id: 'ag-1',
+  kind: 'agent',
+  display_name: 'Scout',
+  face: '🦊',
+  ordinal: 0,
+};
 
 const FIXTURE: AttentionView = {
   member_id: 'prince',
@@ -42,8 +52,8 @@ const FIXTURE: AttentionView = {
   can_claim_handle: false,
   handles: { prince: 'prince', 'claude-main': 'claude[prince]', sol: 'sol[jerry]' },
   my_agents: [
-    { id: 'claude-main', display_name: 'Claude', handle: 'prince/claude', owner_run: false },
-    { id: 'ag-1', display_name: 'Scout', handle: 'prince/scout', owner_run: true },
+    { id: 'claude-main', display_name: 'Claude', handle: 'claude[prince]', owner_run: false },
+    { id: 'ag-1', display_name: 'Scout', handle: 'scout[prince]', face: '🦊', owner_run: true },
   ],
   can_create_agents: true,
   names: { prince: 'Prince', 'claude-main': 'Claude', sol: 'Sol', jerry: 'Jerry' },
@@ -124,7 +134,7 @@ const FIXTURE: AttentionView = {
       title: 'Launch review',
       last_activity: ago(4),
       owned: true,
-      members: [ME, CLAUDE],
+      members: [ME, CLAUDE, SCOUT],
       last: { seq: 12, author: 'claude-main', text: 'The new fixtures are ready.', at: ago(102) },
       unread: false,
     },
@@ -159,12 +169,34 @@ const EMPTY: AttentionView = {
 export default async function HomeFixture({
   searchParams,
 }: {
-  searchParams: Promise<{ empty?: string; tab?: string }>;
+  searchParams: Promise<{ empty?: string; tab?: string; agent?: string }>;
 }) {
   if (process.env.NODE_ENV === 'production') notFound();
-  const { empty, tab: asked } = await searchParams;
+  const { empty, tab: asked, agent: agentId } = await searchParams;
   const tab: HomeTab = asked === 'activity' || asked === 'agents' ? asked : 'rooms';
   const view = empty ? EMPTY : FIXTURE;
+  const agent = view.my_agents.find((a) => a.id === agentId);
+  if (agent) {
+    const accent = view.ordinal == null ? null : principalAccent(view.ordinal);
+    return (
+      <HomeShell view={view} tab="agents">
+        <AgentProfile
+          agent={agent}
+          owner={{
+            id: view.member_id,
+            kind: 'human',
+            display_name: nameOf(view, view.member_id),
+            colour: accent,
+          }}
+          accent={accent}
+          rooms={roomsWith(view, agent.id)}
+          addable={roomsToAdd(view, agent.id).map((r) => ({ id: r.id, title: r.title }))}
+          doorUrl="https://api.example.test/mcp"
+          canClaimHandle={view.can_claim_handle}
+        />
+      </HomeShell>
+    );
+  }
   return (
     <HomeShell view={view} tab={tab}>
       <HomeView view={view} now={NOW} doorUrl="https://api.example.test/mcp" tab={tab} />
