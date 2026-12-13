@@ -35,10 +35,18 @@ function view(over: Partial<AttentionView> = {}): AttentionView {
   };
 }
 
-const render = (v: AttentionView): string =>
+const TABS = ['rooms', 'activity', 'agents'] as const;
+const tab = (v: AttentionView, which: (typeof TABS)[number]): string =>
   renderToStaticMarkup(
-    createElement(HomeView, { view: v, now: NOW, doorUrl: 'https://api.example.test/mcp' }),
+    createElement(HomeView, {
+      view: v,
+      now: NOW,
+      doorUrl: 'https://api.example.test/mcp',
+      tab: which,
+    }),
   );
+/** All three signed-in places, one after another: what the older tests read as one screen. */
+const render = (v: AttentionView): string => TABS.map((which) => tab(v, which)).join('');
 
 describe('relativeTime', () => {
   it('speaks about the past and the future in plain words', () => {
@@ -185,7 +193,8 @@ describe('the home screen', () => {
     expect(html).toContain('<strong>Sol</strong> is replying');
     expect(html).toContain('was denied');
     expect(html).toContain('2 hours ago');
-    expect(html).toContain('nothing yet');
+    // The room it is replying in says so in place of its last line.
+    expect(html).toContain('<b>Sol</b> is replying…');
     expect(html).toContain('That is everything.');
   });
 
@@ -279,5 +288,148 @@ describe('your agents on the home screen', () => {
     expect(html).toContain('@scout[amara]');
     expect(html).not.toContain('Create an agent');
     expect(html).not.toContain('<button');
+  });
+});
+
+describe('rooms, as a list of conversations', () => {
+  const me = {
+    id: 'prince',
+    kind: 'human' as const,
+    display_name: 'Prince',
+    face: null,
+    ordinal: 0,
+  };
+  const jerry = {
+    id: 'jerry',
+    kind: 'human' as const,
+    display_name: 'Jerry',
+    face: null,
+    ordinal: 1,
+  };
+  const solFace = {
+    id: 'sol',
+    kind: 'agent' as const,
+    display_name: 'Sol',
+    face: null,
+    ordinal: 1,
+  };
+  const room = (
+    over: Partial<AttentionView['rooms'][number]> = {},
+  ): AttentionView['rooms'][number] => ({
+    id: 'mums-60th',
+    title: 'Mum’s surprise 60th',
+    last_activity: '2026-12-11T14:00:00.000Z',
+    owned: true,
+    members: [me, jerry, solFace],
+    last: {
+      seq: 9,
+      author: 'jerry',
+      text: 'She’s ordered six bags of compost.',
+      at: '2026-12-11T14:00:00.000Z',
+    },
+    unread: false,
+    ...over,
+  });
+  const names = { prince: 'Prince', jerry: 'Jerry', sol: 'Sol' };
+
+  it('shows who is in the room, the last thing said and by whom, and leads to the room', () => {
+    const html = tab(view({ names, rooms: [room()] }), 'rooms');
+    expect(html).toContain('href="/r/mums-60th"');
+    expect(html).toContain('<b>Jerry:</b> She’s ordered six bags of compost.');
+    // A person in their colour, an agent as the robot in its owner's.
+    expect(html).toContain('face--human');
+    expect(html).toContain('face--agent');
+    expect(html).toContain('🤖');
+    expect(html).not.toContain('rooms-row__dot');
+    expect(html).not.toContain('Needs your signature');
+  });
+
+  it('says "You" for the viewer’s own words and names an agent with whose it is', () => {
+    const mine = tab(
+      view({
+        names,
+        rooms: [room({ last: { seq: 1, author: 'prince', text: 'ok', at: NOW.toISOString() } })],
+      }),
+      'rooms',
+    );
+    expect(mine).toContain('<b>You:</b> ok');
+    const agent = tab(
+      view({
+        names,
+        handles: { sol: 'sol[jerry]' },
+        rooms: [room({ last: { seq: 1, author: 'sol', text: 'Done.', at: NOW.toISOString() } })],
+      }),
+      'rooms',
+    );
+    expect(agent).toContain('<b>Sol [jerry]:</b> Done.');
+  });
+
+  it('marks a room with something new by a dot that a screen reader can hear, never a number', () => {
+    const html = tab(view({ names, rooms: [room({ unread: true })] }), 'rooms');
+    expect(html).toContain('data-unread');
+    expect(html).toContain('New since you last looked');
+    expect(html).not.toMatch(/rooms-row__dot[^<]*<[^>]*>\d/);
+  });
+
+  it('says an agent is replying in place of the last line while it is', () => {
+    const html = tab(
+      view({
+        names,
+        handles: { sol: 'sol[jerry]' },
+        rooms: [room()],
+        working: [
+          { room_id: 'mums-60th', room_title: 'x', member: 'sol', started_at: NOW.toISOString() },
+        ],
+      }),
+      'rooms',
+    );
+    expect(html).toContain('<b>Sol [jerry]</b> is replying…');
+    expect(html).not.toContain('six bags of compost');
+  });
+
+  it('puts a signature only you can give on the room it belongs to, with the way to the card', () => {
+    const base = view({ names });
+    const ask = {
+      room_id: 'mums-60th',
+      room_title: 'Mum’s surprise 60th',
+      decision_id: 'dec-1',
+      action: 'email.send',
+      subject: 'sol',
+      requested_by: 'sol',
+      asked_at: NOW.toISOString(),
+      expires_at: NOW.toISOString(),
+      effect: { kind: 'record' as const, resource: 'x' },
+    };
+    const html = tab(
+      { ...base, rooms: [room(), room({ id: 'other', title: 'Other' })], needs_you: [ask] },
+      'rooms',
+    );
+    expect(html.match(/Needs your signature/g)).toHaveLength(1);
+    expect(html).toContain('href="/r/mums-60th#decision-dec-1"');
+  });
+
+  it('shows the requester’s text as text in the last line too', () => {
+    const html = tab(
+      view({
+        names,
+        rooms: [
+          room({
+            last: { seq: 2, author: 'jerry', text: '<img src=x onerror=1>', at: NOW.toISOString() },
+          }),
+        ],
+      }),
+      'rooms',
+    );
+    expect(html).not.toContain('<img');
+  });
+
+  it('keeps each place to itself: rooms on Rooms, what is waiting on Activity, agents on Agents', () => {
+    const v = view({ names, rooms: [room()], can_create_agents: true });
+    expect(tab(v, 'rooms')).not.toContain('Needs you');
+    expect(tab(v, 'rooms')).not.toContain('Create an agent');
+    expect(tab(v, 'activity')).toContain('Needs you');
+    expect(tab(v, 'activity')).not.toContain('rooms-row');
+    expect(tab(v, 'agents')).toContain('Create an agent');
+    expect(tab(v, 'agents')).not.toContain('Needs you');
   });
 });

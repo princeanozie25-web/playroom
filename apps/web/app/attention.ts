@@ -46,18 +46,44 @@ export interface RoomItem {
   last_activity: string | null;
   /** Whether the viewer created this room, and so may add their agents to it. */
   owned: boolean;
+  /** Who is in the room, people first. */
+  members?: RoomFace[];
+  /** The last thing anyone said there, or null for a room nobody has spoken in. */
+  last?: RoomLastLine | null;
+  /** Whether something was said after the viewer last looked, by someone else. */
+  unread?: boolean;
+}
+
+export interface RoomFace {
+  id: string;
+  kind: 'human' | 'agent';
+  display_name: string;
+  face: string | null;
+  /** The owner's ordinal: the colour a person shares with their agents comes from it. */
+  ordinal: number;
+}
+
+export interface RoomLastLine {
+  seq: number;
+  author: string;
+  text: string;
+  at: string;
 }
 
 export interface MyAgent {
   id: string;
   display_name: string;
   handle: string | null;
+  /** The face its owner chose, or null for the robot every agent starts with. */
+  face?: string | null;
   /** True for an agent its owner runs on their own assistant; false for one hosted here. */
   owner_run: boolean;
 }
 
 export interface AttentionView {
   member_id: string;
+  /** The viewer's owner's ordinal, for the colour their own face is drawn in. */
+  ordinal?: number | null;
   /** The viewer's own handle, or null if they have not claimed one. */
   handle: string | null;
   /** Whether the viewer may claim one now. */

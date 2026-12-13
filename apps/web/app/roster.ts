@@ -54,10 +54,21 @@ export interface RosterMember {
   /** Which accent this member inherits from its principal. */
   accent: number | null;
   /**
+   * The colour a person shares with their agents, by the same numbering as `accent`. Set for
+   * people as well as agents, so a face and a tag can show who belongs with whom. `accent` stays
+   * agent-only, because the chips and cards that read it mean "an agent acting for someone".
+   */
+  colour?: number | null;
+  /**
    * The address others tag, without the `@`: `amara` for a person, `scout[amara]` for an agent.
    * Null or absent until the owner has claimed a handle.
    */
   handle?: string | null;
+  /**
+   * The face an agent's owner chose for it. Null or absent means nobody chose, and the agent is
+   * drawn as the robot every agent starts with. Never set for a person.
+   */
+  face?: string | null;
   // ── THE BADGE SURFACE FIELDS (UI3-3) ────────────────────────────────────────────────
   //
   // Carried verbatim from the API. Each is `null` when the member has NO badge — which the surface
@@ -99,6 +110,7 @@ interface ApiMember {
   expires: string | null;
   badge_hash: string | null;
   handle?: string | null;
+  face?: string | null;
 }
 
 /**
@@ -180,7 +192,9 @@ export async function loadRoster(roomId: string): Promise<RosterMember[]> {
     // inherit it. Null renders nothing, rather than falling back to an identifier.
     principal_name: m.kind === 'agent' ? m.principal_name : null,
     accent: m.kind === 'agent' ? principalAccent(m.principal_ordinal) : null,
+    colour: principalAccent(m.principal_ordinal),
     handle: m.handle ?? null,
+    face: m.kind === 'agent' ? (m.face ?? null) : null,
     scope: m.scope,
     protected_actions: m.protected_actions,
     // Carried straight through — null/absent for a member with no badge, real (incl. empty) for one

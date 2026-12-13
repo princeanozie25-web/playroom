@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import { AGENT_FACES, AGENT_FACE_NAMES, agentFace, type AgentFace } from '@playroom/shared';
 import type { MyAgent, RoomItem } from '../attention';
 
 // YOUR AGENTS: make one, connect your own assistant to it, and put it in a room.
@@ -11,6 +12,8 @@ import type { MyAgent, RoomItem } from '../attention';
 // only a fingerprint of it, this component holds it in memory until the panel is closed, and it is
 // never written anywhere. Lose it and you replace it, which also disconnects whatever held the old
 // one.
+//
+// Each agent wears a robot until its owner picks it another face from a short list, here.
 //
 // Everything is decided by the api. This component asks and shows the answer, sentence included.
 
@@ -58,6 +61,8 @@ export function AgentTools({
   const [shown, setShown] = useState<Secret | null>(null);
   const [copied, setCopied] = useState(false);
   const [roomFor, setRoomFor] = useState<Record<string, string>>({});
+  /** The agent whose faces are laid out to choose from, if any. One at a time. */
+  const [facesFor, setFacesFor] = useState<string | null>(null);
   const owned = rooms.filter((r) => r.owned);
 
   function reveal(data: ApiAnswer, fallbackName: string): void {
@@ -126,12 +131,26 @@ export function AgentTools({
       );
     });
 
+  const chooseFace = (agent: MyAgent, face: AgentFace): Promise<void> =>
+    run(async () => {
+      const { ok, data } = await post(`/api/agents/${encodeURIComponent(agent.id)}/face`, { face });
+      if (!ok) {
+        setNote({ tone: 'problem', text: data.message ?? 'That face could not be saved.' });
+        return;
+      }
+      setFacesFor(null);
+      router.refresh();
+    });
+
   return (
     <div className="hub-agent-tools">
       {agents.length > 0 && (
         <ul className="hub-agents">
           {agents.map((agent) => (
             <li key={agent.id} className="hub-agents__row">
+              <span className="hub-agents__face" aria-hidden="true">
+                {agentFace(agent.face)}
+              </span>
               <div className="hub-agents__who">
                 <span className="hub-agents__name">{agent.display_name}</span>
                 {agent.handle ? (
@@ -182,7 +201,38 @@ export function AgentTools({
                     New secret
                   </button>
                 )}
+                <button
+                  type="button"
+                  className="hub-agents__act"
+                  aria-expanded={facesFor === agent.id}
+                  aria-controls={`faces-for-${agent.id}`}
+                  onClick={() => setFacesFor(facesFor === agent.id ? null : agent.id)}
+                >
+                  Change face
+                </button>
               </div>
+              {facesFor === agent.id && (
+                <div
+                  id={`faces-for-${agent.id}`}
+                  className="hub-faces"
+                  role="group"
+                  aria-label={`A face for ${agent.display_name}`}
+                >
+                  {AGENT_FACES.map((face) => (
+                    <button
+                      key={face}
+                      type="button"
+                      className="hub-faces__choice"
+                      aria-label={AGENT_FACE_NAMES[face]}
+                      aria-pressed={agentFace(agent.face) === face}
+                      disabled={busy}
+                      onClick={() => void chooseFace(agent, face)}
+                    >
+                      <span aria-hidden="true">{face}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </li>
           ))}
         </ul>
