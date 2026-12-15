@@ -2,7 +2,9 @@ import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { loadPrincipals, loadRoomTitle, loadRoster } from '../../roster';
 import { viewerCredential } from '../../session';
+import { loadAttention } from '../../attention';
 import { Room } from './Room';
+import { RoomRail } from './RoomRail';
 
 // Server component. The roster is read here — on the server — and handed to the room
 // as props, so no YAML parser and no config file reaches the browser. It also keeps
@@ -37,10 +39,13 @@ export default async function RoomRoute({ params }: { params: Promise<{ id: stri
 
   // Both awaited: the roster is records now, fetched from the API rather than read off the
   // disk. A server component is the right place for that — the browser never makes the call.
-  const [roster, principals, title] = await Promise.all([
+  const [roster, principals, title, attention] = await Promise.all([
     loadRoster(id),
     loadPrincipals(id),
     loadRoomTitle(id),
+    // The viewer's other rooms, for the column beside the conversation on a wide screen. The room
+    // does not depend on it: if it cannot be read, the room is drawn without the column.
+    loadAttention().catch(() => null),
   ]);
 
   // NO CREDENTIAL REACHES THIS PAGE (S1.3c).
@@ -51,5 +56,10 @@ export default async function RoomRoute({ params }: { params: Promise<{ id: stri
   // thirty-second single-use ticket instead. The credential stays in the web tier's process.
   //
   // The roster fetch above still uses it, and correctly: that call is made on the server.
-  return <Room roomId={id} title={title} roster={roster} principals={principals} />;
+  return (
+    <div className={attention ? 'room-frame room-frame--rail' : 'room-frame'}>
+      {attention && <RoomRail initial={attention} current={id} />}
+      <Room roomId={id} title={title} roster={roster} principals={principals} />
+    </div>
+  );
 }

@@ -80,6 +80,12 @@ export const HOOK = {
   hubAgents: 'hub-agents',
   /** The viewer's rooms. */
   hubRooms: 'hub-rooms',
+  /** One of the viewer's agents, as a contact: its face, its rooms, what can be done with it. */
+  agentProfile: 'agent-profile',
+  /** The viewer's own face, which opens who is signed in and the way out. */
+  accountMenu: 'account-menu',
+  /** The viewer's other rooms, beside an open conversation on a wide screen. */
+  roomRail: 'room-rail',
   /** The line that says the screen has ended. */
   hubEnd: 'hub-end',
   /** What approving would do: the destination, the content, who it wakes. */

@@ -1,19 +1,14 @@
 import { agentFace } from '@playroom/shared';
 import Link from 'next/link';
-import {
-  headline,
-  relativeTime,
-  type AttentionView,
-  type NeedsYouItem,
-  type RoomItem,
-} from '../attention';
+import { headline, relativeTime, type AttentionView, type NeedsYouItem } from '../attention';
 import { visibleText } from '../decision-view';
 import { HOOK, pr } from '../hooks';
-import { Face, type FaceMember } from '../Face';
 import { principalAccent } from '../badge';
 import { AgentTools } from './AgentTools';
 import type { HomeTab } from './HomeShell';
 import { RoomTime } from './RoomTime';
+import { RoomFaces } from './RoomFaces';
+import { speaker } from './room-rows';
 import { ClaimHandle } from './ClaimHandle';
 
 // THE HOME SCREEN: NEEDS YOU, WORKING, DONE.
@@ -63,25 +58,6 @@ function Ask({ view, item }: { view: AttentionView; item: NeedsYouItem }) {
   );
 }
 
-/** Who said the last thing, as the list names them: "You", "Jerry", or "Sol [jerry]". */
-function speaker(view: AttentionView, id: string): string {
-  if (id === view.member_id) return 'You';
-  const owner = /\[([^[\]]+)\]$/.exec(view.handles[id] ?? '');
-  return owner ? `${name(view, id)} [${owner[1]}]` : name(view, id);
-}
-
-function faceOf(m: NonNullable<RoomItem['members']>[number]): FaceMember {
-  const colour = principalAccent(m.ordinal);
-  return {
-    id: m.id,
-    kind: m.kind,
-    display_name: m.display_name,
-    face: m.face,
-    accent: m.kind === 'agent' ? colour : null,
-    colour,
-  };
-}
-
 // ROOMS, AS A LIST OF CONVERSATIONS YOU CAN GO BACK TO: who is in each, the last thing said and
 // when, a small dot where something is new to you, and the one thing that cannot wait (a signature
 // only you can give) on the room it belongs to. Nothing here is counted and nothing is ranked.
@@ -115,11 +91,7 @@ function Rooms({ view }: { view: AttentionView }) {
                 {...(room.unread ? { 'data-unread': '' } : {})}
               >
                 <Link className="rooms-row__open" href={`/r/${room.id}`}>
-                  <span className="rooms-row__faces" aria-hidden="true">
-                    {(room.members ?? []).slice(0, 4).map((m) => (
-                      <Face key={m.id} member={faceOf(m)} name={m.display_name} size="sm" />
-                    ))}
-                  </span>
+                  <RoomFaces members={room.members ?? []} />
                   <span className="rooms-row__text">
                     <span className="rooms-row__top">
                       <span className="rooms-row__title">{room.title}</span>
@@ -314,11 +286,11 @@ export function HomeView({
             Your agents <span className="hub-count">{view.my_agents.length}</span>
           </h2>
           {view.can_create_agents ? (
-            // SOMEONE WHO CAN MAKE AGENTS gets the working version: the same list, with the controls
-            // to add one to a room, replace its secret, and create another.
+            // SOMEONE WHO CAN MAKE AGENTS gets the working version: each agent opens its own page,
+            // and there is a place to create another.
             <AgentTools
               agents={view.my_agents}
-              rooms={view.rooms}
+              accent={view.ordinal == null ? null : principalAccent(view.ordinal)}
               doorUrl={doorUrl}
               canClaimHandle={view.can_claim_handle}
             />

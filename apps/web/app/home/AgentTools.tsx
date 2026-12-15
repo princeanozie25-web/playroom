@@ -1,55 +1,39 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AGENT_FACES, AGENT_FACE_NAMES, agentFace, type AgentFace } from '@playroom/shared';
-import type { MyAgent, RoomItem } from '../attention';
+import type { MyAgent } from '../attention';
+import { Face } from '../Face';
+import { ownerTagOf } from './room-rows';
+import { SecretPanel, type ShownSecret } from './SecretPanel';
 
-// YOUR AGENTS: make one, connect your own assistant to it, and put it in a room.
+// YOUR AGENTS: the ones you have, and the place to make another.
+//
+// Each row opens that agent's own page, which is where its face is changed, where it is added to a
+// room and where its connection secret is replaced. This list only names them.
 //
 // An agent made here thinks on its owner's own assistant, which connects through Playroom's door
-// for outside assistants. So creating one ends with a CONNECTION SECRET, shown once: the api keeps
-// only a fingerprint of it, this component holds it in memory until the panel is closed, and it is
-// never written anywhere. Lose it and you replace it, which also disconnects whatever held the old
-// one.
-//
-// Each agent wears a robot until its owner picks it another face from a short list, here.
+// for outside assistants. So creating one ends with a CONNECTION SECRET, shown once (SecretPanel).
 //
 // Everything is decided by the api. This component asks and shows the answer, sentence included.
-
-interface Secret {
-  agentName: string;
-  secret: string;
-  expiresAt: string | null;
-}
 
 interface ApiAnswer {
   message?: string;
   agent?: { display_name: string };
   secret?: string;
   secret_expires_at?: string | null;
-  already_member?: boolean;
-}
-
-async function post(path: string, body?: unknown): Promise<{ ok: boolean; data: ApiAnswer }> {
-  const res = await fetch(path, {
-    method: 'POST',
-    headers: body === undefined ? {} : { 'content-type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    cache: 'no-store',
-  });
-  const data = (await res.json().catch(() => ({}))) as ApiAnswer;
-  return { ok: res.ok, data };
 }
 
 export function AgentTools({
   agents,
-  rooms,
+  accent,
   doorUrl,
   canClaimHandle,
 }: {
   agents: MyAgent[];
-  rooms: RoomItem[];
+  /** The viewer's own colour, which their agents' faces are tinted with. */
+  accent: number | null;
   /** The address an outside assistant connects to. */
   doorUrl: string;
   canClaimHandle: boolean;
@@ -57,222 +41,103 @@ export function AgentTools({
   const router = useRouter();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<{ tone: 'problem' | 'plain'; text: string } | null>(null);
-  const [shown, setShown] = useState<Secret | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [roomFor, setRoomFor] = useState<Record<string, string>>({});
-  /** The agent whose faces are laid out to choose from, if any. One at a time. */
-  const [facesFor, setFacesFor] = useState<string | null>(null);
-  const owned = rooms.filter((r) => r.owned);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [shown, setShown] = useState<ShownSecret | null>(null);
 
-  function reveal(data: ApiAnswer, fallbackName: string): void {
-    if (!data.secret) return;
-    setCopied(false);
-    setShown({
-      agentName: data.agent?.display_name ?? fallbackName,
-      secret: data.secret,
-      expiresAt: data.secret_expires_at ?? null,
-    });
-  }
-
-  async function run(work: () => Promise<void>): Promise<void> {
+  async function create(e: FormEvent): Promise<void> {
+    e.preventDefault();
     if (busy) return;
     setBusy(true);
-    setNote(null);
+    setProblem(null);
     try {
-      await work();
+      const res = await fetch('/api/agents', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name }),
+        cache: 'no-store',
+      });
+      const data = (await res.json().catch(() => ({}))) as ApiAnswer;
+      if (!res.ok) {
+        setProblem(data.message ?? 'That agent could not be created.');
+      } else {
+        if (data.secret) {
+          setShown({
+            agentName: data.agent?.display_name ?? name,
+            secret: data.secret,
+            expiresAt: data.secret_expires_at ?? null,
+          });
+        }
+        setName('');
+        router.refresh();
+      }
     } catch {
-      setNote({ tone: 'problem', text: 'Could not reach Playroom. Check your connection.' });
+      setProblem('Could not reach Playroom. Check your connection.');
     }
     setBusy(false);
   }
 
-  const create = (e: FormEvent): Promise<void> => {
-    e.preventDefault();
-    return run(async () => {
-      const { ok, data } = await post('/api/agents', { name });
-      if (!ok) {
-        setNote({ tone: 'problem', text: data.message ?? 'That agent could not be created.' });
-        return;
-      }
-      setName('');
-      reveal(data, name);
-      router.refresh();
-    });
-  };
-
-  const replaceSecret = (agent: MyAgent): Promise<void> =>
-    run(async () => {
-      const { ok, data } = await post(`/api/agents/${encodeURIComponent(agent.id)}/secret`);
-      if (!ok) {
-        setNote({ tone: 'problem', text: data.message ?? 'The secret could not be replaced.' });
-        return;
-      }
-      reveal(data, agent.display_name);
-    });
-
-  const addToRoom = (agent: MyAgent): Promise<void> =>
-    run(async () => {
-      const roomId = roomFor[agent.id] ?? owned[0]?.id;
-      if (!roomId) return;
-      const { ok, data } = await post(`/api/rooms/${encodeURIComponent(roomId)}/members`, {
-        member: agent.id,
-      });
-      const title = owned.find((r) => r.id === roomId)?.title ?? 'the room';
-      setNote(
-        ok
-          ? {
-              tone: 'plain',
-              text: data.already_member
-                ? `${agent.display_name} is already in ${title}.`
-                : `${agent.display_name} is now in ${title}.`,
-            }
-          : { tone: 'problem', text: data.message ?? 'That agent could not be added.' },
-      );
-    });
-
-  const chooseFace = (agent: MyAgent, face: AgentFace): Promise<void> =>
-    run(async () => {
-      const { ok, data } = await post(`/api/agents/${encodeURIComponent(agent.id)}/face`, { face });
-      if (!ok) {
-        setNote({ tone: 'problem', text: data.message ?? 'That face could not be saved.' });
-        return;
-      }
-      setFacesFor(null);
-      router.refresh();
-    });
-
   return (
     <div className="hub-agent-tools">
       {agents.length > 0 && (
-        <ul className="hub-agents">
-          {agents.map((agent) => (
-            <li key={agent.id} className="hub-agents__row">
-              <span className="hub-agents__face" aria-hidden="true">
-                {agentFace(agent.face)}
-              </span>
-              <div className="hub-agents__who">
-                <span className="hub-agents__name">{agent.display_name}</span>
-                {agent.handle ? (
-                  <code className="hub-agents__handle">@{agent.handle}</code>
-                ) : (
-                  <span className="hub-agents__none">
-                    {canClaimHandle
-                      ? 'gets an address when you claim your handle'
-                      : 'no address yet'}
-                  </span>
-                )}
-              </div>
-              <div className="hub-agents__acts">
-                {owned.length > 0 && (
-                  <>
-                    <label className="sr-only" htmlFor={`room-for-${agent.id}`}>
-                      Room to add {agent.display_name} to
-                    </label>
-                    <select
-                      id={`room-for-${agent.id}`}
-                      className="hub-agents__room"
-                      value={roomFor[agent.id] ?? owned[0].id}
-                      onChange={(e) => setRoomFor({ ...roomFor, [agent.id]: e.target.value })}
-                    >
-                      {owned.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.title}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      className="hub-agents__act"
-                      disabled={busy}
-                      onClick={() => void addToRoom(agent)}
-                    >
-                      Add to room
-                    </button>
-                  </>
-                )}
-                {agent.owner_run && (
-                  <button
-                    type="button"
-                    className="hub-agents__act"
-                    disabled={busy}
-                    onClick={() => void replaceSecret(agent)}
+        <ul className="hub-agents hub-agents--open">
+          {agents.map((agent) => {
+            const tag = ownerTagOf(agent.handle);
+            return (
+              <li key={agent.id} className="hub-agents__row">
+                <Link
+                  className="hub-agents__open"
+                  href={`/home/agents/${encodeURIComponent(agent.id)}`}
+                >
+                  <Face
+                    member={{
+                      id: agent.id,
+                      kind: 'agent',
+                      display_name: agent.display_name,
+                      face: agent.face,
+                      accent,
+                    }}
+                    name={agent.display_name}
+                  />
+                  <span
+                    className="hub-agents__text"
+                    {...(accent != null ? { 'data-accent': accent } : {})}
                   >
-                    New secret
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="hub-agents__act"
-                  aria-expanded={facesFor === agent.id}
-                  aria-controls={`faces-for-${agent.id}`}
-                  onClick={() => setFacesFor(facesFor === agent.id ? null : agent.id)}
-                >
-                  Change face
-                </button>
-              </div>
-              {facesFor === agent.id && (
-                <div
-                  id={`faces-for-${agent.id}`}
-                  className="hub-faces"
-                  role="group"
-                  aria-label={`A face for ${agent.display_name}`}
-                >
-                  {AGENT_FACES.map((face) => (
-                    <button
-                      key={face}
-                      type="button"
-                      className="hub-faces__choice"
-                      aria-label={AGENT_FACE_NAMES[face]}
-                      aria-pressed={agentFace(agent.face) === face}
-                      disabled={busy}
-                      onClick={() => void chooseFace(agent, face)}
-                    >
-                      <span aria-hidden="true">{face}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </li>
-          ))}
+                    <span className="hub-agents__name">
+                      {agent.display_name}
+                      {tag && <span className="chip-owner"> {tag}</span>}
+                    </span>
+                    {agent.handle ? (
+                      <span className="hub-agents__at">@{agent.handle}</span>
+                    ) : (
+                      <span className="hub-agents__at">
+                        {canClaimHandle
+                          ? 'Gets an address when you claim your handle'
+                          : 'No address yet'}
+                      </span>
+                    )}
+                  </span>
+                  <svg
+                    className="hub-agents__chevron"
+                    viewBox="0 0 24 24"
+                    width="18"
+                    height="18"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="m9 6 6 6-6 6" />
+                  </svg>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
 
-      {shown && (
-        <section className="hub-secret" aria-labelledby="hub-secret-title" role="status">
-          <h3 id="hub-secret-title" className="hub-secret__title">
-            Connect your assistant to {shown.agentName}
-          </h3>
-          <p className="hub-secret__lede">
-            Give your own assistant this address and this secret. The secret is shown this once;
-            Playroom keeps only a fingerprint of it.
-          </p>
-          <p className="hub-secret__label">Address</p>
-          <code className="hub-secret__value">{doorUrl}</code>
-          <p className="hub-secret__label">Secret</p>
-          <code className="hub-secret__value hub-secret__value--secret">{shown.secret}</code>
-          <div className="hub-secret__acts">
-            <button
-              type="button"
-              className="hub-agents__act"
-              onClick={() => {
-                void navigator.clipboard?.writeText(shown.secret).then(() => setCopied(true));
-              }}
-            >
-              {copied ? 'Copied' : 'Copy secret'}
-            </button>
-            <button type="button" className="hub-secret__done" onClick={() => setShown(null)}>
-              I have saved it
-            </button>
-          </div>
-          <p className="hub-secret__fine">
-            {shown.expiresAt
-              ? `It works until ${new Date(shown.expiresAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. `
-              : ''}
-            Replacing it at any time disconnects whatever was using the old one.
-          </p>
-        </section>
-      )}
+      {shown && <SecretPanel shown={shown} doorUrl={doorUrl} onDone={() => setShown(null)} />}
 
       <form className="hub-create-agent" onSubmit={(e) => void create(e)}>
         <label className="hub-create-agent__label" htmlFor="hub-agent-name">
@@ -294,18 +159,14 @@ export function AgentTools({
           </button>
         </div>
         <p className="hub-create-agent__fine">
-          It runs on your own assistant, not on Playroom. It can read and speak in rooms you add it
-          to. It cannot take actions that need a badge yet.
+          It runs on your own assistant, not on Playroom. It can read and speak in the rooms you add
+          it to. It cannot do anything else yet, such as sending an email or a post.
         </p>
       </form>
 
-      {note && (
-        <p
-          className="hub-claim__note"
-          data-pr-tone={note.tone}
-          role={note.tone === 'problem' ? 'alert' : 'status'}
-        >
-          {note.text}
+      {problem && (
+        <p className="hub-claim__note" data-pr-tone="problem" role="alert">
+          {problem}
         </p>
       )}
     </div>

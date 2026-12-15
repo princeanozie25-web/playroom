@@ -5474,13 +5474,15 @@ html[data-landing-theme='dark'] .composer-field {
   color: inherit;
   text-decoration: none;
 }
-/* Up to four faces in a small square, so a room of four takes no more room than a room of one. */
+/* Up to four faces in a small square, so a room of four takes no more room than a room of one.
+   Centred, so one, two or three sit as neatly as four. */
 .rooms-row__faces {
-  display: grid;
-  grid-template-columns: repeat(2, 22px);
-  justify-content: center;
+  display: flex;
+  flex-wrap: wrap;
   align-content: center;
+  justify-content: center;
   gap: 2px;
+  width: 46px;
 }
 .rooms-row__text {
   min-width: 0;
@@ -5640,4 +5642,626 @@ html[data-landing-theme='dark'] .composer-field {
   .rooms-new__join {
     font-size: 13px;
   }
+}
+
+/* ══ AN AGENT, AS A CONTACT ══
+   Its face, its name and whose it is, the rooms you share, and the few things you can do with it.
+   A reading column with nothing around it: no card, no banner, nothing counted. */
+.profile {
+  width: min(100%, 540px);
+  margin: 0 auto;
+}
+.profile-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin-left: -6px;
+  padding: 0 10px 0 2px;
+  border-radius: 10px;
+  color: var(--ink-2);
+  font-size: 15px;
+  font-weight: 550;
+  text-decoration: none;
+}
+.profile-back:hover {
+  color: var(--ink);
+}
+.profile-id {
+  display: grid;
+  gap: 16px;
+  padding: 12px 0 22px;
+}
+.face--lg {
+  width: 76px;
+  height: 76px;
+  font-size: 26px;
+}
+.face--agent.face--lg {
+  border-radius: 20px;
+}
+.face--lg .face__pic {
+  font-size: 40px;
+}
+/* The corner mark tells two small faces apart in a line of them. One face alone needs none. */
+.face--agent.face--lg::before {
+  display: none;
+}
+.profile-name {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.profile-name__owner {
+  color: var(--accent, var(--ink-2));
+  font-weight: 650;
+}
+.profile-handle {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  margin: 2px 0 0;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+.profile-handle__at {
+  overflow-wrap: anywhere;
+}
+.profile-copy {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -6px 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.profile-copy:hover {
+  color: var(--ink);
+}
+.profile-owner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.profile-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.profile-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+.profile-act:hover:not(:disabled) {
+  border-color: var(--ink-3);
+}
+.profile-act--main {
+  border-color: var(--indigo);
+  background: var(--indigo);
+  color: var(--paper);
+}
+.profile-act:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+/* The faces open under the row of buttons, in the flow of the page: they push the rest down and
+   cover nothing. */
+.profile-faces {
+  display: grid;
+  grid-template-columns: repeat(6, 44px);
+  gap: 6px;
+  width: fit-content;
+  margin-top: 14px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+.profile-faces__choice {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  background: var(--paper-2);
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+.profile-faces__choice:hover:not(:disabled) {
+  border-color: var(--ink-3);
+}
+/* The one it wears now: two rings of ink with paper between them. */
+.profile-faces__choice[aria-pressed='true'] {
+  border-color: var(--ink);
+  box-shadow:
+    inset 0 0 0 1.5px var(--paper),
+    inset 0 0 0 3px var(--ink);
+}
+.profile-faces__choice:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.profile-add {
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+.profile-add__title {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 650;
+}
+.profile-add__rooms {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.profile-add__room {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.profile-add__room input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.profile-add__none {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.profile-add__acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 12px;
+}
+.profile-note {
+  margin: 14px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.profile-note[data-pr-tone='problem'] {
+  color: var(--bad);
+}
+.profile-section {
+  margin-top: 32px;
+}
+.profile-section__title {
+  margin: 0 0 2px;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.profile-rooms {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.profile-rooms li + li {
+  background: linear-gradient(var(--line), var(--line)) no-repeat 58px 0 / 100% 1px;
+}
+.profile-room {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 0;
+  color: inherit;
+  text-decoration: none;
+}
+.profile-room__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.profile-room__title {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile-room__count {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.profile-room__chevron,
+.hub-agents__chevron {
+  color: var(--ink-3);
+}
+.profile-empty,
+.profile-connection {
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.profile-secret {
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.profile-secret__summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  font-size: 15px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.profile-secret__summary::-webkit-details-marker {
+  display: none;
+}
+.profile-secret__summary span {
+  flex: 1;
+}
+.profile-secret__chevron {
+  color: var(--ink-3);
+}
+.profile-secret[open] .profile-secret__chevron {
+  transform: rotate(90deg);
+}
+.profile-secret__body {
+  padding: 0 0 16px 30px;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.profile-secret__body p {
+  margin: 0 0 8px;
+}
+.profile-secret__body .profile-secret__warn {
+  margin-bottom: 12px;
+  color: var(--warn);
+}
+.profile .hub-secret {
+  margin-top: 16px;
+}
+
+/* Your agents, as a list of contacts: each row opens that agent's own page. */
+.hub-agents--open li {
+  display: block;
+  padding: 0;
+}
+.hub-agents__open {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 0;
+  color: inherit;
+  text-decoration: none;
+}
+.hub-agents__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.hub-agents__at {
+  color: var(--ink-2);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 761px) {
+  .profile-id {
+    grid-template-columns: 76px minmax(0, 1fr);
+    align-items: center;
+    gap: 20px;
+  }
+}
+
+/* ══ YOURSELF, AND THE WAY OUT ══
+   Your own face opens a small menu: who is signed in on this browser, and Sign out. */
+.acct {
+  position: relative;
+}
+.acct--foot {
+  flex: 1;
+  min-width: 0;
+}
+.acct__summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  list-style: none;
+  cursor: pointer;
+}
+.acct__summary::-webkit-details-marker {
+  display: none;
+}
+.acct--top .acct__summary {
+  justify-content: center;
+}
+.acct--foot .acct__summary {
+  padding: 0 6px;
+}
+.acct--foot .acct__summary:hover,
+.acct--foot[open] .acct__summary {
+  background: var(--paper);
+}
+.acct__panel {
+  position: absolute;
+  z-index: 30;
+  width: 244px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 14%);
+}
+.acct--foot .acct__panel {
+  bottom: calc(100% + 8px);
+  left: 0;
+}
+.acct--top .acct__panel {
+  top: calc(100% + 10px);
+  right: 0;
+}
+/* In the dark the paper is the page's own colour, so the menu is lifted off it. */
+html[data-landing-theme='dark'] .acct__panel {
+  border-color: var(--ink-3);
+  background: var(--indigo-soft);
+}
+html[data-landing-theme='dark'] .acct__out {
+  background: transparent;
+}
+.acct__who {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.acct__who strong,
+.acct__who span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.acct__who span {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+.acct__fine {
+  margin: 0 0 12px;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.acct__fine--problem {
+  margin: 10px 0 0;
+  color: var(--bad);
+}
+.acct__out {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.acct__out:hover:not(:disabled) {
+  border-color: var(--ink-3);
+}
+.acct__out:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+/* ══ YOUR OTHER ROOMS, BESIDE THE ONE YOU ARE IN ══
+   Wide screens only. On anything narrower the conversation is the whole screen, as before. */
+.room-rail {
+  display: none;
+}
+.room-rail__brand {
+  padding: 4px 10px 14px;
+}
+.room-rail__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 2px 10px;
+}
+.room-rail__title {
+  color: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+.room-rail__new {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  color: var(--ink-2);
+}
+.room-rail__new:hover {
+  background: var(--paper);
+  color: var(--ink);
+}
+/* The list scrolls, and fades out at its foot, so a row is never sliced through above Activity. */
+.room-rail__list {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  margin: 0;
+  padding: 0 0 20px;
+  overflow-y: auto;
+  list-style: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+}
+.room-rail__row {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 8px 10px 8px 6px;
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+.room-rail__row:hover {
+  background: var(--paper);
+}
+.room-rail__row[aria-current='page'] {
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+/* In the dark the paper is nearly the column's own colour, so the room you are in is lifted. */
+html[data-landing-theme='dark'] .room-rail__row[aria-current='page'] {
+  background: var(--indigo-soft);
+  box-shadow: inset 0 0 0 1px var(--ink-3);
+}
+.room-rail__text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.room-rail__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.room-rail__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Two lines of the last thing said, so a question keeps its end. */
+.room-rail__last {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.room-rail__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.room-rail__ask {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--warn);
+  transform: rotate(45deg);
+}
+.room-rail__places {
+  display: grid;
+  gap: 2px;
+  margin: 10px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+.room-rail__me {
+  display: flex;
+  margin-top: 10px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+}
+@media (min-width: 1180px) {
+  .room-frame--rail {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+  .room-rail {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    height: 100dvh;
+    padding: 18px 12px 14px;
+    border-right: 1px solid var(--line);
+    background: var(--paper-2);
+    color: var(--ink);
+  }
+  /* The column carries the brand, so the room's own bar does not repeat it. */
+  .room-frame--rail .room-topbar > .app-brand {
+    display: none;
+  }
+}
+
+/* ══ SIZES FOR A THUMB, ON THE SIGNED-IN SCREENS ══
+   Every control a finger has to hit is at least 44px, and the line that says what a new agent can
+   do is set at a size that can be read. */
+.app-shell .theme-toggle,
+.room-rail .theme-toggle {
+  min-width: 44px;
+  min-height: 44px;
+}
+.app-main .hub-claim__input,
+.app-main .hub-claim__go {
+  min-height: 44px;
+}
+.app-main .hub-create-agent__fine {
+  color: var(--ink-2);
+  font-size: 14px;
 }
